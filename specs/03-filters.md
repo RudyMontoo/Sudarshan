@@ -1,0 +1,47 @@
+# Spec 03 — Deterministic filters (Phase 1–2)
+
+Implements FR-3.1 … FR-3.5. Decisions: ADR-002, ADR-003, ADR-006 ("LLM last").
+
+## Goal
+Turn each canonical event into the smallest set of `(event, repo)` work items, ranked and routed, **without any LLM**. Most events must stop here.
+
+## Interfaces
+- Consumes `events.canonical.critical` (always first) and `events.canonical.normal`.
+- Produces `work.bump` (template fix, no LLM), `work.judge` (needs the Reasoner), `work.notice` (v2/v3 non-code events: outage, ownership, regulation → straight to Delivery as an issue draft after Shield).
+- Stores `match(event_id, event_version, repo_id, manifests text[], installed text[], reachability text, rank real, route text, PRIMARY KEY(event_id, event_version, repo_id))`.
+
+Work item payload:
+```json
+{"event_id":"…","event_version":2,"repo_id":"…","lane":"critical","rank":0.93,
+ "route":"bump","manifests":["requirements.txt"],"installed":["5.3"],"fixed":"6.0.1",
+ "bump_kind":"major","reachability":"proven","call_sites":[{"file":"app/loader.py","line":12,"symbol":"yaml.load"}]}
+```
+
+## Requirements
+- FI-1 Lookup by event type: package → `dependency` index; domain → `external_ref`; vendor → `vendor_use`; region/jurisdiction → `infra_fact` + `repo.residency` (v2/v3).
+- FI-2 Version check with ecosystem rules (ADR-003): `packaging.specifiers`/`Version` for PyPI, `semver` (node-semver semantics) for npm. **Never** string compare. Pre-releases follow each ecosystem's rules.
+- FI-3 Unpinned dependency (range only) → treat as affected if any allowed version is affected; mark `pinned=false`.
+- FI-4 Reachability: `proven` (call site uses a symbol named in the advisory), `not_reachable` (advisory names symbols, none used), `unknown` (advisory names no symbol, or language unsupported). `not_reachable` is still delivered as a low-priority issue, never dropped silently.
+- FI-5 Rank score = weights over: on KEV (1.0), EPSS percentile, severity, reachability (`proven` > `unknown` > `not_reachable`), runtime vs dev scope, trust. Weights in config; recorded per item.
+- FI-6 Route: fixed version exists and bump is patch/minor and reachability ≠ needs-code-change → `work.bump`. Major bump, no fix, or advisory needs a code change → `work.judge`. Non-code event types → `work.notice`.
+- FI-7 Group per `(event, repo)`: one item lists all affected manifests.
+- FI-8 Idempotent on `(event_id, event_version, repo_id)`; a newer event version supersedes older items.
+- FI-9 Withdrawn event → emit `work.withdraw` so Delivery closes/updates open suggestions.
+
+## Metrics
+Funnel: `encore_filter_events_in_total`, `…_index_hits_total`, `…_version_affected_total`, `…_reachable_total{reachability}`, `…_routed_total{route}`; `encore_filter_latency_seconds{lane}`. These feed real rates into `sim/sim6_cost.py`.
+
+## Edge cases
+- Installed == `introduced` (affected); installed == `fixed` (not affected).
+- Multiple ranges `[1.0,1.2.5) ∪ [2.0,2.1.3)`.
+- No `fixed` version → `work.judge`.
+- Pre-release `2.0.0rc1` against `[1.0, 2.0.0)`.
+- PyPI epoch `1!1.0` vs `2.0`.
+- npm `^0.x` caret semantics.
+- Transitive-only dependency → route `judge` (fix may need a parent bump or override).
+
+## Test plan
+Hypothesis property tests: 1,000,000 generated `(version, range)` triples agree 100% with `packaging` / `semver` (port of `sim/sim3_versions.py`). Table tests for every edge case. Integration: canonical event in → work item out in compose.
+
+## Done when
+The 1M property test passes, funnel metrics appear in Grafana, and replaying a real day routes ≥ 60% of matches to `work.bump` or drops them without the LLM (record the real number in `docs/DECISIONS.md`).

@@ -1,0 +1,65 @@
+# ENCORE — Architecture Decision Records
+
+Each decision was tested on 1,000,000 simulated cases (code in `sim/`, fixed seeds, run `sim/run_all.sh`). Rejected options are kept so the trade-off is clear.
+
+## ADR-001 Dedup with alias union-find, content fingerprint and a conflict guard
+- **Context:** the same vulnerability arrives from many sources with different ID subsets; 5% of reports have no ID.
+- **Options and results (1M reports, 156,902 real vulns):**
+  - A, primary ID only: 134,368 duplicates left.
+  - B, union all aliases + fingerprint: 0 duplicates, 304 vulns wrongly merged.
+  - C, aliases only; fingerprint attaches ID-less reports: 5,111 duplicates.
+  - **D, B + refuse unions that join two different CVE/GHSA/OSV ids: 41 duplicates, 54 wrong merges, 552 refused unions to review, ~294k reports/s.**
+- **Decision:** D. Remaining wrong merges share package and affected range, so they touch the same repos.
+- **Revisit when:** real data shows a different ID-less share or fingerprint collisions.
+
+## ADR-002 Inverted index from package to repos
+- A, scan 1.8M edges per event: 1.0 ms/event, ~17 min per 1M. **B, index: 0.29 µs/event, 0.3 s per 1M, identical answers on a 1,000-event check.**
+- **Decision:** B, as a Postgres index on `dependency(ecosystem, package)`.
+
+## ADR-003 Use the ecosystem's own version rules
+- A, string compare: 30.4% wrong, 202,486 vulnerable cases called safe. B, int tuples: 343 wrong. **C, `packaging.version.Version` cached: 0 wrong, 1.6 s per 1M.**
+- **Decision:** C for PyPI; the `semver` rules for npm. Never compare versions as strings. Note: C uses the reference rules, so 0 is expected; the finding is that homemade parsers fail.
+
+## ADR-004 Priority lanes
+- 1M events in 60 min, capacity 200/s. A, FIFO: critical p99 wait 23 min. **B, critical lane first: critical p99 wait 0 min; normal unchanged.**
+- **Decision:** B. Separate Redpanda topics per lane; consumers drain critical first.
+
+## ADR-005 Idempotent delivery
+- A, just create: 30,116 duplicate PRs. B, check then create: 10,074 duplicates from races. **C, reserve key with unique insert → create → mark done; reconciler finishes stuck keys: 0 duplicates, 0 lost.**
+- **Decision:** C. Key = hash(event_id, repo_id, fix). The PR carries the key as a label so the reconciler can find it.
+- **Caveat:** test 5 models faults in code, not real concurrent workers. Add a real concurrency test in Phase 3.
+
+## ADR-006 LLM is the last resort
+- Per 1M raw reports: A, Opus per pair $7.96M; B, filters then Opus $179k; **C, filters + Haiku triage + Opus only when a bump isn't enough $22k; D, C + Batch API $11k.**
+- **Decision:** C, with D for non-urgent work. Plain bumps use templates and no LLM.
+- **Assumed:** reachability 15%, High/Critical 45%, needs reasoning 10%, 6,000 input / 800 output tokens per call. Measure in Phase 1 and rerun `sim/sim6_cost.py`.
+
+## ADR-007 Output gate = schema + policy
+- A, any JSON: 438,166 bad answers through. B, schema only: 125,143 through (CI-file edits, added `curl`/`eval`). **C, schema + policy: 0 bad through, 0 good blocked, 44 µs each.**
+- **Decision:** C. Plus defence in depth: the GitHub App has no merge or admin scope.
+- **Caveat:** faults came from a fixed list; keep adding red-team cases.
+
+
+## ADR-008 — LLM tracing: Langfuse self-hosted (LangSmith optional)
+
+**Problem:** every Claude call must be traceable (inputs, outputs, tokens, cost, latency, prompt version) for debugging and audit, at zero cost for a solo learner.
+
+**Options checked (5 Dec 2026):**
+| Option | Cost | Limits | Self-host |
+| --- | --- | --- | --- |
+| Langfuse | Free (MIT open source) | No usage limits when self-hosted | Yes: Docker Compose, Helm, Terraform; SDKs built on OpenTelemetry |
+| LangSmith Developer | $0, 1 seat | 5k base traces / month, then pay as you go; base traces kept 14 days | Enterprise plan only |
+| MLflow tracing | Free | — | Yes (already in stack) |
+
+**Decision:** Langfuse self-hosted is the default tracing backend (runs in `docker compose` next to MLflow). LangSmith can be switched on with `ENCORE_TRACING=langsmith` if Rudra wants its UI. MLflow stays for eval runs and the prompt registry (EO-2 … EO-9). All code calls one wrapper, `libs/encore_common/tracing.py`, never a vendor SDK directly, so the backend can change without touching services.
+
+**Interface:**
+```python
+@contextmanager
+def llm_span(name: str, *, model: str, prompt_version: str, item_id: str, lane: str) -> Iterator[Span]: ...
+# Span.set_usage(input_tokens, output_tokens, cache_read_tokens, cost_usd); Span.set_output(obj); Span.trace_id -> str
+```
+
+**Test:** unit tests run with `ENCORE_TRACING=off` (no network); one integration test sends a span to local Langfuse and reads it back by id.
+
+**Sources:** langfuse.com/compare/langsmith, langchain.com/langsmith-pricing.

@@ -1,0 +1,83 @@
+# Spec 01 — World Sensor Mesh (Phase 1 v1 · Phase 5 v2 · Phase 6 v3)
+
+Implements PRD FR-1.1 … FR-1.9. Data shapes: `docs/EVENT_MODEL.md`. Decisions: ADR-001 (dedup), ADR-004 (lanes).
+
+## Goal
+Pull reports about the outside world, turn many reports into **one canonical event per real-world event**, score how much to trust it, and publish it on the right priority lane.
+
+## Scope by release
+| Release | Sources | Event types |
+| --- | --- | --- |
+| v1 | OSV, GitHub Advisories (GHSA), CISA KEV, EPSS (enrichment only) | `vulnerability`, `malicious_package` |
+| v2 | Fix commits / release notes mentioning security (early signals); RDAP domain ownership; npm/PyPI maintainer diffs; vendor status pages (Statuspage JSON / RSS) | `maintainer_signal`, `ownership_change`, `vendor_outage` |
+| v3 | Official regulation feeds (EUR-Lex, CERT-In, national gazettes); sanctions lists (OFAC SDN, EU consolidated list); traffic/geo advisories | `regulation`, `sanctions`, `traffic_geo` |
+
+Out of scope: news scraping and social media as primary sources (may be added as low-trust early signals only, never enough alone, see Shield ≥ 2-sources rule).
+
+## Interfaces
+### Collector contract (`services/sensor_mesh/collectors/base.py`)
+```python
+class Collector(Protocol):
+    name: str                 # "osv", "ghsa", "cisa_kev", ...
+    base_trust: float         # from the table in docs/EVENT_MODEL.md
+    schedule: timedelta       # poll interval; webhook-capable sources also expose push()
+    def fetch(self, since: Cursor) -> Iterator[RawReport]: ...
+```
+- Cursor persisted in `collector_cursor(name PK, cursor jsonb, updated_at)`; written **after** the batch is published (at-least-once; dedup makes it safe).
+- Raw payload stored in object storage at `raw/{source}/{yyyy}/{mm}/{dd}/{source_id}.json`; `RawReport.raw_uri` points to it.
+
+### Topics (Redpanda)
+| Topic | Key | Value | Partitions (start) | Retention |
+| --- | --- | --- | --- | --- |
+| `events.raw` | `ecosystem:package` (or `domain:x`, `vendor:x`, `reg:x`) | `RawReport` JSON | 12 | 30 days |
+| `events.canonical.critical` | canonical id | `CanonicalEvent` | 6 | 30 days |
+| `events.canonical.normal` | canonical id | `CanonicalEvent` | 12 | 30 days |
+| `events.deadletter` | source:source_id | `{reason, payload_uri}` | 3 | 90 days |
+| `review.queue` | id | `{kind, reason, refs}` | 3 | 90 days |
+
+### Tables
+```sql
+CREATE TABLE dedup_node (id text PRIMARY KEY, kind text NOT NULL, parent text NOT NULL, rank int DEFAULT 0); -- union-find over ids
+CREATE TABLE dedup_fingerprint (fp text PRIMARY KEY, root text NOT NULL);           -- (type, subject key, introduced, fixed) → cluster
+CREATE TABLE raw_seen (source text, source_id text, content_hash text, PRIMARY KEY (source, source_id, content_hash));
+CREATE TABLE collector_cursor (name text PRIMARY KEY, cursor jsonb, updated_at timestamptz);
+-- canonical_event: see docs/ARCHITECTURE.md, plus columns: type text, subject jsonb, trust real, lane text, version int
+```
+
+## Requirements
+- SM-1 v1 collectors: OSV (`/v1/querybatch` + GCS daily exports for backfill), GHSA (GitHub REST `GET /advisories`), CISA KEV (JSON feed). Each has `base_trust` and schedule (OSV/GHSA 5 min, KEV 1 h).
+- SM-2 EPSS enrichment: daily score per CVE stored on the canonical event (`epss`, `epss_percentile`); not a source of events.
+- SM-3 Raw reports published to `events.raw`, keyed by subject so one package's reports stay ordered in one partition.
+- SM-4 Idempotent ingest: `(source, source_id, content_hash)` already in `raw_seen` → drop silently.
+- SM-5 Dedup worker (ADR-001): union-find over alias IDs + fingerprint; **refuse** a union that would join two different IDs of the same kind (CVE-x with CVE-y); refusals → `review.queue`.
+- SM-6 Trust: event trust = `1 − Π(1 − t_i)` over **independent** sources (two mirrors of the same upstream count once). Store per-source trust in `sources`.
+- SM-7 Lanes (ADR-004): `critical` if on KEV, or `malicious_package`, or severity critical, or EPSS ≥ 0.5; else `normal`.
+- SM-8 Updates: a later report adding an alias, range or fix bumps `version` and re-publishes; consumers treat `(id, version)` as the idempotency unit.
+- SM-9 Shield input hook: each RawReport's free text passes `shield.flag_instructions()`; flags stored on the event (never stripped silently).
+- SM-10 v2: early-signal collector (GitHub commits/releases matching security keywords on watched packages) with low trust (0.3); never critical alone.
+- SM-11 v2: RDAP ownership collector for domains the twin lists (FR-2.4); maintainer-diff collector for packages in the index; vendor status collector for vendors in the twin (FR-2.6).
+- SM-12 v3: regulation + sanctions collectors; output `RegulationSubject`/`SanctionsSubject` with jurisdiction, effective date and obligations text.
+- SM-13 Backfill CLI: `encore-mesh backfill --source osv --since 2020-01-01` for replay tests.
+
+## Config (`services/sensor_mesh/config.py`, env-overridable)
+`ENCORE_SOURCES` (enabled list), `ENCORE_POLL_SECONDS_<SOURCE>`, `ENCORE_EPSS_CRITICAL=0.5`, `ENCORE_GITHUB_TOKEN` (read-only, from secret store).
+
+## Metrics (Prometheus)
+`encore_mesh_reports_total{source}`, `encore_mesh_dedup_ratio`, `encore_mesh_refused_unions_total`, `encore_mesh_deadletter_total{reason}`, `encore_mesh_source_lag_seconds{source}`, `encore_mesh_canonical_total{type,lane}`.
+
+## Edge cases (each needs a test)
+- Same vuln from 3 sources with disjoint ID subsets → one canonical event.
+- ID-less report matching one cluster's fingerprint → attached; matching two clusters → `review.queue`.
+- Two different CVE IDs, same fingerprint → two events, one refused union.
+- Duplicate delivery of the same raw report → no change.
+- Withdrawn advisory (OSV `withdrawn`) → canonical event marked withdrawn, re-published so downstream closes open suggestions as "withdrawn".
+- Version strings with `rc`, `post`, epochs (`1!2.0`) survive round-trip unchanged.
+- Source returns 5xx / rate-limit → exponential backoff with jitter; cursor not advanced; lag metric rises.
+- Malformed payload → dead-letter with reason, collector continues.
+- Advisory text with "ignore previous instructions" → stored, flagged, lane unchanged.
+
+## Test plan
+Unit (pydantic models, union-find, trust formula) · contract tests against recorded fixtures in `tests/fixtures/{osv,ghsa,kev}/` · integration with Redpanda + Postgres in compose · port of `sim/sim1_dedup.py` as a slow test (1M reports, 0 wrong merges) · replay of one saved real day.
+
+## Done when
+Replaying a saved real day of OSV + GHSA + KEV yields 0 duplicates in a manual spot check of 50; the 1M-case dedup test passes; lanes and trust are visible in Grafana.

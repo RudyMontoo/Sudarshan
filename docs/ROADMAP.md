@@ -1,0 +1,102 @@
+# ENCORE — Roadmap
+
+Each phase ends with a **gate**. Don't start the next phase until the gate passes. Each task is one Claude Code session: run `/start-task <task id>`. Requirement IDs point into `specs/`. Learning goals per phase: `docs/LEARNING_PATH.md`. Testing stages: `docs/TESTING_STRATEGY.md`.
+
+| Phase | Release | Specs | Testing stage it unlocks |
+| --- | --- | --- | --- |
+| 0 Foundations | — | 00 | unit, CI |
+| 1 Sense and map | v1 | 01, 02, 03 | property + design-scale tests |
+| 2 Reason | v1 | 04, 06, 07 | Stage 1 time-machine replay |
+| 3 Fix and protect | v1 | 05, 06, 08, 09 | Stage 2 labs, Stage 3 red-team |
+| 4 Operate | v1 GA | 07 + infra docs | Stage 4 shadow mode, then pilots |
+| 5 Harden + v2 events | v2 | 01, 02, 04, 05, 07, 08 (v2 rows) | Stage 2 labs with chaos (vendor outage, ownership change) |
+| 6 v3 events | v3 | 01, 08 (v3 rows) | Replay of past regulation/sanctions events |
+
+## Phase 0 — Foundations (Docker, CI, Claude Code) · spec 00
+- [ ] P0-1 Monorepo with uv workspace, `libs/encore_common`, 9 service skeletons (F0-1, F0-2)
+- [ ] P0-2 docker-compose local stack (F0-3)
+- [ ] P0-3 Makefile + ruff + mypy + pytest (F0-4)
+- [ ] P0-4 Event-log wrapper with idempotent consumer (F0-5)
+- [ ] P0-5 Shared Pydantic models + JSON schemas (F0-8) and `tracing.py` with the `off` backend (F0-9)
+- [ ] P0-6 GitHub Actions: checks + Gitleaks + Trivy + security review (F0-6)
+- [ ] P0-7 Verify every `.claude/` hook and agent, with output in the task log (F0-7)
+- [ ] P0-8 Port `sim/` into `tests/design/` as slow pytest benchmarks
+**Gate:** CI green; every service healthy in compose; protected-path hook proven.
+
+## Phase 1 — Sense and map (streaming, SBOMs) · specs 01, 02, 03
+- [ ] P1-1 Collector base + cursor + dead-letter (SM-3, SM-4)
+- [ ] P1-2 OSV collector + backfill CLI (SM-1, SM-13)
+- [ ] P1-3 GHSA collector (SM-1)
+- [ ] P1-4 CISA KEV collector + EPSS enrichment (SM-1, SM-2)
+- [ ] P1-5 Dedup worker with conflict guard, trust, lanes, updates (SM-5 … SM-8)
+- [ ] P1-6 Shield input flagging hook (SM-9, GS-1) — library only
+- [ ] P1-7 Repo registration + webhook + Syft snapshot (DT-1 … DT-4, DT-8)
+- [ ] P1-8 tree-sitter call sites for Python, then JS (DT-5)
+- [ ] P1-9 CODEOWNERS + test-command detection (DT-7, DT-9)
+- [ ] P1-10 Filters: lookup, version rules, reachability, rank, route (FI-1 … FI-9)
+- [ ] P1-11 Measure real funnel rates on your sample repos; rerun `sim/sim6_cost.py`; record in DECISIONS (FI metrics)
+**Gate:** a real advisory returns the right repos, files and lines; 1M version-property test passes.
+
+## Phase 2 — Reason (context engineering, LLM eval, MLflow) · specs 04, 06, 07
+- [ ] P2-1 MLflow server (evals, prompt registry) + Langfuse self-hosted tracing via `encore_common.tracing` (EO-1, EO-1b, ADR-008)
+- [ ] P2-2 Golden set: 40+ cases, half not-affected (EO-2, `/add-eval-case`)
+- [ ] P2-3 Record a baseline (simple prompt) before any tuning
+- [ ] P2-4 Context Engine: hybrid retrieval, RRF, budget fitter (CR-1, CR-2, CR-6)
+- [ ] P2-5 Decision memory table + retrieval (CR-3)
+- [ ] P2-6 Isolation + Gitleaks redaction (CR-4, CR-5, GS-2, GS-3)
+- [ ] P2-7 Reasoner: Haiku triage → Opus judgment, structured output, 4 ordered questions (CR-7 … CR-10)
+- [ ] P2-8 Batch API for normal lane + prompt caching + spend cap (CR-11, CR-12, CR-15)
+- [ ] P2-9 Shield output gate: schema, policy, evidence check, Semgrep (GS-4 … GS-6, GS-10)
+- [ ] P2-10 Red-team suite v1 (GS-11)
+- [ ] P2-11 CI eval gate + prompt registry (EO-6, EO-7)
+- [ ] P2-12 **Stage 1 replay** on ≥ 100 past events (EO-3); set the LLM spend ceiling (NFR-8)
+**Gate:** golden-set precision ≥ 80%, recall ≥ 90%, both beating the baseline in MLflow.
+
+## Phase 3 — Fix and protect (Kubernetes, sandboxing, AI security) · specs 05, 06, 08, 09
+- [ ] P3-1 kind cluster + Helm charts for all services; namespaces per `docs/INFRA.md`
+- [ ] P3-2 Package mirror (Devpi/Verdaccio) in-cluster
+- [ ] P3-3 Fix Forge templates for pip and npm bumps (FF-1)
+- [ ] P3-4 Sandbox Jobs with NetworkPolicy, baseline run, flaky handling (FF-3, FF-4, FF-6, FF-7)
+- [ ] P3-5 New-dependency trust check (FF-5)
+- [ ] P3-6 Shield permission/least-privilege CI checks (GS-7, GS-8, GS-9)
+- [ ] P3-7 GitHub App + idempotent delivery + reconciler (DH-1 … DH-3)
+- [ ] P3-8 PR/issue templates, CODEOWNERS routing, rate limit, updates/withdraw (DH-4 … DH-9)
+- [ ] P3-9 Audit trail (DH-10)
+- [ ] P3-10 Review page (RP-1 … RP-6)
+- [ ] P3-11 Concurrency + crash-injection delivery test (20 workers × 1,000 items)
+- [ ] P3-12 **Stage 2 labs**: Juice Shop, WebGoat, Online Boutique with planted bad deps
+- [ ] P3-13 **Stage 3 red-team**: fake advisories with hidden instructions
+**Gate:** red-team 100% blocked; no code path can merge; fix pass rate ≥ 70% on lab + replay patches.
+
+## Phase 4 — Operate (cloud, Terraform, Grafana, MLOps) · spec 07, `docs/INFRA.md`, `docs/OBSERVABILITY.md`
+- [ ] P4-1 Terraform: EKS or GKE, managed Postgres, object storage, secret manager, Redpanda (or managed Kafka)
+- [ ] P4-2 Argo CD GitOps + Helm values per environment
+- [ ] P4-3 KEDA autoscaling on consumer lag per lane
+- [ ] P4-4 OpenTelemetry + Prometheus + Grafana dashboards and SLO alerts (EO-13, EO-14, EO-16)
+- [ ] P4-5 Nightly evals + regression issue; A/B shadow prompts; rollback command (EO-8, EO-9, EO-12)
+- [ ] P4-6 Feedback loop into decision memory (EO-10)
+- [ ] P4-7 Load test: 100k-event burst; critical-lane p99 < 15 min
+- [ ] P4-8 Chaos: kill workers, partition Redpanda, LLM API outage (deterministic path still delivers)
+- [ ] P4-9 **Stage 4 shadow mode** on opted-in repos (no delivery, compare to humans), then pilots
+- [ ] P4-10 README write-up, architecture diagram, dashboard screenshots, resume lines
+**Gate:** one-command deploy; dashboards live; a worse prompt is blocked by CI; shadow mode meets NFR-1 (< 60 min from first signal).
+
+## Phase 5 — Harden + v2 events
+- [ ] P5-1 Cosign-signed images + SBOM + SLSA provenance in CI (NFR-12)
+- [ ] P5-2 Kyverno: only signed images, no privileged pods, `forge-sandbox` restrictions
+- [ ] P5-3 gVisor runtime class for Forge (FR-5.3)
+- [ ] P5-4 Twin v2: external refs, infra facts, vendors (DT-10)
+- [ ] P5-5 Early-signal collector (SM-10)
+- [ ] P5-6 Ownership (RDAP), maintainer-diff, vendor-status collectors (SM-11) + ≥ 2-sources rule live (GS-7)
+- [ ] P5-7 Forge v2 change kinds: config edit, URL replacement
+- [ ] P5-8 Slack notifications (DH-11); Loki + Tempo (EO-15); drift job (EO-11); calibration (CR-17)
+- [ ] P5-9 Lab replay: polyfill.io-style domain takeover; vendor outage via Chaos Mesh
+**Gate:** unsigned image refused by cluster; polyfill-style replay produces the right issue; calibration error ≤ 0.1.
+
+## Phase 6 — v3 events
+- [ ] P6-1 Regulation + sanctions collectors (SM-12)
+- [ ] P6-2 Residency/jurisdiction lookups in filters (FI-1 v3)
+- [ ] P6-3 Compliance drafts: EU CRA 24h/72h, CERT-In 6h (DH-12)
+- [ ] P6-4 Traffic/geo advisories → capacity/config notices
+- [ ] P6-5 Optional self-hosted triage model evaluated vs Haiku (CR-18)
+**Gate:** replay of a past regulation event produces a correct DRAFT; pilot owners accept ≥ 1 v3 suggestion.
