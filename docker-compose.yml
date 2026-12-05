@@ -1,0 +1,363 @@
+# ENCORE local stack (F0-3, specs/00-foundation.md).
+#
+#   docker compose up -d                        core stack: data, observability, 9 services
+#   docker compose --profile tracing up -d      adds Langfuse (ADR-008) and its datastores
+#
+# Every credential is a `${VAR:-<dev default>}` interpolation: the defaults are for a laptop,
+# real values come from the environment and never from this file (docs/RULEBOOK.md §3c).
+# Images are pinned to a version tag so the stack is reproducible and the Trivy scan in P0-6
+# has a stable base.
+name: encore
+
+# Shared by all nine ENCORE services. The healthcheck runs `python`, not `curl`: the
+# python:3.13-slim base image from P0-1 has no curl, so a curl probe would never pass.
+x-encore-service: &encore-service
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redpanda:
+      condition: service_healthy
+  healthcheck:
+    test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request; urllib.request.urlopen("http://localhost:8000/healthz").read()
+    interval: 10s
+    timeout: 3s
+    retries: 5
+    start_period: 15s
+
+services:
+  # ---------------------------------------------------------------- data layer
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v26.2.8
+    command:
+      - redpanda
+      - start
+      # Two listeners: containers reach the broker as `redpanda:9092`, the laptop as
+      # `localhost:19092`. A single listener cannot advertise both names.
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:19092
+      - --pandaproxy-addr=internal://0.0.0.0:8082,external://0.0.0.0:18082
+      - --advertise-pandaproxy-addr=internal://redpanda:8082,external://localhost:18082
+      - --schema-registry-addr=internal://0.0.0.0:8081,external://0.0.0.0:18081
+      - --rpc-addr=redpanda:33145
+      - --advertise-rpc-addr=redpanda:33145
+      # Small enough for a laptop: one core, 1 GiB, no dedicated-hardware assumptions.
+      - --mode dev-container
+      - --smp 1
+      - --memory 1G
+      - --overprovisioned
+    ports:
+      - "19092:19092" # Kafka API
+      - "18081:18081" # Schema Registry
+      - "18082:18082" # HTTP Proxy
+      - "19644:9644" # Admin API + Prometheus metrics
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-encore}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-encore}
+      POSTGRES_DB: encore
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      # Runs once on an empty data directory: the `vector` extension and the mlflow /
+      # langfuse databases.
+      - ./deploy/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test:
+        ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-encore} -d encore"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  # S3-compatible object storage. PROP-001 (approved 2026-12-05): MinIO no longer publishes
+  # a freely pullable community image, so this is RustFS — the same store MLflow's own
+  # compose bundle ships with. S3 API on 9000, console on 9001, uid 10001 owns /data.
+  objectstore:
+    image: rustfs/rustfs:1.0.7
+    environment:
+      RUSTFS_ACCESS_KEY: ${OBJECTSTORE_ACCESS_KEY:-encoredev}
+      RUSTFS_SECRET_KEY: ${OBJECTSTORE_SECRET_KEY:-encoredevsecret}
+    ports:
+      - "9000:9000" # S3 API
+      - "9001:9001" # console
+    volumes:
+      - objectstore-data:/data
+      - objectstore-logs:/logs
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+  # One-shot: creates the buckets the rest of the stack expects, then exits 0.
+  # `head-bucket || mb` instead of a create that ignores errors, so a real failure
+  # (wrong credentials, store down) still fails the container.
+  objectstore-init:
+    image: amazon/aws-cli:2.43.3
+    depends_on:
+      objectstore:
+        condition: service_healthy
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        for bucket in encore langfuse; do
+          aws --endpoint-url "$$AWS_ENDPOINT_URL" s3api head-bucket --bucket "$$bucket" 2>/dev/null ||
+          aws --endpoint-url "$$AWS_ENDPOINT_URL" s3 mb "s3://$$bucket" || exit 1
+        done
+    environment:
+      AWS_ENDPOINT_URL: http://objectstore:9000
+      AWS_ACCESS_KEY_ID: ${OBJECTSTORE_ACCESS_KEY:-encoredev}
+      AWS_SECRET_ACCESS_KEY: ${OBJECTSTORE_SECRET_KEY:-encoredevsecret}
+      AWS_DEFAULT_REGION: us-east-1
+    restart: "no"
+
+  # ------------------------------------------------------- observability layer
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.8.1
+    # SQLite + a named volume, not Postgres + S3: this image ships neither `psycopg2` nor
+    # `boto3` (verified — see the P0-2 task log), and F0-3 only asks for MLflow in compose.
+    # EO-1's Postgres backend and object-store artifacts arrive with P2-1, which can add
+    # the two drivers in a thin image of its own.
+    command:
+      - mlflow
+      - server
+      - --host=0.0.0.0
+      - --port=5000
+      - --backend-store-uri=sqlite:////mlflow/mlflow.db
+      - --default-artifact-root=/mlflow/artifacts
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow-data:/mlflow
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.0
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+    # 3001, because Langfuse owns 3000.
+    ports:
+      - "3001:3000"
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+  # ----------------------------------------- LLM tracing (ADR-008), `tracing` profile
+  # Langfuse v4 cannot run without ClickHouse, Redis and a second worker container; no
+  # ENCORE code talks to them. See logs/DECISIONS_LOG.md.
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8.55
+    profiles: [tracing]
+    user: "101:101"
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-clickhouse}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-clickhouse}
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - clickhouse-logs:/var/log/clickhouse-server
+    healthcheck:
+      test:
+        ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8123/ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4-alpine
+    profiles: [tracing]
+    command: ["redis-server", "--requirepass", "${REDIS_AUTH:-redis}"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test:
+        ["CMD-SHELL", "redis-cli -a ${REDIS_AUTH:-redis} --no-auth-warning ping | grep PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  langfuse-web:
+    image: langfuse/langfuse:4
+    profiles: [tracing]
+    environment: &langfuse-environment
+      DATABASE_URL: postgresql://${POSTGRES_USER:-encore}:${POSTGRES_PASSWORD:-encore}@postgres:5432/langfuse
+      NEXTAUTH_URL: http://localhost:3000
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-devnextauthsecret}
+      SALT: ${LANGFUSE_SALT:-devsalt}
+      # 32 bytes of hex. The all-zero default is Langfuse's own documented placeholder;
+      # a real deployment sets it from the environment (`openssl rand -hex 32`).
+      ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:9000
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-clickhouse}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-clickhouse}
+      CLICKHOUSE_CLUSTER_ENABLED: "false"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_AUTH: ${REDIS_AUTH:-redis}
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: us-east-1
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://objectstore:9000
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: ${OBJECTSTORE_ACCESS_KEY:-encoredev}
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${OBJECTSTORE_SECRET_KEY:-encoredevsecret}
+    ports:
+      - "3000:3000"
+    depends_on: &langfuse-dependencies
+      postgres:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      objectstore-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  langfuse-worker:
+    image: langfuse/langfuse-worker:4
+    profiles: [tracing]
+    environment: *langfuse-environment
+    depends_on: *langfuse-dependencies
+    restart: unless-stopped
+
+  # ------------------------------------------------------------ ENCORE services
+  # Order and names: the part map in CLAUDE.md. Each listens on 8000 in the container
+  # (P0-1) and gets one host port, 8001 … 8009.
+  sensor-mesh:
+    <<: *encore-service
+    build:
+      context: .
+      dockerfile: services/sensor_mesh/Dockerfile
+    image: encore/sensor-mesh:dev
+    ports:
+      - "8001:8000"
+
+  twin:
+    <<: *encore-service
+    build:
+      context: .
+      dockerfile: services/twin/Dockerfile
+    image: encore/twin:dev
+    ports:
+      - "8002:8000"
+
+  filters:
+    <<: *encore-service
+    build:
+      context: .
+      dockerfile: services/filters/Dockerfile
+    image: encore/filters:dev
+    ports:
+      - "8003:8000"
+
+  context:
+    <<: *encore-service
+    build:
+      context: .
+      dockerfile: services/context/Dockerfile
+    image: encore/context:dev
+    ports:
+      - "8004:8000"
+
+  reasoner:
+    <<: *encore-service
+    build:
+      context: .
+      dockerfile: services/reasoner/Dockerfile
+    image: encore/reasoner:dev
+    ports:
+      - "8005:8000"
+
+  forge:
+    <<: *encore-service
+    build:
+      context: .
+      dockerfile: services/forge/Dockerfile
+    image: encore/forge:dev
+    ports:
+      - "8006:8000"
+
+  shield:
+    <<: *encore-service
+    build:
+      context: .
+      dockerfile: services/shield/Dockerfile
+    image: encore/shield:dev
+    ports:
+      - "8007:8000"
+
+  ops:
+    <<: *encore-service
+    build:
+      context: .
+      dockerfile: services/ops/Dockerfile
+    image: encore/ops:dev
+    ports:
+      - "8008:8000"
+
+  delivery:
+    <<: *encore-service
+    build:
+      context: .
+      dockerfile: services/delivery/Dockerfile
+    image: encore/delivery:dev
+    ports:
+      - "8009:8000"
+
+volumes:
+  redpanda-data:
+  postgres-data:
+  objectstore-data:
+  objectstore-logs:
+  mlflow-data:
+  prometheus-data:
+  grafana-data:
+  clickhouse-data:
+  clickhouse-logs:
+  redis-data:

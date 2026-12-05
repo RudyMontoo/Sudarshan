@@ -1,0 +1,11 @@
+# F0-3 · Grafana finds Prometheus on first boot, so no click-through setup is needed.
+# Dashboard definitions (EO-14: Pipeline, Quality, Cost, Latency, Sandbox) land in
+# deploy/grafana/dashboards/ in a later phase.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
