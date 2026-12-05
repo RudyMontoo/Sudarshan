@@ -1,4 +1,4 @@
-# encore-reasoner
+# sudarshan-reasoner
 
 4 Impact Reasoner: Haiku triage then Opus judgment, structured output.
 

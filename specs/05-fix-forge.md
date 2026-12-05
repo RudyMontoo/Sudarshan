@@ -34,7 +34,7 @@ Turn a suggestion into a patch that **passes the repo's own tests in isolation**
 - FF-10 Concurrency: max parallel Jobs per repo = 2, global cap from config; queue via KEDA on `work.bump` + `work.patch_approved` lag.
 
 ## Metrics
-`encore_forge_runs_total{kind,status}`, `encore_forge_duration_seconds`, `encore_forge_pass_rate`, `encore_forge_flaky_total`, `encore_forge_new_dep_rejected_total`.
+`sudarshan_forge_runs_total{kind,status}`, `sudarshan_forge_duration_seconds`, `sudarshan_forge_pass_rate`, `sudarshan_forge_flaky_total`, `sudarshan_forge_new_dep_rejected_total`.
 
 ## Edge cases
 - Patch that tries network access (e.g. `curl` in a test script) → blocked, run fails closed.

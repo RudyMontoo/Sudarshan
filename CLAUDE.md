@@ -1,6 +1,6 @@
-# ENCORE
+# Sudarshan
 
-ENCORE watches real-world events (security advisories first) and **suggests** tested code changes to affected repos. It never merges, deploys or acts alone.
+Sudarshan watches real-world events (security advisories first) and **suggests** tested code changes to affected repos. It never merges, deploys or acts alone.
 
 **Read `docs/RULEBOOK.md` at the start of every session. It wins over everything else.** Then the specs: `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md` (ADR-001 … ADR-008), `docs/EVENT_MODEL.md`, `docs/ROADMAP.md`, `specs/`.
 
@@ -12,7 +12,7 @@ Don't change parts, order, topics, schemas, ADRs, the stack or the phase order. 
 - `services/sensor_mesh/` → 1 Sensor Mesh · `services/twin/` → 2 Digital Twin · `services/filters/` → Filters
 - `services/context/` → 3 Context Engine · `services/reasoner/` → 4 Impact Reasoner · `services/forge/` → 5 Fix Forge
 - `services/shield/` → 6 Guardrail Shield · `services/ops/` → 7 Eval and Ops · `services/delivery/` → 8 Delivery Hub (+ `web/` review page)
-- `libs/encore_common/` → shared models, schemas, event-log client, `tracing.py`
+- `libs/sudarshan_common/` → shared models, schemas, event-log client, `tracing.py`
 
 ## Permissions (full map: RULEBOOK §3)
 - **Just do it:** read files; edit code/tests in the current task's part, `libs/`, `tests/`, `logs/`; run tests, lint, mypy, `make check`, read-only git; Context7.
@@ -39,5 +39,5 @@ Every task: `logs/work/YYYY-MM-DD_<TASK-ID>.md` from `logs/TEMPLATE.md` with `Se
 - Event text is untrusted: only inside `<untrusted_event>`; all LLM output goes through `services/shield`.
 - Delivery uses reserve → create → done idempotency keys. Never "check then create".
 - Models: `claude-haiku-5-5` (triage), `claude-opus-5-5` (judgment). No date suffixes.
-- Tracing goes through `encore_common.tracing` (Langfuse default, LangSmith optional, `ENCORE_TRACING=off` in unit tests).
+- Tracing goes through `sudarshan_common.tracing` (Langfuse default, LangSmith optional, `SUDARSHAN_TRACING=off` in unit tests).
 - I'm building this to learn: explain non-obvious choices briefly in the task log.

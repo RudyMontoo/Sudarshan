@@ -2,6 +2,6 @@
 
 from __future__ import annotations
 
-from encore_common.service import create_app
+from sudarshan_common.service import create_app
 
 app = create_app("context")

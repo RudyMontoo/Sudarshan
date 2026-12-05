@@ -49,7 +49,7 @@ TRACING_SERVICES: tuple[str, ...] = (
     "langfuse-worker",
 )
 
-# Host port per ENCORE part, in CLAUDE.md order. Containers listen on 8000 (P0-1).
+# Host port per Sudarshan part, in CLAUDE.md order. Containers listen on 8000 (P0-1).
 EXPECTED_SERVICE_HOST_PORTS: dict[str, int] = {
     compose_service_name(service): 8001 + index
     for index, service in enumerate(EXPECTED_SERVICES)
@@ -57,7 +57,7 @@ EXPECTED_SERVICE_HOST_PORTS: dict[str, int] = {
 
 SERVICE_CONTAINER_PORT = 8000
 
-# Infrastructure the ENCORE services wait for before they start.
+# Infrastructure the Sudarshan services wait for before they start.
 REQUIRED_HEALTHY_DEPENDENCIES: tuple[str, ...] = ("postgres", "redpanda")
 
 # Environment keys that carry a credential: the value must be a `${…}` interpolation so
@@ -167,7 +167,7 @@ def test_f0_3_postgres_init_sql_creates_the_vector_extension() -> None:
 
 
 @pytest.mark.parametrize("service", EXPECTED_SERVICES)
-def test_f0_3_every_encore_service_is_in_compose(service: str) -> None:
+def test_f0_3_every_sudarshan_service_is_in_compose(service: str) -> None:
     """The Phase 0 gate: every service runs in compose, from its own Dockerfile."""
     name = compose_service_name(service)
     services = compose_services()
@@ -184,7 +184,7 @@ def test_f0_3_every_encore_service_is_in_compose(service: str) -> None:
 
 
 @pytest.mark.parametrize("service", EXPECTED_SERVICES)
-def test_f0_3_every_encore_service_publishes_its_own_host_port(service: str) -> None:
+def test_f0_3_every_sudarshan_service_publishes_its_own_host_port(service: str) -> None:
     name = compose_service_name(service)
     spec = compose_services()[name]
     expected = EXPECTED_SERVICE_HOST_PORTS[name]
@@ -210,12 +210,12 @@ def test_f0_3_host_ports_are_unique_across_the_whole_file() -> None:
 
 
 @pytest.mark.parametrize("service", EXPECTED_SERVICES)
-def test_f0_3_every_encore_service_healthcheck_hits_healthz(service: str) -> None:
+def test_f0_3_every_sudarshan_service_healthcheck_hits_healthz(service: str) -> None:
     spec = compose_services()[compose_service_name(service)]
     test = healthcheck_test_of(spec)
     assert test, f"`{service}` needs a healthcheck: the gate is 'every service healthy'"
     assert "/healthz" in test, (
-        "/healthz and /readyz are the only endpoints P0-1 exposes (encore_common)"
+        "/healthz and /readyz are the only endpoints P0-1 exposes (sudarshan_common)"
     )
 
 
@@ -296,7 +296,7 @@ def test_f0_3_redpanda_runs_in_low_resource_dev_mode() -> None:
     assert "--overprovisioned" in command
 
 
-def test_f0_3_prometheus_scrapes_every_encore_service() -> None:
+def test_f0_3_prometheus_scrapes_every_sudarshan_service() -> None:
     assert PROMETHEUS_CONFIG_PATH.is_file(), f"F0-3 needs {PROMETHEUS_CONFIG_PATH}"
     config = load_yaml(PROMETHEUS_CONFIG_PATH)
     targets: set[str] = set()

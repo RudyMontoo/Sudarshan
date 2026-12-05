@@ -1,4 +1,4 @@
-"""The FastAPI skeleton every ENCORE service shares (F0-2).
+"""The FastAPI skeleton every Sudarshan service shares (F0-2).
 
 Liveness and readiness live here once instead of nine times. `/readyz` is a plain
 "the process is up" answer in Phase 0: no service has a dependency to check yet.
@@ -12,8 +12,8 @@ from fastapi import FastAPI
 
 
 def create_app(service: str) -> FastAPI:
-    """Build the ENCORE service app for `service`, with `/healthz` and `/readyz`."""
-    app = FastAPI(title=f"ENCORE {service}")
+    """Build the Sudarshan service app for `service`, with `/healthz` and `/readyz`."""
+    app = FastAPI(title=f"Sudarshan {service}")
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:

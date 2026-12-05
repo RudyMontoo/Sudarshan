@@ -57,13 +57,13 @@ CREATE TABLE collector_cursor (name text PRIMARY KEY, cursor jsonb, updated_at t
 - SM-10 v2: early-signal collector (GitHub commits/releases matching security keywords on watched packages) with low trust (0.3); never critical alone.
 - SM-11 v2: RDAP ownership collector for domains the twin lists (FR-2.4); maintainer-diff collector for packages in the index; vendor status collector for vendors in the twin (FR-2.6).
 - SM-12 v3: regulation + sanctions collectors; output `RegulationSubject`/`SanctionsSubject` with jurisdiction, effective date and obligations text.
-- SM-13 Backfill CLI: `encore-mesh backfill --source osv --since 2020-01-01` for replay tests.
+- SM-13 Backfill CLI: `sudarshan-mesh backfill --source osv --since 2020-01-01` for replay tests.
 
 ## Config (`services/sensor_mesh/config.py`, env-overridable)
-`ENCORE_SOURCES` (enabled list), `ENCORE_POLL_SECONDS_<SOURCE>`, `ENCORE_EPSS_CRITICAL=0.5`, `ENCORE_GITHUB_TOKEN` (read-only, from secret store).
+`SUDARSHAN_SOURCES` (enabled list), `SUDARSHAN_POLL_SECONDS_<SOURCE>`, `SUDARSHAN_EPSS_CRITICAL=0.5`, `SUDARSHAN_GITHUB_TOKEN` (read-only, from secret store).
 
 ## Metrics (Prometheus)
-`encore_mesh_reports_total{source}`, `encore_mesh_dedup_ratio`, `encore_mesh_refused_unions_total`, `encore_mesh_deadletter_total{reason}`, `encore_mesh_source_lag_seconds{source}`, `encore_mesh_canonical_total{type,lane}`.
+`sudarshan_mesh_reports_total{source}`, `sudarshan_mesh_dedup_ratio`, `sudarshan_mesh_refused_unions_total`, `sudarshan_mesh_deadletter_total{reason}`, `sudarshan_mesh_source_lag_seconds{source}`, `sudarshan_mesh_canonical_total{type,lane}`.
 
 ## Edge cases (each needs a test)
 - Same vuln from 3 sources with disjoint ID subsets → one canonical event.

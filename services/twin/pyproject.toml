@@ -1,5 +1,5 @@
 [project]
-name = "encore-twin"
+name = "sudarshan-twin"
 version = "0.1.0"
 description = "2 Digital Twin: repos, dependencies, call sites and owners."
 readme = "README.md"
@@ -8,7 +8,7 @@ authors = [
 ]
 requires-python = ">=3.13"
 dependencies = [
-    "encore-common",
+    "sudarshan-common",
     "uvicorn>=0.55.0",
 ]
 
@@ -17,4 +17,4 @@ requires = ["uv_build>=0.11.6,<0.12.0"]
 build-backend = "uv_build"
 
 [tool.uv.sources]
-encore-common = { workspace = true }
+sudarshan-common = { workspace = true }

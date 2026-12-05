@@ -12,10 +12,10 @@ ENV UV_LINK_MODE=copy \
 WORKDIR /app
 COPY . /app
 
-RUN uv sync --locked --no-dev --package encore-delivery
+RUN uv sync --locked --no-dev --package sudarshan-delivery
 
-RUN useradd --create-home --uid 10001 encore && chown -R encore:encore /app
-USER encore
+RUN useradd --create-home --uid 10001 sudarshan && chown -R sudarshan:sudarshan /app
+USER sudarshan
 
 EXPOSE 8000
-CMD ["uvicorn", "encore_delivery.app:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "sudarshan_delivery.app:app", "--host", "0.0.0.0", "--port", "8000"]

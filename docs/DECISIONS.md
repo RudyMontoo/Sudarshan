@@ -42,6 +42,8 @@ Each decision was tested on 1,000,000 simulated cases (code in `sim/`, fixed see
 
 ## ADR-008 — LLM tracing: Langfuse self-hosted (LangSmith optional)
 
+> Renamed since this ADR was written: the env var is `SUDARSHAN_TRACING` and the wrapper is `libs/sudarshan_common/tracing.py` (ADR-010). The text below is kept as written; the decision itself is unchanged.
+
 **Problem:** every Claude call must be traceable (inputs, outputs, tokens, cost, latency, prompt version) for debugging and audit, at zero cost for a solo learner.
 
 **Options checked (5 Dec 2026):**
@@ -63,3 +65,32 @@ def llm_span(name: str, *, model: str, prompt_version: str, item_id: str, lane: 
 **Test:** unit tests run with `ENCORE_TRACING=off` (no network); one integration test sends a span to local Langfuse and reads it back by id.
 
 **Sources:** langfuse.com/compare/langsmith, langchain.com/langsmith-pricing.
+
+---
+
+## ADR-010 — The product is named Sudarshan (renamed from ENCORE)
+
+**Status:** accepted, 6 Dec 2026 (PROP-002, approved by Rudra).
+
+**Problem:** the working name "ENCORE" said nothing about what the system does. A name that
+carries the idea makes the product easier to explain, to document and to put on a resume.
+
+**Decision:** the product is **Sudarshan** — "good vision", the name of Vishnu's protective
+discus: it watches, and it protects. The rename covers prose, Python distributions
+(`sudarshan-*`) and modules (`sudarshan_*`), `SUDARSHAN_*` environment variables, Docker
+image/project/network/user names, and the database, bucket and metric-job names that embed
+the product name.
+
+**Explicitly unchanged:** the frozen workflow and its order, the 8 parts and their folders,
+topics and payloads, table schemas, the Reasoner output schema, the tech stack, requirement
+IDs, targets, gates and phase order — and ADR-001 … ADR-009 themselves. This ADR renames the
+product; it decides nothing about the design.
+
+**History is not rewritten:** `logs/CHANGELOG.md` entries, task logs under `logs/work/`, the
+hook journals (`logs/edits.jsonl`, `logs/commands.jsonl`) and ADR-001 … ADR-009 keep saying
+ENCORE, because they are the record of what was true when they were written. A `grep` for
+`encore` is therefore expected to return history, and nothing else.
+
+**Test:** the full check suite passes unchanged in meaning after the rename (119 tests at the
+time of the rename), the compose stack starts and every service answers `/healthz` with its
+own name, and `grep -rni encore` returns only the history above.

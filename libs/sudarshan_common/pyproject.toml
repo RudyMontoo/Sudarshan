@@ -1,7 +1,7 @@
 [project]
-name = "encore-common"
+name = "sudarshan-common"
 version = "0.1.0"
-description = "Shared models, schemas, event-log client and tracing for every ENCORE part."
+description = "Shared models, schemas, event-log client and tracing for every Sudarshan part."
 readme = "README.md"
 authors = [
     { name = "RudyMontoo", email = "rudraeng27@gmail.com" }

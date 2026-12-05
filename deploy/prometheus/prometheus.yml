@@ -1,5 +1,5 @@
 # F0-3 · local scrape config for the compose stack.
-# The ENCORE services do not export metrics yet: the names in docs/OBSERVABILITY.md
+# The Sudarshan services do not export metrics yet: the names in docs/OBSERVABILITY.md
 # arrive with each part, so these targets stay DOWN until then. The config is here so
 # the dashboards and alerts in Phase 4 have one place to grow from.
 global:
@@ -7,7 +7,7 @@ global:
   evaluation_interval: 15s
 
 scrape_configs:
-  - job_name: encore-services
+  - job_name: sudarshan-services
     metrics_path: /metrics
     static_configs:
       - targets:

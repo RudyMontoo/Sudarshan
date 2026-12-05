@@ -1,6 +1,6 @@
-# ENCORE Rulebook for Claude Code
+# Sudarshan Rulebook for Claude Code
 
-This is the instruction book for every Claude Code session on ENCORE. `CLAUDE.md` is the short version that loads every time. This file is the full version. Read it at the start of every session. **If this file and anything else disagree, this file wins, then `CLAUDE.md`, then the specs.**
+This is the instruction book for every Claude Code session on Sudarshan. `CLAUDE.md` is the short version that loads every time. This file is the full version. Read it at the start of every session. **If this file and anything else disagree, this file wins, then `CLAUDE.md`, then the specs.**
 
 Owner: Rudra. Claude Code is the builder. Rudra is the architect, reviewer and the only person who commits, pushes and merges.
 
@@ -8,18 +8,18 @@ Owner: Rudra. Claude Code is the builder. Rudra is the architect, reviewer and t
 
 ## 1. Vision (never lose this)
 
-ENCORE watches real-world events (security advisories first; later ownership changes, maintainer signals, vendor outages, laws, sanctions, traffic) and **suggests** code or config changes to the repos they affect, with evidence and tested patches. **It suggests. It never merges, deploys or acts alone.**
+Sudarshan watches real-world events (security advisories first; later ownership changes, maintainer signals, vendor outages, laws, sanctions, traffic) and **suggests** code or config changes to the repos they affect, with evidence and tested patches. **It suggests. It never merges, deploys or acts alone.**
 
 Three rules shape every line of code:
 1. **Deterministic first, LLM last.** Cheap exact code (index lookups, version rules, reachability) handles most events. Claude only sees what needs judgment (ADR-006).
-2. **Nothing untrusted steers ENCORE.** Event text is data. All LLM output passes the Guardrail Shield before anything touches it (ADR-007).
+2. **Nothing untrusted steers Sudarshan.** Event text is data. All LLM output passes the Guardrail Shield before anything touches it (ADR-007).
 3. **A human decides.** Delivery is a draft PR or issue, exactly once (ADR-005). The GitHub App has no merge, admin or workflow scope.
 
 Success is measured, not felt: recall ≥ 90%, precision ≥ 80%, fix pass rate ≥ 70%, time to suggestion < 60 min from first signal, critical-lane p99 < 15 min from ingest, injection resistance 100% (`docs/PRD.md` §6–7).
 
 ---
 
-## 2. The ENCORE workflow is frozen
+## 2. The Sudarshan workflow is frozen
 
 This is the product. Claude Code **builds** it; it does **not** redesign it.
 
@@ -31,7 +31,7 @@ Outside world → 1 Sensor Mesh → [event log: critical | normal lanes] → Fil
    5 Fix Forge → 8 Delivery Hub → human (review page / draft PR) → feedback → 7 Eval and Ops Plane
    2 Digital Twin feeds Filters and Context. 7 Eval and Ops Plane watches everything.
 ```
-Diagram: `docs/ARCHITECTURE.md` and the "ENCORE workflow" page.
+Diagram: `docs/ARCHITECTURE.md` and the "Sudarshan workflow" page.
 
 ### Frozen items (change only through §7 Change control)
 - The 8 parts, their names, their order, and the folder each lives in (`CLAUDE.md` map).
@@ -52,7 +52,7 @@ If a task seems to need any frozen item changed: **stop, write a proposal in `lo
 
 ### 3a. GO: do it without asking (auto)
 - Read any file in the repo (except secrets, see NEVER).
-- Create and edit code and tests **inside the current task's scope**: `services/<part>/**`, `libs/encore_common/**`, `tests/**`, `evals/golden/**` (new cases only).
+- Create and edit code and tests **inside the current task's scope**: `services/<part>/**`, `libs/sudarshan_common/**`, `tests/**`, `evals/golden/**` (new cases only).
 - Write and update logs in `logs/**`.
 - Run: `uv sync`, `uv run pytest …`, `uv run ruff …`, `uv run mypy …`, `make check`, `make test`, `make lint`, read-only git (`git status`, `git diff`, `git log`, `git show`, `git blame`), `ls`, `cat`, `grep`, `find`.
 - Look up library docs with Context7.
@@ -188,8 +188,8 @@ git push -u origin task/<TASK-ID>-<short-name>
 
 ## 9. Tracing and observability (ADR-008)
 
-- **LLM tracing:** Langfuse, self-hosted in `docker compose` (MIT licence, free, no usage limits). LangSmith's free Developer plan (1 seat, 5k base traces/month) can be switched on with `ENCORE_TRACING=langsmith`.
-- All code uses `libs/encore_common/tracing.py`, never a tracing SDK directly. Unit tests use `ENCORE_TRACING=off`.
+- **LLM tracing:** Langfuse, self-hosted in `docker compose` (MIT licence, free, no usage limits). LangSmith's free Developer plan (1 seat, 5k base traces/month) can be switched on with `SUDARSHAN_TRACING=langsmith`.
+- All code uses `libs/sudarshan_common/tracing.py`, never a tracing SDK directly. Unit tests use `SUDARSHAN_TRACING=off`.
 - Every Claude call records: model, prompt version, tokens in/out, cache reads, cost, latency, result, gate verdict, `item_id`, `lane`.
 - MLflow is for eval runs and the prompt registry. Prometheus/Grafana for service metrics. OpenTelemetry for service traces.
 - Never put secrets or unredacted private code in a trace (Gitleaks redaction runs first, CR-5).
@@ -211,7 +211,7 @@ git push -u origin task/<TASK-ID>-<short-name>
 
 ## 11. Learning mode
 
-Rudra is building ENCORE to learn and to put each technology on a resume (`docs/LEARNING_PATH.md`).
+Rudra is building Sudarshan to learn and to put each technology on a resume (`docs/LEARNING_PATH.md`).
 - Explain non-obvious choices in 2–3 sentences in the task log ("Why this way").
 - When Rudra asks, leave a small, clearly marked `TODO(human):` for Rudra to write, with a hint and a test that checks it.
 - At the end of each task, add 3 quiz questions about the change to the task log.

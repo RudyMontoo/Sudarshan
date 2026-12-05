@@ -1,4 +1,4 @@
-# encore-ops
+# sudarshan-ops
 
 7 Eval and Ops Plane: evals, metrics, traces and dashboards.
 

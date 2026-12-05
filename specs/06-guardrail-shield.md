@@ -3,7 +3,7 @@
 Implements FR-6.1 … FR-6.6. Decision: ADR-007. Threat mapping: `docs/THREAT_MODEL.md`.
 
 ## Goal
-Nothing from the internet steers ENCORE, and nothing an LLM writes reaches the sandbox, GitHub or a human **unless it is schema-valid, policy-clean, evidence-backed and secret-free**.
+Nothing from the internet steers Sudarshan, and nothing an LLM writes reaches the sandbox, GitHub or a human **unless it is schema-valid, policy-clean, evidence-backed and secret-free**.
 
 ## Interfaces
 - Library `services/shield/shield/` used in-process by Sensor Mesh (input side) and Context Engine (redaction).
@@ -27,7 +27,7 @@ Nothing from the internet steers ENCORE, and nothing an LLM writes reaches the s
 - GS-7 **≥ 2 independent trusted sources** for high-impact actions (FR-6.5): any `work.notice` or patch triggered by a non-CVE event (ownership change, maintainer signal, outage, regulation) needs event trust from ≥ 2 independent sources with base trust ≥ 0.6; else downgrade to "watch" note.
 
 ### Least privilege
-- GS-8 CI check fails the build if: the GitHub App manifest requests merge, admin, workflows or secrets scopes; the Reasoner is given any tool; any service account in `encore-core` has `create` on Jobs outside `forge-sandbox`. (LLM06)
+- GS-8 CI check fails the build if: the GitHub App manifest requests merge, admin, workflows or secrets scopes; the Reasoner is given any tool; any service account in `sudarshan-core` has `create` on Jobs outside `forge-sandbox`. (LLM06)
 - GS-9 Rate limits per repo and per event (LLM10 unbounded consumption).
 
 ### Operations
@@ -35,7 +35,7 @@ Nothing from the internet steers ENCORE, and nothing an LLM writes reaches the s
 - GS-11 Red-team suite in `services/shield/tests/redteam/` runs in CI; each new rule adds ≥ 3 cases; the `redteam` subagent proposes new attacks monthly.
 
 ## Metrics
-`encore_shield_verdicts_total{verdict,rule}`, `encore_shield_flags_total{kind}`, `encore_shield_secrets_total{where}`, `encore_shield_redteam_bypasses` (must be 0).
+`sudarshan_shield_verdicts_total{verdict,rule}`, `sudarshan_shield_flags_total{kind}`, `sudarshan_shield_secrets_total{where}`, `sudarshan_shield_redteam_bypasses` (must be 0).
 
 ## Edge cases
 - Valid JSON with a nested extra field → reject.

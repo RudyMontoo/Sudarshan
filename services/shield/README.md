@@ -1,4 +1,4 @@
-# encore-shield
+# sudarshan-shield
 
 6 Guardrail Shield: schema, policy, evidence and secret gates.
 

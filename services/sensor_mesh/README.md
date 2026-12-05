@@ -1,4 +1,4 @@
-# encore-sensor-mesh
+# sudarshan-sensor-mesh
 
 1 Sensor Mesh: collectors, dedup, trust and lanes.
 

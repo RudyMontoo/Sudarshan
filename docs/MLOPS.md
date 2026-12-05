@@ -1,4 +1,4 @@
-# ENCORE — MLOps / LLMOps
+# Sudarshan — MLOps / LLMOps
 
 Prompts and models are versioned like code, scored like models, and rolled back like deployments.
 
@@ -9,8 +9,8 @@ Prompts and models are versioned like code, scored like models, and rolled back 
 | Every Reasoner call | Tracing (Langfuse, ADR-008) | trace tags: `event_id`, `repo_id`, `lane`, `prompt_version`, `model` |
 | Prompt templates | Prompt registry (or versioned files in `services/reasoner/prompts/` logged as artifacts) | `reasoner.triage@vN`, `reasoner.judge@vN` |
 | Model choice and settings | Run params | `model=claude-opus-5-5`, `effort`, `max_tokens` |
-| Eval runs | `mlflow.genai.evaluate` with scorers | experiment `encore-reasoner`, run per PR / nightly |
-| Release candidates | Registered "app version" = (prompt versions, model ids, context-engine commit) | `encore-app@<git sha>` |
+| Eval runs | `mlflow.genai.evaluate` with scorers | experiment `sudarshan-reasoner`, run per PR / nightly |
+| Release candidates | Registered "app version" = (prompt versions, model ids, context-engine commit) | `sudarshan-app@<git sha>` |
 
 ## Scorers
 - Code scorers: exact match on `relevant`, `reachable`, `severity`; evidence must cite every `must_cite` line; valid schema.
@@ -27,7 +27,7 @@ Prompts and models are versioned like code, scored like models, and rolled back 
 
 ## A/B and rollback
 - Two prompt versions can run side by side on the normal lane (e.g. 90/10 split by `event_id` hash); compare acceptance and precision in MLflow.
-- Rollback = set the active app version back to the last good `encore-app@sha` (config map), no rebuild.
+- Rollback = set the active app version back to the last good `sudarshan-app@sha` (config map), no rebuild.
 
 ## Feedback loop
 1. Delivery Hub records merge / close / reject + reason.

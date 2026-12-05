@@ -74,4 +74,50 @@ the bucket-bootstrap one-shot; the proof is `docker compose up -d`, `mc`/`aws s3
 bucket listing, MLflow logging an artifact, and (behind the `tracing` profile) Langfuse
 accepting an event upload.
 
-Rudra's answer: pending
+Rudra's answer: approved, option 1 (RustFS) — 2026-12-05, in the P0-2 session. The doc/spec
+wording still says MinIO; that edit is P0-2b with ADR-009.
+
+---
+
+## PROP-002 · Rename the product from ENCORE to Sudarshan
+Status: approved
+Raised: 2026-12-06 by session d54efa69-85b2-49ec-b828-01e4413f24f1 during P0-R
+
+Problem:
+The product needs a name that carries its meaning. "Sudarshan" — "good vision", the name of
+Vishnu's protective discus — says what the system does: it watches, and it protects.
+"ENCORE" says nothing about watching or protecting.
+
+Evidence (test, metric, doc link):
+Not a technical defect, so there is no failing test or metric. The evidence is the owner's
+decision, given in writing in `RENAME_TO_SUDARSHAN.md` step 4 ("I (Rudra) approve this
+change") and confirmed in the P0-R session on 2026-12-06.
+
+Proposed change:
+Rename the product everywhere it is a *name*: prose in `CLAUDE.md`, `README.md`, `docs/`,
+`specs/`, `.claude/**`, `scripts/` messages, `logs/TEMPLATE.md`; the Python distributions
+(`encore-*` → `sudarshan-*`) and modules (`encore_*` → `sudarshan_*`); the `ENCORE_*`
+environment variables; Docker image, project, network and OS-user names; and the Postgres,
+bucket and Prometheus-job names that embed it. **Nothing about the design, the frozen
+workflow, the 8 parts, the topics, the schemas or ADR-001 … ADR-008 changes.**
+
+History is explicitly not rewritten: `logs/CHANGELOG.md` existing lines, earlier
+`logs/work/*`, the hook journals, and ADR-001 … ADR-009 keep the old name, because they
+record what was true when written.
+
+Files / docs affected:
+Every frozen area (`docs/**`, `specs/**`, `CLAUDE.md`, `.claude/**`, `scripts/**`,
+`pyproject.toml`, `docker-compose.yml`), plus `libs/`, `services/`, `tests/`, `deploy/`
+and `uv.lock`.
+
+Impact on other parts:
+None behavioural. Each part keeps its folder, its spec, its requirement IDs and its tests;
+only the strings change. The risk is purely mechanical — a missed import or a stale env-var
+name — so the existing 119 tests plus a `grep -rni encore` sweep are the proof.
+
+How it would be tested:
+`uv sync`, `uv run ruff format --check . && ruff check . && mypy --strict .`,
+`uv run pytest tests -q` (119 tests must still pass), then `docker compose up -d --build`
+with the F0-3 health checks, and a final `grep -rni encore` whose only hits are history.
+
+Rudra's answer: approved — 2026-12-06, in place, no folder move, ADR-010 recorded.

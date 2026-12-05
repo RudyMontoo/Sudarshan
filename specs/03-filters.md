@@ -29,7 +29,7 @@ Work item payload:
 - FI-9 Withdrawn event → emit `work.withdraw` so Delivery closes/updates open suggestions.
 
 ## Metrics
-Funnel: `encore_filter_events_in_total`, `…_index_hits_total`, `…_version_affected_total`, `…_reachable_total{reachability}`, `…_routed_total{route}`; `encore_filter_latency_seconds{lane}`. These feed real rates into `sim/sim6_cost.py`.
+Funnel: `sudarshan_filter_events_in_total`, `…_index_hits_total`, `…_version_affected_total`, `…_reachable_total{reachability}`, `…_routed_total{route}`; `sudarshan_filter_latency_seconds{lane}`. These feed real rates into `sim/sim6_cost.py`.
 
 ## Edge cases
 - Installed == `introduced` (affected); installed == `fixed` (not affected).

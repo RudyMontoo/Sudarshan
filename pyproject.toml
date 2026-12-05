@@ -1,20 +1,20 @@
 [project]
-name = "encore"
+name = "sudarshan"
 version = "0.1.0"
-description = "ENCORE — watches real-world events and suggests tested code changes. Workspace root."
+description = "Sudarshan — watches real-world events and suggests tested code changes. Workspace root."
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
-    "encore-common",
-    "encore-context",
-    "encore-delivery",
-    "encore-filters",
-    "encore-forge",
-    "encore-ops",
-    "encore-reasoner",
-    "encore-sensor-mesh",
-    "encore-shield",
-    "encore-twin",
+    "sudarshan-common",
+    "sudarshan-context",
+    "sudarshan-delivery",
+    "sudarshan-filters",
+    "sudarshan-forge",
+    "sudarshan-ops",
+    "sudarshan-reasoner",
+    "sudarshan-sensor-mesh",
+    "sudarshan-shield",
+    "sudarshan-twin",
 ]
 
 [tool.uv]
@@ -24,16 +24,16 @@ package = false
 members = ["libs/*", "services/*"]
 
 [tool.uv.sources]
-encore-common = { workspace = true }
-encore-context = { workspace = true }
-encore-delivery = { workspace = true }
-encore-filters = { workspace = true }
-encore-forge = { workspace = true }
-encore-ops = { workspace = true }
-encore-reasoner = { workspace = true }
-encore-sensor-mesh = { workspace = true }
-encore-shield = { workspace = true }
-encore-twin = { workspace = true }
+sudarshan-common = { workspace = true }
+sudarshan-context = { workspace = true }
+sudarshan-delivery = { workspace = true }
+sudarshan-filters = { workspace = true }
+sudarshan-forge = { workspace = true }
+sudarshan-ops = { workspace = true }
+sudarshan-reasoner = { workspace = true }
+sudarshan-sensor-mesh = { workspace = true }
+sudarshan-shield = { workspace = true }
+sudarshan-twin = { workspace = true }
 
 [dependency-groups]
 dev = [

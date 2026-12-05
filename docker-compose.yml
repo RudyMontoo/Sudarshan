@@ -1,4 +1,4 @@
-# ENCORE local stack (F0-3, specs/00-foundation.md).
+# Sudarshan local stack (F0-3, specs/00-foundation.md).
 #
 #   docker compose up -d                        core stack: data, observability, 9 services
 #   docker compose --profile tracing up -d      adds Langfuse (ADR-008) and its datastores
@@ -7,11 +7,11 @@
 # real values come from the environment and never from this file (docs/RULEBOOK.md §3c).
 # Images are pinned to a version tag so the stack is reproducible and the Trivy scan in P0-6
 # has a stable base.
-name: encore
+name: sudarshan
 
-# Shared by all nine ENCORE services. The healthcheck runs `python`, not `curl`: the
+# Shared by all nine Sudarshan services. The healthcheck runs `python`, not `curl`: the
 # python:3.13-slim base image from P0-1 has no curl, so a curl probe would never pass.
-x-encore-service: &encore-service
+x-sudarshan-service: &sudarshan-service
   restart: unless-stopped
   depends_on:
     postgres:
@@ -68,9 +68,9 @@ services:
   postgres:
     image: pgvector/pgvector:0.8.7-pg16
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-encore}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-encore}
-      POSTGRES_DB: encore
+      POSTGRES_USER: ${POSTGRES_USER:-sudarshan}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sudarshan}
+      POSTGRES_DB: sudarshan
     ports:
       - "5432:5432"
     volumes:
@@ -80,7 +80,7 @@ services:
       - ./deploy/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test:
-        ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-encore} -d encore"]
+        ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sudarshan} -d sudarshan"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -93,8 +93,8 @@ services:
   objectstore:
     image: rustfs/rustfs:1.0.7
     environment:
-      RUSTFS_ACCESS_KEY: ${OBJECTSTORE_ACCESS_KEY:-encoredev}
-      RUSTFS_SECRET_KEY: ${OBJECTSTORE_SECRET_KEY:-encoredevsecret}
+      RUSTFS_ACCESS_KEY: ${OBJECTSTORE_ACCESS_KEY:-sudarshandev}
+      RUSTFS_SECRET_KEY: ${OBJECTSTORE_SECRET_KEY:-sudarshandevsecret}
     ports:
       - "9000:9000" # S3 API
       - "9001:9001" # console
@@ -121,14 +121,14 @@ services:
       - /bin/sh
       - -c
       - |
-        for bucket in encore langfuse; do
+        for bucket in sudarshan langfuse; do
           aws --endpoint-url "$$AWS_ENDPOINT_URL" s3api head-bucket --bucket "$$bucket" 2>/dev/null ||
           aws --endpoint-url "$$AWS_ENDPOINT_URL" s3 mb "s3://$$bucket" || exit 1
         done
     environment:
       AWS_ENDPOINT_URL: http://objectstore:9000
-      AWS_ACCESS_KEY_ID: ${OBJECTSTORE_ACCESS_KEY:-encoredev}
-      AWS_SECRET_ACCESS_KEY: ${OBJECTSTORE_SECRET_KEY:-encoredevsecret}
+      AWS_ACCESS_KEY_ID: ${OBJECTSTORE_ACCESS_KEY:-sudarshandev}
+      AWS_SECRET_ACCESS_KEY: ${OBJECTSTORE_SECRET_KEY:-sudarshandevsecret}
       AWS_DEFAULT_REGION: us-east-1
     restart: "no"
 
@@ -181,7 +181,7 @@ services:
 
   # ----------------------------------------- LLM tracing (ADR-008), `tracing` profile
   # Langfuse v4 cannot run without ClickHouse, Redis and a second worker container; no
-  # ENCORE code talks to them. See logs/DECISIONS_LOG.md.
+  # Sudarshan code talks to them. See logs/DECISIONS_LOG.md.
   clickhouse:
     image: clickhouse/clickhouse-server:26.8.55
     profiles: [tracing]
@@ -224,7 +224,7 @@ services:
     image: langfuse/langfuse:4
     profiles: [tracing]
     environment: &langfuse-environment
-      DATABASE_URL: postgresql://${POSTGRES_USER:-encore}:${POSTGRES_PASSWORD:-encore}@postgres:5432/langfuse
+      DATABASE_URL: postgresql://${POSTGRES_USER:-sudarshan}:${POSTGRES_PASSWORD:-sudarshan}@postgres:5432/langfuse
       NEXTAUTH_URL: http://localhost:3000
       NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-devnextauthsecret}
       SALT: ${LANGFUSE_SALT:-devsalt}
@@ -244,8 +244,8 @@ services:
       LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://objectstore:9000
       LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
       LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
-      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: ${OBJECTSTORE_ACCESS_KEY:-encoredev}
-      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${OBJECTSTORE_SECRET_KEY:-encoredevsecret}
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: ${OBJECTSTORE_ACCESS_KEY:-sudarshandev}
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${OBJECTSTORE_SECRET_KEY:-sudarshandevsecret}
     ports:
       - "3000:3000"
     depends_on: &langfuse-dependencies
@@ -266,87 +266,87 @@ services:
     depends_on: *langfuse-dependencies
     restart: unless-stopped
 
-  # ------------------------------------------------------------ ENCORE services
+  # ------------------------------------------------------------ Sudarshan services
   # Order and names: the part map in CLAUDE.md. Each listens on 8000 in the container
   # (P0-1) and gets one host port, 8001 … 8009.
   sensor-mesh:
-    <<: *encore-service
+    <<: *sudarshan-service
     build:
       context: .
       dockerfile: services/sensor_mesh/Dockerfile
-    image: encore/sensor-mesh:dev
+    image: sudarshan/sensor-mesh:dev
     ports:
       - "8001:8000"
 
   twin:
-    <<: *encore-service
+    <<: *sudarshan-service
     build:
       context: .
       dockerfile: services/twin/Dockerfile
-    image: encore/twin:dev
+    image: sudarshan/twin:dev
     ports:
       - "8002:8000"
 
   filters:
-    <<: *encore-service
+    <<: *sudarshan-service
     build:
       context: .
       dockerfile: services/filters/Dockerfile
-    image: encore/filters:dev
+    image: sudarshan/filters:dev
     ports:
       - "8003:8000"
 
   context:
-    <<: *encore-service
+    <<: *sudarshan-service
     build:
       context: .
       dockerfile: services/context/Dockerfile
-    image: encore/context:dev
+    image: sudarshan/context:dev
     ports:
       - "8004:8000"
 
   reasoner:
-    <<: *encore-service
+    <<: *sudarshan-service
     build:
       context: .
       dockerfile: services/reasoner/Dockerfile
-    image: encore/reasoner:dev
+    image: sudarshan/reasoner:dev
     ports:
       - "8005:8000"
 
   forge:
-    <<: *encore-service
+    <<: *sudarshan-service
     build:
       context: .
       dockerfile: services/forge/Dockerfile
-    image: encore/forge:dev
+    image: sudarshan/forge:dev
     ports:
       - "8006:8000"
 
   shield:
-    <<: *encore-service
+    <<: *sudarshan-service
     build:
       context: .
       dockerfile: services/shield/Dockerfile
-    image: encore/shield:dev
+    image: sudarshan/shield:dev
     ports:
       - "8007:8000"
 
   ops:
-    <<: *encore-service
+    <<: *sudarshan-service
     build:
       context: .
       dockerfile: services/ops/Dockerfile
-    image: encore/ops:dev
+    image: sudarshan/ops:dev
     ports:
       - "8008:8000"
 
   delivery:
-    <<: *encore-service
+    <<: *sudarshan-service
     build:
       context: .
       dockerfile: services/delivery/Dockerfile
-    image: encore/delivery:dev
+    image: sudarshan/delivery:dev
     ports:
       - "8009:8000"
 

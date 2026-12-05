@@ -1,6 +1,6 @@
 ---
 name: start-task
-description: Start any ENCORE roadmap task the safe way - rulebook, task log, spec check, plan, failing tests, small steps, review, hand-off. Use when beginning work on a roadmap task.
+description: Start any Sudarshan roadmap task the safe way - rulebook, task log, spec check, plan, failing tests, small steps, review, hand-off. Use when beginning work on a roadmap task.
 disable-model-invocation: true
 ---
 Task: $ARGUMENTS

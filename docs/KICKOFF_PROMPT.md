@@ -2,10 +2,10 @@
 
 ## One-time setup (you run these in your terminal)
 ```bash
-mkdir encore && cd encore && git init
+mkdir sudarshan && cd sudarshan && git init
 # copy everything from this kit into the folder, then:
 chmod +x scripts/*.sh sim/run_all.sh
-git add -A && git commit -m "Add ENCORE docs, specs, rulebook and Claude Code setup"
+git add -A && git commit -m "Add Sudarshan docs, specs, rulebook and Claude Code setup"
 claude mcp add --transport http context7 https://mcp.context7.com/mcp   # live library docs
 claude
 ```
@@ -21,7 +21,7 @@ Check the Context7 README for the current setup command and any API key it needs
 ```
 Read docs/RULEBOOK.md, CLAUDE.md, docs/PRD.md, docs/ARCHITECTURE.md, docs/DECISIONS.md, docs/ROADMAP.md and specs/00-foundation.md.
 Then:
-1. In 10 lines, tell me what ENCORE is, the frozen workflow, and what Phase 0 must deliver, so I can check you understood.
+1. In 10 lines, tell me what Sudarshan is, the frozen workflow, and what Phase 0 must deliver, so I can check you understood.
 2. In 8 lines, tell me what you may do without asking, what needs my permission, and what you must never do.
 3. List anything in the docs that is unclear or contradicts itself.
 4. Propose a plan for task P0-1 only: files, tests, commands, and any permission you will need.
@@ -37,7 +37,7 @@ It creates the task log, checks the spec, plans (waits for your "approved"), wri
 Other commands: `/propose-change` (Claude wants to change something frozen), `/add-collector`, `/add-eval-case`.
 
 ## Tracing (ADR-008)
-Langfuse runs self-hosted in `docker compose` (free, MIT). Set `ENCORE_TRACING=langfuse` (default) or `langsmith` (free Developer plan: 1 seat, 5k traces/month) in your own `.env`, which Claude cannot read.
+Langfuse runs self-hosted in `docker compose` (free, MIT). Set `SUDARSHAN_TRACING=langfuse` (default) or `langsmith` (free Developer plan: 1 seat, 5k traces/month) in your own `.env`, which Claude cannot read.
 
 ## Habits
 - One task per session. Run `/clear` between tasks.

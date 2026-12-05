@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Finish an ENCORE task - complete the task log, add the CHANGELOG line, and write the exact git commands for Rudra to run. Use at the end of every task.
+description: Finish an Sudarshan task - complete the task log, add the CHANGELOG line, and write the exact git commands for Rudra to run. Use at the end of every task.
 disable-model-invocation: true
 ---
 Do not run any git write command. Read-only git is fine.
