@@ -129,7 +129,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && (uv run ruff format --quiet . && uv run ruff check --fix --quiet . || true)"
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/format_file.sh"
           }
         ]
       }
