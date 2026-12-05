@@ -1,4 +1,4 @@
-# encore-context
+# sudarshan-context
 
 3 Context Engine: hybrid retrieval, budget fitting and decision memory.
 

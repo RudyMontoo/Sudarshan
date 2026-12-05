@@ -1,6 +1,6 @@
-# ENCORE — Threat Model
+# Sudarshan — Threat Model
 
-ENCORE's biggest risk is becoming an attack path: an AI with access to code that reads untrusted text from the internet. Safety is a core feature.
+Sudarshan's biggest risk is becoming an attack path: an AI with access to code that reads untrusted text from the internet. Safety is a core feature.
 
 ## Trust boundaries
 
@@ -41,11 +41,11 @@ flowchart LR
 
 ## OWASP Top 10 for LLM Applications 2025 mapping
 
-| ID | Risk | ENCORE control | Test |
+| ID | Risk | Sudarshan control | Test |
 | --- | --- | --- | --- |
 | LLM01 | Prompt injection | Untrusted block, injection flags, no write tools, output gate | Red-team suite |
 | LLM02 | Sensitive information disclosure | Secret redaction, minimal context, no secrets in prompts | Gitleaks on every context in tests |
-| LLM03 | Supply chain | Pinned deps, signed images, SBOM of ENCORE, new-dependency trust check | CI scans, Kyverno policy |
+| LLM03 | Supply chain | Pinned deps, signed images, SBOM of Sudarshan, new-dependency trust check | CI scans, Kyverno policy |
 | LLM04 | Data and model poisoning | Golden set reviewed by a human; decision memory only from verified outcomes | Eval drift alerts |
 | LLM05 | Improper output handling | JSON schema + policy gate; patches applied only in sandbox | 1M-case fuzz (ADR-007) |
 | LLM06 | Excessive agency | Suggest-only; no merge scope; Reasoner has no tools that act | Permission check in CI |
@@ -54,8 +54,8 @@ flowchart LR
 | LLM09 | Misinformation | Evidence with file:line required; confidence; human review | Evals: fix match, precision |
 | LLM10 | Unbounded consumption | Token budgets, Haiku triage, spend caps, Batch API | Cost dashboard + alerts |
 
-## ENCORE's own supply chain
+## Sudarshan's own supply chain
 - Images: multi-stage, non-root, distroless/slim; scanned (Trivy) and signed (Cosign); SBOM published per image.
 - Build provenance: SLSA via GitHub Actions attestations.
 - Cluster admission: Kyverno policies require signed images, non-root, resource limits, no privileged pods.
-- Dependencies: lockfiles, hashes pinned, Dependabot or ENCORE itself watching ENCORE.
+- Dependencies: lockfiles, hashes pinned, Dependabot or Sudarshan itself watching Sudarshan.

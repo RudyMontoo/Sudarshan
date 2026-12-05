@@ -1,4 +1,4 @@
-# ENCORE — Infrastructure and Deployment
+# Sudarshan — Infrastructure and Deployment
 
 ## Environments
 | Env | Where | Purpose |
@@ -10,13 +10,13 @@
 ## Kubernetes layout
 | Namespace | Contents | Policy |
 | --- | --- | --- |
-| `encore-core` | sensor-mesh, twin, filters, context, reasoner, shield, delivery, review-page | NetworkPolicy: only to Redpanda, Postgres, MinIO, MLflow, Langfuse; egress to Claude API and GitHub from reasoner/delivery only |
-| `encore-data` | Redpanda, Postgres (local/dev only; managed in cloud), MinIO | Ingress from `encore-core` only |
-| `encore-obs` | MLflow, Langfuse, Prometheus, Grafana, Loki, Tempo, OTel collector | Ingress from all ENCORE namespaces |
+| `sudarshan-core` | sensor-mesh, twin, filters, context, reasoner, shield, delivery, review-page | NetworkPolicy: only to Redpanda, Postgres, MinIO, MLflow, Langfuse; egress to Claude API and GitHub from reasoner/delivery only |
+| `sudarshan-data` | Redpanda, Postgres (local/dev only; managed in cloud), MinIO | Ingress from `sudarshan-core` only |
+| `sudarshan-obs` | MLflow, Langfuse, Prometheus, Grafana, Loki, Tempo, OTel collector | Ingress from all Sudarshan namespaces |
 | `forge-sandbox` | Fix Forge Jobs | Default deny all; package mirror only; gVisor runtime class (v2); no SA token |
 
 ## Deployment
-- Helm chart per service in `deploy/helm/<service>`; umbrella chart `deploy/helm/encore`.
+- Helm chart per service in `deploy/helm/<service>`; umbrella chart `deploy/helm/sudarshan`.
 - GitOps with Argo CD (Phase 4): the cluster follows `deploy/` on `main`.
 - Autoscaling: KEDA on Redpanda consumer lag per topic (critical lane scales first).
 - Images: built in GitHub Actions, scanned (Trivy), signed (Cosign), pushed to GHCR; Kyverno verifies signatures at admission.

@@ -12,7 +12,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 COMPOSE_PATH = REPO_ROOT / "docker-compose.yml"
 PROMETHEUS_CONFIG_PATH = REPO_ROOT / "deploy" / "prometheus" / "prometheus.yml"
 
-# The 8 ENCORE parts plus Filters, exactly as frozen in CLAUDE.md
+# The 8 Sudarshan parts plus Filters, exactly as frozen in CLAUDE.md
 # and docs/RULEBOOK.md §2.
 EXPECTED_SERVICES: tuple[str, ...] = (
     "sensor_mesh",
@@ -40,11 +40,11 @@ def discovered_services() -> tuple[str, ...]:
 
 
 def distribution_name(service: str) -> str:
-    return "encore-" + service.replace("_", "-")
+    return "sudarshan-" + service.replace("_", "-")
 
 
 def module_name(service: str) -> str:
-    return "encore_" + service
+    return "sudarshan_" + service
 
 
 def read_pyproject(path: Path) -> dict[str, Any]:

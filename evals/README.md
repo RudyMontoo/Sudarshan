@@ -6,4 +6,4 @@
 - `expected.json` — `relevant`, `reachable`, `severity`, `fix`, `must_cite` (file:line list)
 
 Rules: at least one not-affected case for every affected case; never edit `expected.json` to make a failing run pass.
-Run: `make eval` → MLflow experiment `encore-reasoner`.
+Run: `make eval` → MLflow experiment `sudarshan-reasoner`.

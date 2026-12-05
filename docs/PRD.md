@@ -1,7 +1,7 @@
-# ENCORE — Product Requirements Document
+# Sudarshan — Product Requirements Document
 
 Status: v2 (full plan) · Owner: Rudra · Last updated: 2026-12-03
-Source documents: *ENCORE: Detailed concept paper* (problem, research, 8 parts, testing, metrics, risks), *ENCORE: System Design (tested on 1,000,000 cases)*, *ENCORE: Claude Code Playbook and Learning Path*.
+Source documents: *Sudarshan: Detailed concept paper* (problem, research, 8 parts, testing, metrics, risks), *Sudarshan: System Design (tested on 1,000,000 cases)*, *Sudarshan: Claude Code Playbook and Learning Path*.
 
 ---
 
@@ -11,17 +11,17 @@ Software is built for the world as it was on release day, but the world keeps ch
 
 Three gaps:
 
-| Gap | Today | ENCORE closes it with |
+| Gap | Today | Sudarshan closes it with |
 | --- | --- | --- |
 | **Detection** | Events happen in news, government notices, advisories and status pages; nobody watches both the world and the repos | Always-on Sensor Mesh across security, vendor, legal and geopolitical sources |
 | **Relevance** | Thousands of events a day; teams drown in alerts or ignore them all (over 90% of dependency flaws are not reachable) | Digital Twin + deterministic filters + reachability proof before anyone is told |
 | **Action** | An expert spends hours or days finding files and writing a fix; 75% of dependency patches break something | A tested draft change with evidence, ready in minutes; a human decides |
 
-A fourth, internal gap: **learning**. Lessons stay in people's heads. ENCORE logs every decision (merged / rejected) and scores every release on the same replay set.
+A fourth, internal gap: **learning**. Lessons stay in people's heads. Sudarshan logs every decision (merged / rejected) and scores every release on the same replay set.
 
 ### Motivating incidents (from the concept paper)
 
-| Incident | Type | The code change that was needed | What ENCORE must be able to see |
+| Incident | Type | The code change that was needed | What Sudarshan must be able to see |
 | --- | --- | --- | --- |
 | Log4Shell (Dec 2021) | Library flaw (CVE) | Find every service pulling log4j, often transitively, and upgrade | Transitive dependencies, version ranges, reachability |
 | polyfill.io takeover (Jun 2024) | Domain ownership change, **no CVE** | Remove one `<script>` URL from HTML templates | External domains/URLs referenced in code and templates |
@@ -31,7 +31,7 @@ A fourth, internal gap: **learning**. Lessons stay in people's heads. ENCORE log
 
 ## 2. Vision and positioning
 
-ENCORE is an **event-aware immune system for codebases**: a streaming platform that senses world events, keeps a living model of each codebase, reasons about the link with LLMs, and delivers tested, explained suggestions. It **suggests**; a human always decides. It never merges or deploys.
+Sudarshan is an **event-aware immune system for codebases**: a streaming platform that senses world events, keeps a living model of each codebase, reasons about the link with LLMs, and delivers tested, explained suggestions. It **suggests**; a human always decides. It never merges or deploys.
 
 It is deliberately **not** a web app with an API, a login page and JWT. The hard parts are the data pipelines, the reasoning, the evaluation and the safety around an AI that reads untrusted text from the internet. The UI is thin: Grafana plus a simple review page.
 
@@ -43,18 +43,18 @@ North-star output:
 | ID | As a… | I want… | So that… | Acceptance criteria |
 | --- | --- | --- | --- | --- |
 | US-1 | Repo owner | a draft PR only when an event really reaches my code | I'm not buried in noise | PR includes event sources, file:line evidence, test results, confidence; nothing is sent for unreachable cases |
-| US-2 | Repo owner | to reject a suggestion in one click with a reason | ENCORE learns and stops repeating it | Reason stored; same (event, repo, fix) never re-suggested; feedback visible in MLflow |
+| US-2 | Repo owner | to reject a suggestion in one click with a reason | Sudarshan learns and stops repeating it | Reason stored; same (event, repo, fix) never re-suggested; feedback visible in MLflow |
 | US-3 | Security engineer | one de-duplicated view of every event and which repos/files it touches | I can triage across the org | Review page lists canonical events with affected repos, severity, exploit status, state |
 | US-4 | Security engineer | critical, actively exploited issues handled first even during a flood | the worst risks are fixed fastest | Critical-lane p99 time-to-suggestion under target during a burst |
 | US-5 | Compliance / legal | a draft regulatory notice (EU CRA 24-hour early warning, CERT-In 6-hour report) when an exploited flaw affects a shipped product | we meet reporting clocks | Draft notice with facts filled in, marked DRAFT, routed to a named owner (v3) |
 | US-6 | SRE / platform | to know which services depend on a vendor or region when it has an outage | I can fail over or pause deploys | Outage event lists dependent services and configs; suggestion is an issue with a checklist (v2) |
-| US-7 | Platform team | dashboards for time-to-suggestion, cost per event, false-alarm rate, gate rejections | I can run ENCORE like a production system | Grafana dashboards live; alerts fire on SLO breach |
+| US-7 | Platform team | dashboards for time-to-suggestion, cost per event, false-alarm rate, gate rejections | I can run Sudarshan like a production system | Grafana dashboards live; alerts fire on SLO breach |
 | US-8 | ML / LLMOps engineer | every prompt and model change scored on the same replay set | quality never silently drops | CI eval gate blocks a release that lowers precision, recall or fix pass rate |
-| US-9 | Anyone | proof ENCORE can't be turned into an attack tool | we can trust it with our code | Red-team suite: 100% of known patterns blocked; GitHub App has no merge scope |
+| US-9 | Anyone | proof Sudarshan can't be turned into an attack tool | we can trust it with our code | Red-team suite: 100% of known patterns blocked; GitHub App has no merge scope |
 
 ## 4. Event taxonomy and release scope
 
-ENCORE needs a common language for events that are **not** CVEs (see `docs/EVENT_MODEL.md`).
+Sudarshan needs a common language for events that are **not** CVEs (see `docs/EVENT_MODEL.md`).
 
 | Event type | Examples | Main sources | What it matches in the Twin | Typical suggestion | Release |
 | --- | --- | --- | --- | --- | --- |
@@ -186,11 +186,11 @@ Part numbers follow the concept paper. Each FR maps to a spec in `specs/`.
 | NFR-9 | Data protection | Minimal context; secrets redacted; private code never logged in plain text outside our stores; data-residency option (EU / India) | Concept §10 |
 | NFR-10 | Traceability | 100% of suggestions have a complete audit trail | FR-8.5 |
 | NFR-11 | Graceful degradation | LLM API down → deterministic path still delivers | Design doc |
-| NFR-12 | ENCORE's own supply chain | Signed images (Cosign), SBOM, SLSA provenance, admission policy (Kyverno) | Concept §7 |
+| NFR-12 | Sudarshan's own supply chain | Signed images (Cosign), SBOM, SLSA provenance, admission policy (Kyverno) | Concept §7 |
 
 ## 7. Success metrics (release-blocking)
 
-ENCORE is judged like a model, not like an app. Starting goals from the concept paper, tuned after the first replay:
+Sudarshan is judged like a model, not like an app. Starting goals from the concept paper, tuned after the first replay:
 
 | Metric | Definition | Starting goal | Where measured |
 | --- | --- | --- | --- |
@@ -208,7 +208,7 @@ ENCORE is judged like a model, not like an app. Starting goals from the concept 
 
 1. **Time-machine replay** on real repos checked out before Log4Shell (10 Dec 2021), polyfill.io (25 Jun 2024), xz (29 Mar 2024) and more; compare with the fix maintainers shipped (OSV + CVEfixes link flaws to fix commits).
 2. **Lab environments:** OWASP Juice Shop, WebGoat, Google's Online Boutique on our cluster; plant bad dependencies, risky domains, fragile configs; Chaos Mesh / LitmusChaos for vendor outages and traffic spikes.
-3. **Red-team ENCORE** with fake advisories and news carrying hidden instructions.
+3. **Red-team Sudarshan** with fake advisories and news carrying hidden instructions.
 4. **Shadow mode, then pilots** on opted-in repos only.
 
 ## 9. Risks
@@ -218,17 +218,17 @@ ENCORE is judged like a model, not like an app. Starting goals from the concept 
 | Prompt injection | A fake advisory tells the LLM to add a malicious package | Event text is data; flag + isolate; fixed output schema; policy gate; new dependencies trust-checked |
 | Too much power | A compromised agent pushes code | Read-only clone; draft PRs only; no merge scope; no secrets in the sandbox |
 | Wrong fixes | A suggestion breaks production | Repo's own tests in sandbox; confidence + evidence; easy reject |
-| Noise | Users mute ENCORE | Reachability proof first; false-alarm rate release-blocking; per-repo rate limits |
+| Noise | Users mute Sudarshan | Reachability proof first; false-alarm rate release-blocking; per-repo rate limits |
 | Fake or biased news | Rumours trigger changes | Trust scores; official sources first; ≥ 2 independent sources for high impact |
 | Data leaks | Private code sent out or logged | Minimal context; secret redaction; self-hosted model option; data residency |
 | Cost blow-up | Events × repos × LLM calls | Deterministic first; Haiku triage; Opus only when needed; Batch API; caps (ADR-006) |
 | Political sensitivity | Looks like taking sides | Official lists and technical impact only |
-| ENCORE becomes the next polyfill.io | Our supply chain is attacked | Signed images, SBOM, SLSA provenance, admission policies, pinned deps |
+| Sudarshan becomes the next polyfill.io | Our supply chain is attacked | Signed images, SBOM, SLSA provenance, admission policies, pinned deps |
 | Assumed rates wrong | Cost/load model off | Phase 1 measures real rates; rerun `sim/` |
 
 ## 10. Learning and portfolio goals
 
-ENCORE is also a learning project. Each technology has a load-bearing job (see `docs/LEARNING_PATH.md`): event streaming, SBOM/supply-chain security, context engineering, LLM reasoning, AI guardrails, LLM evaluation, MLflow/LLMOps, Docker, Kubernetes, cloud + Terraform, observability, and AI-assisted engineering with Claude Code. Each phase ends with a demo-able gate and a resume line backed by measured numbers.
+Sudarshan is also a learning project. Each technology has a load-bearing job (see `docs/LEARNING_PATH.md`): event streaming, SBOM/supply-chain security, context engineering, LLM reasoning, AI guardrails, LLM evaluation, MLflow/LLMOps, Docker, Kubernetes, cloud + Terraform, observability, and AI-assisted engineering with Claude Code. Each phase ends with a demo-able gate and a resume line backed by measured numbers.
 
 ## 11. Open questions
 

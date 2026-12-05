@@ -3,13 +3,13 @@
 Implements FR-7.1 … FR-7.7. Detail: `docs/MLOPS.md`, `docs/OBSERVABILITY.md`, `docs/TESTING_STRATEGY.md`.
 
 ## Goal
-Know — with numbers — whether ENCORE is right, fast and affordable, and stop any change that makes it worse.
+Know — with numbers — whether Sudarshan is right, fast and affordable, and stop any change that makes it worse.
 
 ## Part A — Evals (LLMOps)
 - EO-1 MLflow tracking server for **eval runs and the prompt registry** (compose locally, Helm in cluster, Postgres backend, object-storage artifacts).
 - EO-1b **LLM tracing with Langfuse** self-hosted (ADR-008): every Reasoner/judge call is a trace; trace id stored on the suggestion and linked from the PR body. LangSmith free tier is the drop-in alternative.
 - EO-2 **Golden set** in `evals/golden/` (format: `evals/README.md`, skill `/add-eval-case`): ≥ 40 cases at Phase 2, ≥ 200 by Phase 4; half not-affected; each with event, repo snapshot ref, expected relevant/reachable/severity, expected evidence lines, reference fix.
-- EO-3 **Time-machine replay** (FR-7.1): check out repos as they were *before* a past event (OSV + CVEfixes commits), run ENCORE, compare to the real fix. Script: `evals/replay/run.py --since 2023-01-01`.
+- EO-3 **Time-machine replay** (FR-7.1): check out repos as they were *before* a past event (OSV + CVEfixes commits), run Sudarshan, compare to the real fix. Script: `evals/replay/run.py --since 2023-01-01`.
 - EO-4 `make eval` runs `mlflow.genai.evaluate` with:
   - code scorers: exact match on relevant / reachable / severity; evidence-line overlap (Jaccard); schema validity; cost; latency
   - LLM judge (`claude-opus-5-5`, separate prompt) for patch quality vs reference fix, 1–5 with rationale

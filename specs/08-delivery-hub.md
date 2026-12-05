@@ -20,26 +20,26 @@ CREATE TABLE audit_log (id bigserial PRIMARY KEY, suggestion_id uuid, step text,
 
 ## Requirements
 - DH-1 GitHub App permissions: contents **write** (branches only; default branch protected), pull_requests write, issues write, metadata read. **No** merge, admin, workflows, secrets.
-- DH-2 Idempotency (ADR-005): `key = sha256(event_id, repo_id, fix_fingerprint)`. Flow: `INSERT … ON CONFLICT DO NOTHING` with `reserved` → create branch + PR/issue (label `encore-key:<short key>`) → update to `done` with URL. Conflict on insert → skip.
+- DH-2 Idempotency (ADR-005): `key = sha256(event_id, repo_id, fix_fingerprint)`. Flow: `INSERT … ON CONFLICT DO NOTHING` with `reserved` → create branch + PR/issue (label `sudarshan-key:<short key>`) → update to `done` with URL. Conflict on insert → skip.
 - DH-3 Reconciler every 5 min: keys `reserved` > 10 min → search GitHub by key label; found → `done`; not found → create.
-- DH-4 PR is a **draft**, branch `encore/<event-short>/<pkg>`, labels `encore`, lane, severity. Body template (`services/delivery/templates/pr.md.j2`):
+- DH-4 PR is a **draft**, branch `sudarshan/<event-short>/<pkg>`, labels `sudarshan`, lane, severity. Body template (`services/delivery/templates/pr.md.j2`):
   - what happened (event summary + source links + trust)
   - why this repo (manifests, installed version, call sites with file:line)
   - the change + test results (passed/failed/flaky counts, link to logs)
   - rollback note
   - confidence + model + prompt version + trace link
-  - "ENCORE suggests; a human decides" footer
+  - "Sudarshan suggests; a human decides" footer
 - DH-5 Issue instead of PR when: confidence < 0.6, `untested`, `not_reachable`, Forge failure with a useful reason, or any `work.notice`.
 - DH-6 Reviewers from CODEOWNERS (twin `owner` table); fallback to repo admins list from config.
-- DH-7 Rate limit: max 3 open ENCORE PRs per repo; overflow queued by rank; critical lane bypasses the cap.
+- DH-7 Rate limit: max 3 open Sudarshan PRs per repo; overflow queued by rank; critical lane bypasses the cap.
 - DH-8 Updates: newer event version → update existing PR/issue body (same key), never a new one. `work.withdraw` → comment + close as "withdrawn".
 - DH-9 Human-closed PR → state `closed`; never re-opened for the same key. Outcome sent to feedback loop (EO-10).
 - DH-10 **Audit trail** (FR-8.5): append-only `audit_log` rows for event → context → model/prompt → gate decision → sandbox run → delivery, each with content hash. 100% of suggestions complete (NFR-10).
 - DH-11 v2: Slack notification for critical lane (channel per team from config); message links to PR + review page; no secrets or code in the message.
-- DH-12 v3: **Compliance drafts** for regulation events: issue with a pre-filled report draft (EU CRA 24h early warning / 72h notification, CERT-In 6h) marked DRAFT — a human submits it; ENCORE never sends to a regulator.
+- DH-12 v3: **Compliance drafts** for regulation events: issue with a pre-filled report draft (EU CRA 24h early warning / 72h notification, CERT-In 6h) marked DRAFT — a human submits it; Sudarshan never sends to a regulator.
 
 ## Metrics
-`encore_delivery_total{kind}`, `encore_delivery_duplicates_prevented_total`, `encore_delivery_reconciled_total`, `encore_delivery_open{repo}`, `encore_time_to_suggestion_seconds{lane}` (histogram, first signal → delivered), `encore_feedback_total{decision}`.
+`sudarshan_delivery_total{kind}`, `sudarshan_delivery_duplicates_prevented_total`, `sudarshan_delivery_reconciled_total`, `sudarshan_delivery_open{repo}`, `sudarshan_time_to_suggestion_seconds{lane}` (histogram, first signal → delivered), `sudarshan_feedback_total{decision}`.
 
 ## Edge cases
 - Two workers deliver the same item at once → exactly one PR.

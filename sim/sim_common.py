@@ -1,4 +1,4 @@
-"""Shared helpers for the ENCORE design simulations. Every test uses a fixed seed."""
+"""Shared helpers for the Sudarshan design simulations. Every test uses a fixed seed."""
 import time
 import numpy as np
 

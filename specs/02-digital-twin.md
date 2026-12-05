@@ -51,7 +51,7 @@ SBOMs stored in object storage at `sbom/{repo_id}/{commit}.cdx.json`.
 - DT-11 Secrets never stored: snippets that Gitleaks flags are replaced by `<redacted>` before any row or object write.
 
 ## Metrics
-`encore_twin_snapshot_seconds`, `encore_twin_snapshot_failures_total`, `encore_twin_repos_total`, `encore_twin_staleness_seconds{repo}` (now − last snapshot), `encore_twin_rows{table}`.
+`sudarshan_twin_snapshot_seconds`, `sudarshan_twin_snapshot_failures_total`, `sudarshan_twin_repos_total`, `sudarshan_twin_staleness_seconds{repo}` (now − last snapshot), `sudarshan_twin_rows{table}`.
 
 ## Edge cases
 - Same package in two manifests with different versions → two rows.

@@ -1,4 +1,4 @@
-# ENCORE — Architecture
+# Sudarshan — Architecture
 
 An event enters once, passes cheap deterministic checks, reaches the LLM only if it needs judgment, and leaves as a draft for a human. Only a human can merge.
 
@@ -48,7 +48,7 @@ flowchart LR
 | Runtime | Docker, Kubernetes (kind → EKS/GKE), Helm, Argo CD, KEDA | Deploy, GitOps, autoscaling on lag | v1 |
 | Infra as code | Terraform (+ Checkov scan) | Cloud cluster, DB, storage, secrets | v1 |
 | Secrets | K8s Secrets locally; cloud secret manager + External Secrets in cloud | API keys, GitHub App key | v1 |
-| ENCORE's own supply chain | Trivy, Cosign, SLSA provenance, Kyverno | Signed images, admission policy | v2 |
+| Sudarshan's own supply chain | Trivy, Cosign, SLSA provenance, Kyverno | Signed images, admission policy | v2 |
 | Resilience testing | k6 / Python producer, Chaos Mesh | Load + chaos | v1 |
 
 Full details: `docs/INFRA.md`, `docs/OBSERVABILITY.md`, `docs/MLOPS.md`, `docs/THREAT_MODEL.md`.

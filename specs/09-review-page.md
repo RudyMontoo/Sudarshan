@@ -3,7 +3,7 @@
 Implements FR-8.2 and user stories US-2, US-3 in `docs/PRD.md`.
 
 ## Goal
-One page where an owner sees what ENCORE suggested, why, and records accept / reject with a reason — the reasons feed decision memory and evals.
+One page where an owner sees what Sudarshan suggested, why, and records accept / reject with a reason — the reasons feed decision memory and evals.
 
 ## Scope
 - v1: server-rendered FastAPI + Jinja2 + HTMX page in `services/delivery/web/` (no SPA). GitHub OAuth login; a user sees only repos they can read on GitHub.

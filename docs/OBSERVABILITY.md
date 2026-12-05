@@ -1,4 +1,4 @@
-# ENCORE — Observability and SLOs
+# Sudarshan — Observability and SLOs
 
 ## SLOs
 | SLO | Target | Alert |
@@ -12,19 +12,19 @@
 ## Metrics (Prometheus names)
 | Metric | Type | Labels |
 | --- | --- | --- |
-| `encore_reports_ingested_total` | counter | source |
-| `encore_dedup_refused_unions_total` | counter | kind |
-| `encore_canonical_events_total` | counter | event_type, lane |
-| `encore_funnel_items_total` | counter | step (matched, in_range, reachable, serious, llm) |
-| `encore_queue_lag` | gauge | topic |
-| `encore_reasoner_calls_total` | counter | model, tier, outcome |
-| `encore_reasoner_cost_usd_total` | counter | model, lane |
-| `encore_reasoner_latency_seconds` | histogram | model |
-| `encore_gate_decisions_total` | counter | result, rule |
-| `encore_sandbox_runs_total` | counter | result (pass, fail, timeout) |
-| `encore_deliveries_total` | counter | kind (pr, issue), result |
-| `encore_time_to_suggestion_seconds` | histogram | lane, clock (ingest, first_signal) |
-| `encore_suggestions_feedback_total` | counter | outcome (merged, rejected, ignored), reason |
+| `sudarshan_reports_ingested_total` | counter | source |
+| `sudarshan_dedup_refused_unions_total` | counter | kind |
+| `sudarshan_canonical_events_total` | counter | event_type, lane |
+| `sudarshan_funnel_items_total` | counter | step (matched, in_range, reachable, serious, llm) |
+| `sudarshan_queue_lag` | gauge | topic |
+| `sudarshan_reasoner_calls_total` | counter | model, tier, outcome |
+| `sudarshan_reasoner_cost_usd_total` | counter | model, lane |
+| `sudarshan_reasoner_latency_seconds` | histogram | model |
+| `sudarshan_gate_decisions_total` | counter | result, rule |
+| `sudarshan_sandbox_runs_total` | counter | result (pass, fail, timeout) |
+| `sudarshan_deliveries_total` | counter | kind (pr, issue), result |
+| `sudarshan_time_to_suggestion_seconds` | histogram | lane, clock (ingest, first_signal) |
+| `sudarshan_suggestions_feedback_total` | counter | outcome (merged, rejected, ignored), reason |
 
 ## Dashboards (Grafana)
 1. **Pipeline:** ingest rate per source, dedup ratio, queue lag per lane, funnel.

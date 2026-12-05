@@ -1,6 +1,6 @@
-# ENCORE starter kit for Claude Code
+# Sudarshan starter kit for Claude Code
 
-Give this folder to Claude Code as the start of the ENCORE repo. Start with `docs/KICKOFF_PROMPT.md`. The rules Claude Code must follow are in `docs/RULEBOOK.md`.
+Give this folder to Claude Code as the start of the Sudarshan repo. Start with `docs/KICKOFF_PROMPT.md`. The rules Claude Code must follow are in `docs/RULEBOOK.md`.
 
 ## Product and design
 | File | What it is |
@@ -21,7 +21,7 @@ Give this folder to Claude Code as the start of the ENCORE repo. Start with `doc
 | File | What it is |
 | --- | --- |
 | `docs/TESTING_STRATEGY.md` | Test pyramid + 4 real-world stages (replay, labs, red-team, shadow/pilots) |
-| `docs/THREAT_MODEL.md` | Trust boundaries, STRIDE, OWASP LLM Top 10 mapping, ENCORE's own supply chain |
+| `docs/THREAT_MODEL.md` | Trust boundaries, STRIDE, OWASP LLM Top 10 mapping, Sudarshan's own supply chain |
 | `docs/MLOPS.md` | MLflow objects, scorers, gates, A/B, rollback, feedback loop, drift |
 | `docs/INFRA.md` | Environments, namespaces, Helm/Argo CD/KEDA, Terraform, secrets, cost controls |
 | `docs/OBSERVABILITY.md` | SLOs, metric names, dashboards, logs and traces |

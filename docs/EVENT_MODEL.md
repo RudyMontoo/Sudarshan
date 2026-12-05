@@ -1,6 +1,6 @@
-# ENCORE — Event Model (a common language for world events)
+# Sudarshan — Event Model (a common language for world events)
 
-Security flaws have CVE IDs; a domain sale, a vendor outage or a sanctions entry has no standard format. ENCORE defines one. Every collector maps its source into `RawReport`; the dedup worker produces `CanonicalEvent`. Both are Pydantic models in `libs/encore_common/schemas/events.py`.
+Security flaws have CVE IDs; a domain sale, a vendor outage or a sanctions entry has no standard format. Sudarshan defines one. Every collector maps its source into `RawReport`; the dedup worker produces `CanonicalEvent`. Both are Pydantic models in `libs/sudarshan_common/schemas/events.py`.
 
 ## RawReport (one source's view)
 

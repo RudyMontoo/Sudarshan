@@ -3,7 +3,7 @@
 input="$(cat)"
 sid="$(printf '%s' "$input" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("session_id",""))' 2>/dev/null)"
 root="${CLAUDE_PROJECT_DIR:-.}"
-echo "ENCORE session id: ${sid}. Put the line 'Session: ${sid}' in the task log you write in logs/work/."
+echo "Sudarshan session id: ${sid}. Put the line 'Session: ${sid}' in the task log you write in logs/work/."
 echo "Before any work: read docs/RULEBOOK.md (frozen workflow, permission map, no-hallucination protocol, logging, git hand-off)."
 echo "You never run git write commands; Rudra runs them from the Hand-off section (/handoff)."
 if [ -f "$root/logs/CHANGELOG.md" ] && grep -qE '^[0-9]{4}-' "$root/logs/CHANGELOG.md"; then

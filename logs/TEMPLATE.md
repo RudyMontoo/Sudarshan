@@ -2,7 +2,7 @@
 
 Date: YYYY-MM-DD
 Session: <session id from the session start message>
-Phase / part: <phase> / <ENCORE part>
+Phase / part: <phase> / <Sudarshan part>
 Status: in progress | waiting for Rudra | done
 
 ## 1. Goal and requirement IDs

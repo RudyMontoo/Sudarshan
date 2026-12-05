@@ -1,4 +1,4 @@
-# ENCORE — Roadmap
+# Sudarshan — Roadmap
 
 Each phase ends with a **gate**. Don't start the next phase until the gate passes. Each task is one Claude Code session: run `/start-task <task id>`. Requirement IDs point into `specs/`. Learning goals per phase: `docs/LEARNING_PATH.md`. Testing stages: `docs/TESTING_STRATEGY.md`.
 
@@ -13,7 +13,7 @@ Each phase ends with a **gate**. Don't start the next phase until the gate passe
 | 6 v3 events | v3 | 01, 08 (v3 rows) | Replay of past regulation/sanctions events |
 
 ## Phase 0 — Foundations (Docker, CI, Claude Code) · spec 00
-- [ ] P0-1 Monorepo with uv workspace, `libs/encore_common`, 9 service skeletons (F0-1, F0-2)
+- [ ] P0-1 Monorepo with uv workspace, `libs/sudarshan_common`, 9 service skeletons (F0-1, F0-2)
 - [ ] P0-2 docker-compose local stack (F0-3)
 - [ ] P0-3 Makefile + ruff + mypy + pytest (F0-4)
 - [ ] P0-4 Event-log wrapper with idempotent consumer (F0-5)
@@ -38,7 +38,7 @@ Each phase ends with a **gate**. Don't start the next phase until the gate passe
 **Gate:** a real advisory returns the right repos, files and lines; 1M version-property test passes.
 
 ## Phase 2 — Reason (context engineering, LLM eval, MLflow) · specs 04, 06, 07
-- [ ] P2-1 MLflow server (evals, prompt registry) + Langfuse self-hosted tracing via `encore_common.tracing` (EO-1, EO-1b, ADR-008)
+- [ ] P2-1 MLflow server (evals, prompt registry) + Langfuse self-hosted tracing via `sudarshan_common.tracing` (EO-1, EO-1b, ADR-008)
 - [ ] P2-2 Golden set: 40+ cases, half not-affected (EO-2, `/add-eval-case`)
 - [ ] P2-3 Record a baseline (simple prompt) before any tuning
 - [ ] P2-4 Context Engine: hybrid retrieval, RRF, budget fitter (CR-1, CR-2, CR-6)
