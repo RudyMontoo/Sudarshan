@@ -4,7 +4,7 @@ Nothing here is applied until Rudra writes `approved` (docs/RULEBOOK.md §7).
 
 Template:
 
-## PROP-001 · <title>
+## PROP-000 · <title>
 Status: open | approved | rejected | changes needed
 Raised: YYYY-MM-DD by session <id> during <TASK-ID>
 Problem:
@@ -14,3 +14,64 @@ Files / docs affected:
 Impact on other parts:
 How it would be tested:
 Rudra's answer:
+
+---
+
+## PROP-001 · MinIO's community image can no longer be pulled; pick the local S3 store
+Status: approved (option 1, RustFS) — 2026-12-05, in the P0-2 session
+Raised: 2026-12-05 by session d54efa69-85b2-49ec-b828-01e4413f24f1 during P0-2
+
+Problem:
+F0-3 names MinIO as the local object store, and `docs/ARCHITECTURE.md` lists "MinIO locally;
+S3 / GCS in cloud". MinIO no longer publishes a freely pullable community server image, so
+`docker compose up -d` cannot start the stack as specified. Object storage is not optional
+here: MLflow artifacts (EO-1) and Langfuse's event upload bucket both need an S3 endpoint,
+and from Phase 1 on the Sensor Mesh stores raw payloads and SBOMs there.
+
+Evidence (test, metric, doc link):
+- `docker compose pull` → `pull access denied for minio/minio, repository does not exist or
+  may require 'docker login'`.
+- `minio/minio` is absent from the Docker Hub `minio` namespace: a tag query returns
+  `{"message":"object not found"}`, and the namespace listing (40+ repos: `operator`,
+  `mint`, `warp`, `sidekick`, …) contains no `minio` server repo.
+- `quay.io/minio/minio`, which `github.com/minio/minio/docs/docker/README.md` still
+  documents (Context7 `/minio/minio`), refuses anonymous pulls:
+  `401 Unauthorized` from `HEAD https://quay.io/v2/minio/minio/manifests/latest`, and the
+  authenticated-only tag list returns nothing. A third-party mirror description
+  (`alpine/minio` on Docker Hub) points at `github.com/minio/minio/issues/21647`, the
+  community-image removal.
+- Every other image in the stack verified fine with `docker manifest inspect`, so this is
+  specific to MinIO, not to this machine or its network.
+
+Proposed change (one of, Rudra picks):
+1. **RustFS** (`rustfs/rustfs`) — S3-compatible, Apache-2.0, and already what MLflow's own
+   `docker-compose/` bundle ships with (Context7 `/websites/mlflow_self-hosting`: "provisions
+   MLflow, PostgreSQL, and RustFS"). Lowest-risk swap: same S3 API, same env-var shape.
+2. **SeaweedFS** (`chrislusf/seaweedfs`) with its S3 gateway — mature, Apache-2.0, but a
+   different operational model and no vendor-documented MLflow/Langfuse recipe.
+3. **LocalStack** S3 only — handy for tests, not meant as a durable local store.
+4. **Keep MinIO and authenticate** — needs a MinIO account and credentials in `.env`, which
+   breaks "clone and `docker compose up -d`" for a fresh machine, and risks a licence/
+   subscription question. Not recommended.
+
+Recommendation: option 1, RustFS, with the compose service still named `minio` → renamed
+`objectstore` so no spec text silently lies about what runs.
+
+Files / docs affected:
+- `specs/00-foundation.md` F0-3 (the word "MinIO"), `docs/ARCHITECTURE.md` stack table
+  ("Object storage" row), `docs/INFRA.md` namespace table (`encore-data`, `encore-obs`),
+  `specs/07-eval-ops.md` EO-1 (artifact store).
+- `docker-compose.yml`, `deploy/` (bucket bootstrap), `tests/test_compose.py`.
+
+Impact on other parts:
+S3 API only, so `sensor_mesh` (raw payloads), `twin` (SBOMs), `context` (contexts),
+`forge` (sandbox logs) and `ops` (eval artifacts) keep using boto3 against an endpoint URL;
+only the endpoint's image and name change. Cloud stays S3/GCS, untouched.
+
+How it would be tested:
+`tests/test_compose.py` keeps asserting an object store with a pinned tag, a healthcheck and
+the bucket-bootstrap one-shot; the proof is `docker compose up -d`, `mc`/`aws s3`-equivalent
+bucket listing, MLflow logging an artifact, and (behind the `tracing` profile) Langfuse
+accepting an event upload.
+
+Rudra's answer: pending

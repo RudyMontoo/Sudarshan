@@ -1,4 +1,4 @@
-"""Shared facts about the workspace layout, used by the Phase 0 tests (F0-1, F0-2)."""
+"""Shared facts about the workspace layout, used by the Phase 0 tests (F0-1 … F0-3)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,11 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
+COMPOSE_PATH = REPO_ROOT / "docker-compose.yml"
+PROMETHEUS_CONFIG_PATH = REPO_ROOT / "deploy" / "prometheus" / "prometheus.yml"
 
 # The 8 ENCORE parts plus Filters, exactly as frozen in CLAUDE.md
 # and docs/RULEBOOK.md §2.
@@ -46,3 +50,51 @@ def module_name(service: str) -> str:
 def read_pyproject(path: Path) -> dict[str, Any]:
     with path.open("rb") as handle:
         return tomllib.load(handle)
+
+
+def compose_service_name(service: str) -> str:
+    """Compose/DNS name of a service folder: `sensor_mesh` → `sensor-mesh`.
+
+    Hyphens, because a compose service name is also the hostname other containers
+    resolve, and underscores are not valid in a hostname (RFC 1123).
+    """
+    return service.replace("_", "-")
+
+
+def load_yaml(path: Path) -> dict[str, Any]:
+    """Parse a YAML file. A `${VAR:-default}` stays the plain string compose sees."""
+    with path.open("r", encoding="utf-8") as handle:
+        loaded: Any = yaml.safe_load(handle)
+    if not isinstance(loaded, dict):
+        raise AssertionError(f"{path} does not contain a YAML mapping")
+    return dict(loaded)
+
+
+def load_compose() -> dict[str, Any]:
+    """`docker-compose.yml` as parsed YAML (F0-3)."""
+    return load_yaml(COMPOSE_PATH)
+
+
+def compose_services() -> dict[str, dict[str, Any]]:
+    """The `services:` block of `docker-compose.yml`, keyed by compose service name."""
+    services: Any = load_compose().get("services", {})
+    if not isinstance(services, dict):
+        raise AssertionError("docker-compose.yml has no `services:` mapping")
+    return {str(name): dict(spec) for name, spec in services.items()}
+
+
+def published_host_ports(spec: dict[str, Any]) -> tuple[int, ...]:
+    """Host ports a service publishes, from short (`"8001:8000"`) or long syntax."""
+    ports: Any = spec.get("ports", [])
+    found: list[int] = []
+    for entry in ports:
+        if isinstance(entry, dict):
+            found.append(int(entry["published"]))
+            continue
+        text = str(entry)
+        if ":" not in text:
+            raise AssertionError(
+                f"port {text!r} takes a random host port; P0-2 fixes every one"
+            )
+        found.append(int(text.rsplit(":", 2)[-2]))
+    return tuple(found)

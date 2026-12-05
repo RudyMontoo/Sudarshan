@@ -1,0 +1,33 @@
+# F0-3 · local scrape config for the compose stack.
+# The ENCORE services do not export metrics yet: the names in docs/OBSERVABILITY.md
+# arrive with each part, so these targets stay DOWN until then. The config is here so
+# the dashboards and alerts in Phase 4 have one place to grow from.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: encore-services
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - sensor-mesh:8000
+          - twin:8000
+          - filters:8000
+          - context:8000
+          - reasoner:8000
+          - forge:8000
+          - shield:8000
+          - ops:8000
+          - delivery:8000
+
+  # Redpanda exports its own metrics on the admin API port.
+  - job_name: redpanda
+    static_configs:
+      - targets:
+          - redpanda:9644
+
+  - job_name: prometheus
+    static_configs:
+      - targets:
+          - localhost:9090
