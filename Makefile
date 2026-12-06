@@ -1,0 +1,57 @@
+# Sudarshan — build entrypoint (F0-4, specs/00-foundation.md).
+#
+# `make check` is the quality gate: formatting, lint, types, tests. CI (P0-6) and the Stop
+# hook in `.claude/settings.json` both call it unattended, so it stays offline and free of
+# side effects: no container, no cluster, no network, no money.
+#
+# Targets whose real work needs something a later phase builds refuse and name the roadmap
+# task that implements them, instead of exiting 0 having done nothing.
+#
+# Every target is .PHONY. `deploy` in particular has to be: a `deploy/` directory exists,
+# so without it make would report "'deploy' is up to date" and run nothing.
+
+UV ?= uv
+RUN := $(UV) run
+
+.DEFAULT_GOAL := help
+
+.PHONY: help install format lint typecheck test check compose-up eval kind-up deploy
+
+help:  ## List the targets
+	@echo "Sudarshan — make targets:"
+	@grep -hE '^[a-z][a-z0-9-]*:.*## ' $(MAKEFILE_LIST) \
+		| sort \
+		| awk 'BEGIN {FS = ":.*## "} {printf "  %-12s %s\n", $$1, $$2}'
+
+install:  ## Sync the uv workspace into .venv
+	$(UV) sync
+
+format:  ## Rewrite code with the ruff formatter
+	$(RUN) ruff format .
+
+lint:  ## Formatting and lint rules, without rewriting
+	$(RUN) ruff format --check .
+	$(RUN) ruff check .
+
+typecheck:  ## mypy --strict over the workspace
+	$(RUN) mypy --strict .
+
+test:  ## Run the test suite
+	$(RUN) pytest -q
+
+check: lint typecheck test  ## The quality gate: lint, typecheck, test
+
+compose-up:  ## Start the local stack in the background (F0-3)
+	docker compose up -d --build
+
+eval:  ## (P2-2) Golden-set eval run — not implemented yet
+	@echo "make eval: not implemented yet. P2-1 brings the MLflow server and P2-2 (EO-2) the golden set." >&2
+	@exit 1
+
+kind-up:  ## (P3-1) Create the local kind cluster — not implemented yet
+	@echo "make kind-up: not implemented yet. P3-1 brings the kind cluster config." >&2
+	@exit 1
+
+deploy:  ## (P3-1) Install the Helm charts into the cluster — not implemented yet
+	@echo "make deploy: not implemented yet. P3-1 brings the Helm charts." >&2
+	@exit 1

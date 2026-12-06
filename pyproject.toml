@@ -45,8 +45,10 @@ dev = [
     "types-pyyaml>=6.0.12.20261122",
 ]
 
-# Full lint/type/test configuration lands in P0-3 (F0-4). This is the minimum P0-1 needs
-# to run ruff, mypy --strict and pytest against a src-layout workspace.
+# Lint, type and test configuration for the whole workspace (F0-4). `make check` runs
+# exactly these three tools, in this order: ruff format --check, ruff check, mypy --strict,
+# pytest. The rule sets are deliberately the ones P0-1 settled on; P0-3 owns the entrypoint,
+# not a stricter bar, so this task leaves `libs/` and `services/` untouched.
 [tool.ruff]
 target-version = "py313"
 line-length = 88
@@ -69,3 +71,7 @@ exclude = ["^sim/"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# `-ra` so a `make check` failure shows every reason without re-running; the two strict
+# flags turn a typo'd marker or an unknown config key into an error instead of a silent
+# no-op, which is how a test can otherwise look registered and never run.
+addopts = ["-ra", "--strict-markers", "--strict-config"]
