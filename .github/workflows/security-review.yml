@@ -1,0 +1,64 @@
+# F0-6 — security review action on every PR from trusted authors
+# (specs/00-foundation.md; docs/TESTING_STRATEGY.md §1 "Security" row).
+#
+# "Trusted authors" is enforced twice over, because this job is the one that holds an API
+# key and spends money:
+#
+#  1. The PR branch must live in this repo. A `pull_request` from a fork gets no secrets
+#     at all, so the job would fail rather than leak — but skipping it outright keeps the
+#     PR's check list honest instead of showing a red job nobody can fix.
+#  2. The author must be the owner, an org member or a collaborator. Values come from the
+#     author_association enum (OWNER, MEMBER, COLLABORATOR, CONTRIBUTOR, FIRST_TIMER,
+#     FIRST_TIME_CONTRIBUTOR, MANNEQUIN, NONE).
+#
+# Neither check is about code quality. It is about not handing an API key, and a budget,
+# to anyone who can open a pull request.
+name: security-review
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write # the action posts its findings as a PR comment
+
+concurrency:
+  group: security-review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'),
+               github.event.pull_request.author_association)
+
+    # Job-level, not step-level: the `secrets` context is not available in a job `if`
+    # (verified in GitHub's context-availability table), while `env` *is* available in a
+    # step `if`. Surfacing the key here is what lets the step below skip itself when the
+    # secret has not been added yet, instead of failing every PR.
+    env:
+      CLAUDE_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2 # the action diffs the PR head against its parent
+
+      - name: Claude security review
+        if: env.CLAUDE_API_KEY != ''
+        # Pinned to a commit: this repo publishes no version tags, so the alternative is
+        # `@main`, which is a moving reference on a job that holds an API key.
+        uses: anthropics/claude-code-security-review@0c6a49f1fa56a1d472575da86a94dbc1edb78eda # main @ 2026-02-11
+        with:
+          claude-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+          comment-pr: true
+
+      - name: Explain the skip
+        if: env.CLAUDE_API_KEY == ''
+        run: |
+          echo "::notice::Security review skipped: no ANTHROPIC_API_KEY secret is set." \
+               "Add it in Settings → Secrets and variables → Actions to enable F0-6's" \
+               "security review. Rudra adds secrets; Claude Code never does."

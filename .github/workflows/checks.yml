@@ -1,0 +1,44 @@
+# F0-6 — `make check` on every PR (specs/00-foundation.md).
+#
+# Also on pushes to main, so a merge that breaks the gate is visible straight away
+# instead of surfacing on whichever PR opens next.
+#
+# Every third-party action is pinned to a commit SHA with the tag in a trailing comment.
+# docs/THREAT_MODEL.md LLM03 asks for pinned dependencies, and a moving tag is a
+# supply-chain hole: whoever controls the tag controls what runs with this repo's token.
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Least privilege by default. docs/THREAT_MODEL.md names "agent pushes to main or changes
+# CI" as the elevation-of-privilege risk, so no job here gets write access to anything.
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          # Same uv as the Dockerfiles pin, so CI and the images agree.
+          version: "0.11.6"
+          enable-cache: true
+
+      # `--locked` fails if uv.lock is stale, so a dependency cannot reach main without
+      # the lockfile entry that pins it.
+      - name: Install the workspace
+        run: uv sync --locked
+
+      # The single quality gate: ruff format --check, ruff check, mypy --strict, pytest.
+      - name: make check
+        run: make check
