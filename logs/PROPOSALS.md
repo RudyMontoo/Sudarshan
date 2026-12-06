@@ -121,3 +121,50 @@ How it would be tested:
 with the F0-3 health checks, and a final `grep -rni encore` whose only hits are history.
 
 Rudra's answer: approved — 2026-12-06, in place, no folder move, ADR-010 recorded.
+
+---
+
+## PROP-003 · Document the `.venv` repair needed after the repo directory moves
+Status: open
+Raised: 2026-12-06 by session 34b7857c-f325-4698-891d-908770e98f2d during P0-3
+
+Problem:
+A uv-managed `.venv` stores absolute paths. Every console script in `.venv/bin/` carries the
+shebang of the path the venv was created at, so renaming or moving the repo directory breaks
+`uv run <tool>` for every entry point while leaving `uv run python -m <tool>` working. The
+P0-R rename (`dev/encore` → `dev/sudarshan`) did exactly this, and the P0-3 session opened
+with `uv run pytest` and `uv run mypy` both failing:
+
+    /home/rudra/dev/sudarshan/.venv/bin/mypy: /home/rudra/dev/encore/.venv/bin/python3:
+    bad interpreter: No such file or directory
+
+The trap is that the documented repair does not repair it. `uv sync` compares the installed
+package set against `uv.lock`, finds it correct, prints "Checked 40 packages" and rewrites
+nothing — so `make install` will not fix a clone that has been moved. `uv sync --reinstall`
+does, because it reinstalls each package and regenerates its entry-point scripts.
+
+Evidence (test, metric, doc link):
+- `head -1 .venv/bin/pytest` → `#!/home/rudra/dev/encore/.venv/bin/python3` before the fix,
+  `#!/home/rudra/dev/sudarshan/.venv/bin/python3` after.
+- `uv sync` → `Resolved 42 packages in 8ms / Checked 40 packages in 1ms`, tools still broken.
+- `uv sync --reinstall` → 40 packages reinstalled, `uv run pytest --version` → `pytest 9.2.0`.
+- Full detail in `logs/work/2026-12-06_P0-3.md` §5.
+
+Proposed change:
+Add a short "if you moved or renamed the repo" line to `README.md`'s setup section naming
+`uv sync --reinstall`, and state there that `make install` (plain `uv sync`) is not enough.
+Optionally, a `make reinstall` target. No code, no behaviour change.
+
+Files / docs affected:
+`README.md` (frozen), and `Makefile` only if the optional target is wanted.
+
+Impact on other parts:
+None. Documentation of a local-environment repair; nothing in the workflow, topics, schemas
+or any part's behaviour is involved.
+
+How it would be tested:
+Nothing automatable worth the cost — the failure needs the repo directory to be renamed. The
+proof is the §5 transcript above. If `make reinstall` is added, the F0-4 tests in
+`tests/test_makefile.py` cover it by construction (every declared target must parse).
+
+Rudra's answer: agreed on 2026-12-06 that this becomes its own small task, later. Not started.
