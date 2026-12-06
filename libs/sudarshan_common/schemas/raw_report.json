@@ -1,0 +1,454 @@
+{
+  "$defs": {
+    "DomainSubject": {
+      "description": "`ownership_change` for domains.",
+      "properties": {
+        "change": {
+          "enum": [
+            "registrant",
+            "nameservers",
+            "expiry",
+            "content"
+          ],
+          "title": "Change",
+          "type": "string"
+        },
+        "domain": {
+          "title": "Domain",
+          "type": "string"
+        },
+        "kind": {
+          "const": "domain",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "domain",
+        "change"
+      ],
+      "title": "DomainSubject",
+      "type": "object"
+    },
+    "EventType": {
+      "description": "What kind of real-world event this is. Each comment is the release adding it.",
+      "enum": [
+        "vulnerability",
+        "malicious_package",
+        "ownership_change",
+        "maintainer_signal",
+        "vendor_outage",
+        "regulation",
+        "sanctions",
+        "traffic_surge"
+      ],
+      "title": "EventType",
+      "type": "string"
+    },
+    "Obligation": {
+      "description": "One duty a regulation imposes, e.g. report within 24 hours.",
+      "properties": {
+        "applies_to": {
+          "title": "Applies To",
+          "type": "string"
+        },
+        "clock_hours": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Clock Hours"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "applies_to"
+      ],
+      "title": "Obligation",
+      "type": "object"
+    },
+    "PackageSubject": {
+      "description": "`vulnerability`, `malicious_package`, `maintainer_signal`.",
+      "properties": {
+        "ecosystem": {
+          "enum": [
+            "pypi",
+            "npm",
+            "deb",
+            "apk",
+            "maven",
+            "go"
+          ],
+          "title": "Ecosystem",
+          "type": "string"
+        },
+        "kind": {
+          "const": "package",
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "ranges": {
+          "items": {
+            "$ref": "#/$defs/VersionRange"
+          },
+          "title": "Ranges",
+          "type": "array"
+        },
+        "symbols": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Symbols",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "ecosystem",
+        "name",
+        "ranges"
+      ],
+      "title": "PackageSubject",
+      "type": "object"
+    },
+    "RegulationSubject": {
+      "description": "`regulation`.",
+      "properties": {
+        "effective_from": {
+          "format": "date",
+          "title": "Effective From",
+          "type": "string"
+        },
+        "instrument": {
+          "title": "Instrument",
+          "type": "string"
+        },
+        "jurisdiction": {
+          "title": "Jurisdiction",
+          "type": "string"
+        },
+        "kind": {
+          "const": "regulation",
+          "title": "Kind",
+          "type": "string"
+        },
+        "obligations": {
+          "items": {
+            "$ref": "#/$defs/Obligation"
+          },
+          "title": "Obligations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "jurisdiction",
+        "instrument",
+        "obligations",
+        "effective_from"
+      ],
+      "title": "RegulationSubject",
+      "type": "object"
+    },
+    "SanctionsSubject": {
+      "description": "`sanctions`.",
+      "properties": {
+        "entities": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Entities",
+          "type": "array"
+        },
+        "kind": {
+          "const": "sanctions",
+          "title": "Kind",
+          "type": "string"
+        },
+        "list_name": {
+          "title": "List Name",
+          "type": "string"
+        },
+        "regions": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Regions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "list_name",
+        "entities"
+      ],
+      "title": "SanctionsSubject",
+      "type": "object"
+    },
+    "Severity": {
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "title": "Severity",
+      "type": "string"
+    },
+    "VendorSubject": {
+      "description": "`vendor_outage`.",
+      "properties": {
+        "kind": {
+          "const": "vendor",
+          "title": "Kind",
+          "type": "string"
+        },
+        "services": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Services",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "degraded",
+            "outage",
+            "resolved"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "vendor": {
+          "title": "Vendor",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "vendor",
+        "services",
+        "status"
+      ],
+      "title": "VendorSubject",
+      "type": "object"
+    },
+    "VersionRange": {
+      "description": "One affected range: `introduced`, closed by either `fixed` or `last_affected`.\n\nAll three are optional because an advisory may give an open-ended range, and because\n`EVENT_MODEL` does not say which of `fixed` / `last_affected` is mandatory. Nothing\nhere parses or orders these strings; see the module docstring.",
+      "properties": {
+        "fixed": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fixed"
+        },
+        "introduced": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Introduced"
+        },
+        "last_affected": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Affected"
+        }
+      },
+      "title": "VersionRange",
+      "type": "object"
+    }
+  },
+  "description": "One source's view of one event.\n\n`summary` is **untrusted text** \u2014 see the module docstring. `injection_flags` is\nset by the Shield's input check at ingest (SM-9, GS-1); flags are recorded, never\nused to silently strip the text.",
+  "properties": {
+    "aliases": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Aliases",
+      "type": "array"
+    },
+    "cvss": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Cvss"
+    },
+    "epss": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Epss"
+    },
+    "event_type": {
+      "$ref": "#/$defs/EventType"
+    },
+    "exploited": {
+      "default": false,
+      "title": "Exploited",
+      "type": "boolean"
+    },
+    "fetched_at": {
+      "format": "date-time",
+      "title": "Fetched At",
+      "type": "string"
+    },
+    "injection_flags": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Injection Flags",
+      "type": "array"
+    },
+    "published_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Published At"
+    },
+    "raw_uri": {
+      "title": "Raw Uri",
+      "type": "string"
+    },
+    "report_id": {
+      "format": "uuid",
+      "title": "Report Id",
+      "type": "string"
+    },
+    "severity": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Severity"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "source": {
+      "title": "Source",
+      "type": "string"
+    },
+    "source_id": {
+      "title": "Source Id",
+      "type": "string"
+    },
+    "source_url": {
+      "anyOf": [
+        {
+          "format": "uri",
+          "maxLength": 2083,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Source Url"
+    },
+    "subject": {
+      "discriminator": {
+        "mapping": {
+          "domain": "#/$defs/DomainSubject",
+          "package": "#/$defs/PackageSubject",
+          "regulation": "#/$defs/RegulationSubject",
+          "sanctions": "#/$defs/SanctionsSubject",
+          "vendor": "#/$defs/VendorSubject"
+        },
+        "propertyName": "kind"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/PackageSubject"
+        },
+        {
+          "$ref": "#/$defs/DomainSubject"
+        },
+        {
+          "$ref": "#/$defs/VendorSubject"
+        },
+        {
+          "$ref": "#/$defs/RegulationSubject"
+        },
+        {
+          "$ref": "#/$defs/SanctionsSubject"
+        }
+      ],
+      "title": "Subject"
+    },
+    "summary": {
+      "title": "Summary",
+      "type": "string"
+    }
+  },
+  "required": [
+    "report_id",
+    "source",
+    "source_id",
+    "source_url",
+    "fetched_at",
+    "published_at",
+    "event_type",
+    "subject",
+    "severity",
+    "cvss",
+    "epss",
+    "summary",
+    "raw_uri"
+  ],
+  "title": "RawReport",
+  "type": "object"
+}

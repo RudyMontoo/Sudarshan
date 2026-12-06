@@ -1,6 +1,6 @@
 # Sudarshan — Event Model (a common language for world events)
 
-Security flaws have CVE IDs; a domain sale, a vendor outage or a sanctions entry has no standard format. Sudarshan defines one. Every collector maps its source into `RawReport`; the dedup worker produces `CanonicalEvent`. Both are Pydantic models in `libs/sudarshan_common/schemas/events.py`.
+Security flaws have CVE IDs; a domain sale, a vendor outage or a sanctions entry has no standard format. Sudarshan defines one. Every collector maps its source into `RawReport`; the dedup worker produces `CanonicalEvent`. Both are Pydantic models in `libs/sudarshan_common/models.py` (F0-8), whose JSON schemas are exported to `libs/sudarshan_common/schemas/`. That folder holds exported JSON only, never Python.
 
 ## RawReport (one source's view)
 
