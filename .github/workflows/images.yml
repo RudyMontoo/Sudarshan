@@ -1,0 +1,65 @@
+# F0-6 — Trivy scan of each service image (specs/00-foundation.md).
+#
+# One matrix leg per service, all nine in parallel, so wall-clock stays near a single
+# build. `fail-fast: false` because one vulnerable image must not hide the other eight.
+#
+# The images are built here and never pushed: there is no registry in Phase 0, and
+# signing and provenance are P5-1 (Cosign, SLSA) rather than this task.
+name: images
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  trivy:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The nine folders under services/, as frozen in CLAUDE.md. tests/test_workflows.py
+        # asserts this list is exactly EXPECTED_SERVICES, so adding a tenth service
+        # without scanning it fails `make check`.
+        service:
+          - sensor_mesh
+          - twin
+          - filters
+          - context
+          - reasoner
+          - forge
+          - shield
+          - ops
+          - delivery
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Build context is the repo root: a workspace member needs uv.lock and its
+      # sibling packages for `uv sync --locked` (P0-1).
+      - name: Build the ${{ matrix.service }} image
+        run: |
+          docker build \
+            --file services/${{ matrix.service }}/Dockerfile \
+            --tag sudarshan/${{ matrix.service }}:${{ github.sha }} \
+            .
+
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: sudarshan/${{ matrix.service }}:${{ github.sha }}
+          severity: CRITICAL,HIGH
+          format: table
+          # Fail the build on a fixable CRITICAL or HIGH, but not on one with no fix
+          # available upstream. Without this, a single unfixable CVE in python:3.13-slim
+          # wedges every merge in the repo until the base image catches up, which turns a
+          # security gate into something people switch off. Unfixable findings still
+          # appear in the step's output.
+          ignore-unfixed: "true"
+          exit-code: "1"
