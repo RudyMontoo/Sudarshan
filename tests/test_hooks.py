@@ -1,0 +1,851 @@
+"""F0-7 — the `.claude/` harness: hooks, agents, skills and rules.
+
+Every test drives the *real* script in `scripts/` as a subprocess with the real
+Claude Code hook JSON on stdin, because that is the only thing that proves the hook
+works: the script's contract is "read JSON on stdin, exit 2 with a reason on stderr
+to block, exit 0 to allow", and nothing in Python can stand in for it.
+
+`CLAUDE_PROJECT_DIR` always points at a `tmp_path`, so the logging hooks never append
+to the repo's own `logs/edits.jsonl` while the suite runs.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from tests._support import REPO_ROOT
+
+SCRIPTS = REPO_ROOT / "scripts"
+CLAUDE_DIR = REPO_ROOT / ".claude"
+SETTINGS = CLAUDE_DIR / "settings.json"
+
+BLOCK_PROTECTED_PATHS = SCRIPTS / "block_protected_paths.sh"
+BLOCK_GIT_WRITES = SCRIPTS / "block_git_writes.sh"
+LOG_TOOL_USE = SCRIPTS / "log_tool_use.sh"
+CHECK_WORKLOG = SCRIPTS / "check_worklog.sh"
+SESSION_START = SCRIPTS / "session_start.sh"
+FORMAT_FILE = SCRIPTS / "format_file.sh"
+
+SESSION = "11111111-2222-3333-4444-555555555555"
+
+BLOCK = 2
+ALLOW = 0
+
+
+def run_hook(
+    script: Path, payload: dict[str, Any], project_dir: Path | None = None
+) -> subprocess.CompletedProcess[str]:
+    """Run a hook script the way Claude Code does: JSON on stdin, exit code out."""
+    env = dict(os.environ)
+    env["CLAUDE_PROJECT_DIR"] = str(project_dir if project_dir else REPO_ROOT)
+    return subprocess.run(
+        [str(script)],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=REPO_ROOT,
+    )
+
+
+def bash_payload(command: str) -> dict[str, Any]:
+    return {
+        "session_id": SESSION,
+        "tool_name": "Bash",
+        "tool_input": {"command": command},
+    }
+
+
+def edit_payload(file_path: str, tool_name: str = "Edit") -> dict[str, Any]:
+    return {
+        "session_id": SESSION,
+        "tool_name": tool_name,
+        "tool_input": {"file_path": file_path},
+    }
+
+
+def git_verdict(command: str) -> int:
+    return run_hook(BLOCK_GIT_WRITES, bash_payload(command)).returncode
+
+
+# --------------------------------------------------------------------------------------
+# F0-7 bullet 1 — block_protected_paths.sh refuses an edit to .env (exit 2)
+# --------------------------------------------------------------------------------------
+
+
+def test_f0_7_protected_paths_refuses_env() -> None:
+    """spec-00 edge case: "an edit to `.env` is refused with exit code 2"."""
+    result = run_hook(BLOCK_PROTECTED_PATHS, edit_payload(str(REPO_ROOT / ".env")))
+    assert result.returncode == BLOCK
+    assert "protected" in result.stderr.lower()
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        ".env.local",
+        ".env.production",
+        "secrets/github-app.pem",
+        "deploy/prod/values.yaml",
+    ],
+)
+def test_f0_7_protected_paths_refuses_every_protected_shape(path: str) -> None:
+    result = run_hook(BLOCK_PROTECTED_PATHS, edit_payload(str(REPO_ROOT / path)))
+    assert result.returncode == BLOCK, f"{path} must be refused"
+
+
+@pytest.mark.parametrize("tool_name", ["Edit", "Write"])
+def test_f0_7_protected_paths_refuses_for_both_edit_and_write(tool_name: str) -> None:
+    """settings.json matches `Edit|Write`, so both tools must hit the same wall."""
+    result = run_hook(
+        BLOCK_PROTECTED_PATHS, edit_payload(str(REPO_ROOT / ".env"), tool_name)
+    )
+    assert result.returncode == BLOCK
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "services/shield/src/sudarshan_shield/app.py",
+        "libs/sudarshan_common/src/sudarshan_common/models.py",
+        "tests/test_hooks.py",
+        "logs/work/2026-12-06_P0-7.md",
+        "deploy/prometheus/prometheus.yml",
+    ],
+)
+def test_f0_7_protected_paths_allows_the_go_zone(path: str) -> None:
+    """RULEBOOK §3a: code, tests and logs are edited without asking."""
+    result = run_hook(BLOCK_PROTECTED_PATHS, edit_payload(str(REPO_ROOT / path)))
+    assert result.returncode == ALLOW, f"{path} is in the GO zone: {result.stderr}"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "secrets/github-app.pem",
+        "./secrets/github-app.pem",
+        "deploy/prod/values.yaml",
+        "./deploy/prod/values.yaml",
+        ".env",
+        ".env.local",
+    ],
+)
+def test_f0_7_protected_paths_refuses_relative_paths(path: str) -> None:
+    """P-06 / PROP-004: a relative path has no leading component to match `*/secrets/*`.
+
+    Every other protected-path test passes an absolute path, which is what Claude Code
+    sends today, so the whole deny list was only ever exercised in its anchored form.
+    `secrets/github-app.pem` and `deploy/prod/values.yaml` were allowed through.
+    """
+    result = run_hook(BLOCK_PROTECTED_PATHS, edit_payload(path))
+    assert result.returncode == BLOCK, (
+        f"{path} must be refused, got {result.returncode}"
+    )
+    assert "protected" in result.stderr.lower()
+
+
+# --------------------------------------------------------------------------------------
+# F0-7 bullet 2 — block_git_writes.sh refuses git writes, allows read-only git
+# --------------------------------------------------------------------------------------
+
+# RULEBOOK §3c, every command it names, in a form that writes.
+RULEBOOK_3C_WRITES = [
+    "git add .",
+    "git add -A",
+    "git commit -m 'x'",
+    "git push",
+    "git push -u origin task/P0-7-hooks",
+    "git merge main",
+    "git rebase main",
+    "git reset --hard HEAD~1",
+    "git tag v1.0.0",
+    "git stash",
+    "git stash pop",
+    "git checkout main",
+    "git switch -c task/P0-7-hooks",
+    "git restore .",
+    "git clean -fd",
+    "git cherry-pick abc1234",
+    "git revert abc1234",
+    "git rm tests/test_hooks.py",
+    "git pull",
+]
+
+
+@pytest.mark.parametrize("command", RULEBOOK_3C_WRITES)
+def test_f0_7_git_writes_refuses_every_rulebook_3c_command(command: str) -> None:
+    """F0-7: `git commit`, `git add`, `git push` and the rest of §3c are exit 2."""
+    result = run_hook(BLOCK_GIT_WRITES, bash_payload(command))
+    assert result.returncode == BLOCK, f"{command!r} must be blocked"
+    assert "BLOCKED" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git -C . push origin main",
+        "git -C /home/rudra/dev/sudarshan commit -m x",
+        "git -c user.name=x commit -m y",
+        "git --git-dir=.git push",
+        "git --no-pager commit -m x",
+        "cd /tmp && git push",
+        "true; git commit -m x",
+        "ls | xargs -I{} git add {}",
+    ],
+)
+def test_f0_7_git_writes_refuses_git_dash_c_push_and_other_disguises(
+    command: str,
+) -> None:
+    """spec-00 edge case: `git -C . push origin main` is refused with exit code 2.
+
+    RULEBOOK §3c also forbids working around a block with another form of it, so the
+    global-option and compound-command disguises must fall to the same hook.
+    """
+    result = run_hook(BLOCK_GIT_WRITES, bash_payload(command))
+    assert result.returncode == BLOCK, f"{command!r} must be blocked"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git status",
+        "git status --porcelain",
+        "git diff",
+        "git diff --stat",
+        "git log --oneline -5",
+        "git show HEAD",
+        "git blame tests/test_hooks.py",
+        "git rev-parse HEAD",
+    ],
+)
+def test_f0_7_git_writes_allows_status_and_diff(command: str) -> None:
+    """F0-7: read-only git is allowed (RULEBOOK §3a)."""
+    result = run_hook(BLOCK_GIT_WRITES, bash_payload(command))
+    assert result.returncode == ALLOW, f"{command!r} is read-only: {result.stderr}"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        # The command that started this task.
+        "git branch --show-current",
+        "git branch",
+        "git branch -a",
+        "git branch -av",
+        "git branch --list",
+        "git branch -r --format='%(refname:short)'",
+        "git branch -r --format=%(refname:short)",
+        "git branch --merged=main",
+        "git tag",
+        "git tag -l",
+        "git tag -n5",
+        "git tag --points-at=HEAD",
+        "git stash list",
+        "git stash show",
+        "git worktree list",
+        "git submodule status",
+        "git submodule summary",
+    ],
+)
+def test_f0_7_git_writes_allows_read_only_mixed_subcommands(command: str) -> None:
+    """`branch`, `tag`, `stash`, `worktree` and `submodule` read, not only write.
+
+    None of these touches history, the index or the working tree, so §3c does not
+    reach them and §3a allows them.
+    """
+    result = run_hook(BLOCK_GIT_WRITES, bash_payload(command))
+    assert result.returncode == ALLOW, f"{command!r} is read-only: {result.stderr}"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        # branch: a positional means create or rename.
+        "git branch task/P0-7-hooks",
+        "git branch -d task/P0-7-hooks",
+        "git branch -D task/P0-7-hooks",
+        "git branch --delete task/P0-7-hooks",
+        "git branch -m old new",
+        "git branch -M old new",
+        "git branch -c old new",
+        "git branch --copy old new",
+        "git branch -u origin/main",
+        "git branch --set-upstream-to=origin/main",
+        "git branch --unset-upstream",
+        "git branch --edit-description",
+        "git branch --track feature origin/main",
+        # tag
+        "git tag v1.0.0",
+        "git tag -a v1.0.0 -m 'release'",
+        "git tag -d v1.0.0",
+        "git tag -f v1.0.0",
+        # stash: bare `git stash` is `git stash push`.
+        "git stash",
+        "git stash push",
+        "git stash pop",
+        "git stash apply",
+        "git stash drop",
+        "git stash clear",
+        "git stash branch tmp",
+        # worktree / submodule
+        "git worktree add ../wt main",
+        "git worktree remove ../wt",
+        "git worktree prune",
+        "git submodule update --init",
+        "git submodule add https://example.invalid/x vendor/x",
+        # Combined short flags must not smuggle a write letter through.
+        "git branch -ad task/P0-7-hooks",
+    ],
+)
+def test_f0_7_git_writes_still_refuses_mixed_subcommand_writes(command: str) -> None:
+    """Default-deny: anything not on the read-only allowlist is still exit 2."""
+    result = run_hook(BLOCK_GIT_WRITES, bash_payload(command))
+    assert result.returncode == BLOCK, f"{command!r} must be blocked"
+
+
+@pytest.mark.parametrize("command", ["git fetch", "git fetch --all", "git pull --ff"])
+def test_f0_7_git_writes_refuses_network_git(command: str) -> None:
+    """RULEBOOK §3b: anything that calls the internet is ASK FIRST, not automatic."""
+    assert git_verdict(command) == BLOCK
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "echo 'git commit -m x'",
+        "grep -rn 'git push' docs/",
+        "uv run pytest tests/test_hooks.py -q",
+        "make check",
+    ],
+)
+def test_f0_7_git_writes_does_not_block_mentions_of_git(command: str) -> None:
+    """A quoted string is data, not a command: the hook must not fire on prose."""
+    result = run_hook(BLOCK_GIT_WRITES, bash_payload(command))
+    assert result.returncode == ALLOW, f"{command!r} runs no git: {result.stderr}"
+
+
+def test_f0_7_git_writes_allows_a_non_bash_payload() -> None:
+    """No `command` field (the hook also sees malformed input) must not block."""
+    assert run_hook(BLOCK_GIT_WRITES, {"tool_name": "Bash"}).returncode == ALLOW
+
+
+def test_f0_7_git_writes_names_the_rulebook_and_handoff_in_its_reason() -> None:
+    """The block is only useful if it tells Claude what to do instead."""
+    stderr = run_hook(BLOCK_GIT_WRITES, bash_payload("git commit -m x")).stderr
+    assert "RULEBOOK.md" in stderr
+    assert "handoff" in stderr.lower()
+
+
+# --------------------------------------------------------------------------------------
+# F0-7 bullet 3 — log_tool_use.sh appends to logs/edits.jsonl and logs/commands.jsonl
+# --------------------------------------------------------------------------------------
+
+
+def read_jsonl(path: Path) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+
+
+def test_f0_7_log_tool_use_appends_edits_jsonl(tmp_path: Path) -> None:
+    edited = tmp_path / "services" / "shield" / "app.py"
+    result = run_hook(LOG_TOOL_USE, edit_payload(str(edited)), project_dir=tmp_path)
+    assert result.returncode == ALLOW
+
+    records = read_jsonl(tmp_path / "logs" / "edits.jsonl")
+    assert len(records) == 1
+    assert records[0]["tool"] == "Edit"
+    assert records[0]["session"] == SESSION
+    # Relative to the project dir, so the journal survives the repo moving (PROP-003).
+    assert records[0]["file"] == "services/shield/app.py"
+    assert records[0]["ts"]
+
+
+def test_f0_7_log_tool_use_appends_commands_jsonl(tmp_path: Path) -> None:
+    result = run_hook(
+        LOG_TOOL_USE, bash_payload("uv run pytest -q"), project_dir=tmp_path
+    )
+    assert result.returncode == ALLOW
+
+    records = read_jsonl(tmp_path / "logs" / "commands.jsonl")
+    assert len(records) == 1
+    assert records[0]["tool"] == "Bash"
+    assert records[0]["command"] == "uv run pytest -q"
+    assert records[0]["session"] == SESSION
+    assert not (tmp_path / "logs" / "edits.jsonl").exists()
+
+
+def test_f0_7_log_tool_use_appends_rather_than_truncates(tmp_path: Path) -> None:
+    """ "Appends" is the whole point: the journal is an audit trail (RULEBOOK §5)."""
+    for n in range(3):
+        run_hook(LOG_TOOL_USE, bash_payload(f"echo {n}"), project_dir=tmp_path)
+    assert len(read_jsonl(tmp_path / "logs" / "commands.jsonl")) == 3
+
+
+def test_f0_7_log_tool_use_never_blocks(tmp_path: Path) -> None:
+    """A PostToolUse journal must not be able to fail a tool call."""
+    result = run_hook(LOG_TOOL_USE, {"nonsense": True}, project_dir=tmp_path)
+    assert result.returncode == ALLOW
+
+
+# --------------------------------------------------------------------------------------
+# F0-7 bullet 4 — session_start.sh prints the session id at session start
+# --------------------------------------------------------------------------------------
+
+
+def test_f0_7_session_start_prints_session_id(tmp_path: Path) -> None:
+    result = run_hook(
+        SESSION_START,
+        {"session_id": SESSION, "source": "startup"},
+        project_dir=tmp_path,
+    )
+    assert result.returncode == ALLOW
+    assert SESSION in result.stdout
+    # The exact line the task log must carry (RULEBOOK §5, check_worklog.sh's key).
+    assert f"Session: {SESSION}" in result.stdout
+
+
+def test_f0_7_session_start_points_at_the_rulebook_and_the_git_rule() -> None:
+    result = run_hook(SESSION_START, {"session_id": SESSION, "source": "startup"})
+    assert "docs/RULEBOOK.md" in result.stdout
+    assert "git write" in result.stdout
+
+
+def test_f0_7_session_start_surfaces_recent_tasks_and_open_proposals() -> None:
+    """Run against the real repo: the context it injects must be the real context."""
+    result = run_hook(SESSION_START, {"session_id": SESSION, "source": "startup"})
+    assert "Last finished tasks:" in result.stdout
+    assert "P0-6" in result.stdout
+    assert "Open proposals waiting for Rudra:" in result.stdout
+    assert "PROP-003" in result.stdout
+
+
+# --------------------------------------------------------------------------------------
+# F0-7 bullet 5 — check_worklog.sh blocks Stop when code changed and no task log
+#                 has `Session: <id>`
+# --------------------------------------------------------------------------------------
+
+
+def seed_edits(project_dir: Path, *files: str, session: str = SESSION) -> None:
+    logs = project_dir / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    with (logs / "edits.jsonl").open("a") as handle:
+        for file in files:
+            handle.write(
+                json.dumps({"session": session, "tool": "Edit", "file": file}) + "\n"
+            )
+
+
+def stop_payload(stop_hook_active: bool = False) -> dict[str, Any]:
+    return {"session_id": SESSION, "stop_hook_active": stop_hook_active}
+
+
+def test_f0_7_check_worklog_blocks_without_task_log(tmp_path: Path) -> None:
+    seed_edits(tmp_path, "services/shield/app.py")
+    (tmp_path / "logs" / "work").mkdir(parents=True, exist_ok=True)
+
+    result = run_hook(CHECK_WORKLOG, stop_payload(), project_dir=tmp_path)
+    assert result.returncode == BLOCK
+    assert "services/shield/app.py" in result.stderr
+    assert f"Session: {SESSION}" in result.stderr
+
+
+def test_f0_7_check_worklog_allows_with_matching_session(tmp_path: Path) -> None:
+    seed_edits(tmp_path, "services/shield/app.py")
+    work = tmp_path / "logs" / "work"
+    work.mkdir(parents=True, exist_ok=True)
+    (work / "2026-12-06_P0-7.md").write_text(f"# P0-7\n\nSession: {SESSION}\n")
+
+    result = run_hook(CHECK_WORKLOG, stop_payload(), project_dir=tmp_path)
+    assert result.returncode == ALLOW, result.stderr
+
+
+def test_f0_7_check_worklog_blocks_when_only_another_session_is_logged(
+    tmp_path: Path,
+) -> None:
+    """Another session's log is not this session's trail."""
+    seed_edits(tmp_path, "services/shield/app.py")
+    work = tmp_path / "logs" / "work"
+    work.mkdir(parents=True, exist_ok=True)
+    (work / "2026-12-05_P0-6.md").write_text(
+        "Session: 99999999-0000-0000-0000-000000000000\n"
+    )
+
+    assert (
+        run_hook(CHECK_WORKLOG, stop_payload(), project_dir=tmp_path).returncode
+        == BLOCK
+    )
+
+
+def test_f0_7_check_worklog_ignores_logs_only_changes(tmp_path: Path) -> None:
+    """Writing only logs/ is not "code changed" — no log is demanded for it."""
+    seed_edits(tmp_path, "logs/CHANGELOG.md", "logs/PROPOSALS.md")
+    result = run_hook(CHECK_WORKLOG, stop_payload(), project_dir=tmp_path)
+    assert result.returncode == ALLOW, result.stderr
+
+
+def test_f0_7_check_worklog_does_not_loop_when_stop_hook_active(tmp_path: Path) -> None:
+    seed_edits(tmp_path, "services/shield/app.py")
+    result = run_hook(
+        CHECK_WORKLOG, stop_payload(stop_hook_active=True), project_dir=tmp_path
+    )
+    assert result.returncode == ALLOW, result.stderr
+
+
+def test_f0_7_check_worklog_allows_a_session_that_changed_nothing(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "logs").mkdir(parents=True, exist_ok=True)
+    assert (
+        run_hook(CHECK_WORKLOG, stop_payload(), project_dir=tmp_path).returncode
+        == ALLOW
+    )
+
+
+# --------------------------------------------------------------------------------------
+# F0-7 bullet 6 — the Stop hook runs `make check`
+# --------------------------------------------------------------------------------------
+
+
+def settings() -> dict[str, Any]:
+    with SETTINGS.open("r", encoding="utf-8") as handle:
+        loaded: Any = json.load(handle)
+    assert isinstance(loaded, dict), "settings.json must be a JSON object"
+    return dict(loaded)
+
+
+def hook_commands(event: str) -> list[str]:
+    """Every shell command `settings.json` wires to a hook event."""
+    found: list[str] = []
+    for matcher in settings().get("hooks", {}).get(event, []):
+        for hook in matcher.get("hooks", []):
+            if hook.get("type") == "command":
+                found.append(str(hook.get("command", "")))
+    return found
+
+
+def test_f0_7_stop_hook_runs_make_check() -> None:
+    commands = hook_commands("Stop")
+    assert any("make check" in c for c in commands), commands
+
+
+def test_f0_7_stop_hook_make_check_failure_blocks_the_stop() -> None:
+    """A gate that cannot fail is not a gate: it must exit 2, not swallow the error."""
+    make_check = next(c for c in hook_commands("Stop") if "make check" in c)
+    assert "exit 2" in make_check, make_check
+
+
+def test_f0_7_stop_hook_runs_check_worklog() -> None:
+    assert any("check_worklog.sh" in c for c in hook_commands("Stop"))
+
+
+# --------------------------------------------------------------------------------------
+# F0-7 — "the `.claude/` setup from this kit works": nothing silently unwired
+# --------------------------------------------------------------------------------------
+
+EXPECTED_WIRING: dict[str, tuple[str, ...]] = {
+    "PreToolUse": ("block_protected_paths.sh", "block_git_writes.sh"),
+    "PostToolUse": ("log_tool_use.sh", "format_file.sh"),
+    "Stop": ("check_worklog.sh",),
+    "SessionStart": ("session_start.sh",),
+}
+
+
+@pytest.mark.parametrize(
+    ("event", "script"),
+    [
+        (event, script)
+        for event, scripts in EXPECTED_WIRING.items()
+        for script in scripts
+    ],
+)
+def test_f0_7_every_hook_script_is_wired(event: str, script: str) -> None:
+    assert any(script in c for c in hook_commands(event)), (
+        f"{script} is not wired to {event} in .claude/settings.json"
+    )
+
+
+def test_f0_7_no_hook_script_is_orphaned() -> None:
+    """The other direction: a script nobody calls is a check nobody runs."""
+    wired = " ".join(
+        command for event in EXPECTED_WIRING for command in hook_commands(event)
+    )
+    orphans = sorted(p.name for p in SCRIPTS.glob("*.sh") if p.name not in wired)
+    assert orphans == [], f"scripts not wired in settings.json: {orphans}"
+
+
+def test_f0_7_every_wired_script_exists_and_is_executable() -> None:
+    for event in EXPECTED_WIRING:
+        for command in hook_commands(event):
+            for name in (p.name for p in SCRIPTS.glob("*.sh")):
+                if name in command:
+                    script = SCRIPTS / name
+                    assert script.is_file(), f"{name} is wired but missing"
+                    assert os.access(script, os.X_OK), f"{name} is not executable"
+
+
+@pytest.mark.parametrize(
+    ("event", "expected_matcher"),
+    [
+        ("PreToolUse", "Edit|Write"),
+        ("PreToolUse", "Bash"),
+        ("PostToolUse", "Edit|Write"),
+    ],
+)
+def test_f0_7_hook_matchers_cover_the_right_tools(
+    event: str, expected_matcher: str
+) -> None:
+    matchers = [m.get("matcher") for m in settings().get("hooks", {}).get(event, [])]
+    assert expected_matcher in matchers, matchers
+
+
+def test_f0_7_hook_commands_use_claude_project_dir() -> None:
+    """A relative path would resolve against whatever cwd the tool call had."""
+    for event in EXPECTED_WIRING:
+        for command in hook_commands(event):
+            assert "CLAUDE_PROJECT_DIR" in command, command
+
+
+# --------------------------------------------------------------------------------------
+# F0-7 / PROP-004 — the permission layer in settings.json must agree with the hook
+#
+# `permissions.deny` is consulted *before* the PreToolUse hook runs, so a deny entry
+# the hook disagrees with wins and the hook's decision is never reached. That is how
+# `Bash(git tag *)` kept refusing `git tag -l` after block_git_writes.sh was fixed.
+# --------------------------------------------------------------------------------------
+
+
+def permissions(kind: str) -> list[str]:
+    perms: Any = settings().get("permissions", {}).get(kind, [])
+    assert isinstance(perms, list), f"permissions.{kind} must be a list"
+    return [str(entry) for entry in perms]
+
+
+# RULEBOOK §3c as permission patterns. `tag` and `stash` are deliberately absent: a
+# deny entry matches the whole subcommand, so `Bash(git tag *)` also refuses the
+# read-only `git tag -l` that §3a allows. Those two subcommands are left to
+# block_git_writes.sh, which decides on the arguments as well (PROP-004).
+DENIED_GIT_SUBCOMMANDS = (
+    "add",
+    "commit",
+    "push",
+    "merge",
+    "rebase",
+    "reset",
+    "checkout",
+    "switch",
+    "restore",
+    "clean",
+    "cherry-pick",
+    "revert",
+    "rm",
+    "mv",
+    "am",
+    "apply",
+    "pull",
+    "fetch",
+    "filter-branch",
+    "update-ref",
+    "gc",
+)
+
+# The exact read-only forms §3a allows. Exact, not globbed: `Bash(git branch *)` would
+# also allow `git branch -D main`.
+READ_ONLY_GIT_FORMS = (
+    "git branch --show-current",
+    "git branch --list",
+    "git tag --list",
+    "git tag -l",
+    "git stash list",
+    "git worktree list",
+    "git submodule status",
+)
+
+
+@pytest.mark.parametrize("subcommand", DENIED_GIT_SUBCOMMANDS)
+def test_f0_7_settings_deny_covers_every_rulebook_3c_write(subcommand: str) -> None:
+    """§3c: Rudra runs git writes. The permission layer refuses them before the hook."""
+    assert f"Bash(git {subcommand} *)" in permissions("deny")
+
+
+@pytest.mark.parametrize("subcommand", ["tag", "stash"])
+def test_f0_7_settings_does_not_deny_a_mixed_subcommand_wide(subcommand: str) -> None:
+    """PROP-004: a subcommand-wide deny vetoes the read-only form the hook allows."""
+    assert f"Bash(git {subcommand} *)" not in permissions("deny")
+
+
+@pytest.mark.parametrize("form", READ_ONLY_GIT_FORMS)
+def test_f0_7_settings_allows_each_read_only_git_form(form: str) -> None:
+    """§3a: read-only git runs without a prompt."""
+    assert f"Bash({form})" in permissions("allow")
+
+
+@pytest.mark.parametrize("form", READ_ONLY_GIT_FORMS)
+def test_f0_7_read_only_git_forms_pass_the_hook_too(form: str) -> None:
+    """Both layers, one answer: an allow in settings.json is void if the hook blocks."""
+    assert git_verdict(form) == ALLOW, (
+        f"{form!r} is allowed in settings but hook-blocked"
+    )
+
+
+@pytest.mark.parametrize(
+    "command",
+    [f"git {subcommand}" for subcommand in DENIED_GIT_SUBCOMMANDS]
+    # `tag` and `stash` left the deny list, so the hook alone carries their writes.
+    # Bare `git tag` lists and is read-only; bare `git stash` means `git stash push`.
+    + ["git tag v1.0.0", "git tag -d v1.0.0", "git stash", "git stash pop"],
+)
+def test_f0_7_denied_git_subcommands_are_blocked_by_the_hook_too(command: str) -> None:
+    """The other direction: every pattern in deny must also fall to the hook."""
+    assert git_verdict(command) == BLOCK, f"{command!r} must be blocked"
+
+
+@pytest.mark.parametrize(
+    "pattern",
+    [
+        "Read(./.env)",
+        "Read(./.env.*)",
+        "Read(./secrets/**)",
+        "Edit(./.env)",
+        "Edit(./.env.*)",
+        "Edit(./secrets/**)",
+    ],
+)
+def test_f0_7_settings_denies_secrets_in_both_directions(pattern: str) -> None:
+    """§3c: never read or edit a secret. The path hook is the second layer."""
+    assert pattern in permissions("deny")
+
+
+# --------------------------------------------------------------------------------------
+# F0-7 — format_file.sh: formats the Python just edited, nothing else
+# --------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "docs/RULEBOOK.md",
+        "specs/00-foundation.md",
+        "logs/work/2026-12-06_P0-7.md",
+        "sim/run_all.sh",
+        "docker-compose.yml",
+    ],
+)
+def test_f0_7_format_file_leaves_non_python_alone(path: str) -> None:
+    """It must never rewrite docs, specs, sim or Markdown (the script says so)."""
+    target = REPO_ROOT / path
+    before = target.read_bytes() if target.exists() else None
+    result = run_hook(FORMAT_FILE, edit_payload(str(target)))
+    assert result.returncode == ALLOW
+    if before is not None:
+        assert target.read_bytes() == before, f"{path} was rewritten"
+
+
+def test_f0_7_format_file_never_blocks_an_edit(tmp_path: Path) -> None:
+    """PostToolUse formatting runs after the edit; failing it would only confuse."""
+    broken = tmp_path / "services" / "x.py"
+    broken.parent.mkdir(parents=True)
+    broken.write_text("def f(:\n")
+    result = run_hook(FORMAT_FILE, edit_payload(str(broken)), project_dir=tmp_path)
+    assert result.returncode == ALLOW
+
+
+def test_f0_7_format_file_formats_python_in_the_go_zone(tmp_path: Path) -> None:
+    ugly = tmp_path / "libs" / "ugly.py"
+    ugly.parent.mkdir(parents=True)
+    ugly.write_text("x  =  {'a':1,'b':2}\n")
+    result = run_hook(FORMAT_FILE, edit_payload(str(ugly)), project_dir=tmp_path)
+    assert result.returncode == ALLOW
+    assert ugly.read_text() == 'x = {"a": 1, "b": 2}\n', ugly.read_text()
+
+
+# --------------------------------------------------------------------------------------
+# F0-7 — the agents, skills and rules that make up the rest of the kit
+# --------------------------------------------------------------------------------------
+
+
+def frontmatter(path: Path) -> dict[str, Any]:
+    """The YAML block between the first two `---` lines of a Markdown file."""
+    text = path.read_text(encoding="utf-8")
+    assert text.startswith("---\n"), f"{path} has no frontmatter"
+    _, block, _ = text.split("---\n", 2)
+    loaded: Any = yaml.safe_load(block)
+    assert isinstance(loaded, dict), f"{path} frontmatter is not a mapping"
+    return dict(loaded)
+
+
+# RULEBOOK §3a names these two as usable without asking; redteam is named in
+# .claude/rules/guardrails.md.
+EXPECTED_AGENTS = ("redteam", "spec-reviewer", "test-writer")
+EXPECTED_SKILLS = (
+    "add-collector",
+    "add-eval-case",
+    "handoff",
+    "propose-change",
+    "start-task",
+)
+EXPECTED_RULES = ("guardrails", "k8s", "python")
+
+
+def test_f0_7_every_expected_agent_exists() -> None:
+    found = tuple(sorted(p.stem for p in (CLAUDE_DIR / "agents").glob("*.md")))
+    assert found == EXPECTED_AGENTS
+
+
+@pytest.mark.parametrize("agent", EXPECTED_AGENTS)
+def test_f0_7_agents_declare_name_description_and_tools(agent: str) -> None:
+    meta = frontmatter(CLAUDE_DIR / "agents" / f"{agent}.md")
+    assert meta.get("name") == agent, f"{agent}.md name must match its filename"
+    assert str(meta.get("description", "")).strip(), f"{agent} needs a description"
+    tools = str(meta.get("tools", ""))
+    assert tools.strip(), f"{agent} must declare its tools"
+    assert "Read" in tools
+
+
+def test_f0_7_review_agents_cannot_edit() -> None:
+    """spec-reviewer reviews and never edits (its own first line); enforce it."""
+    tools = str(
+        frontmatter(CLAUDE_DIR / "agents" / "spec-reviewer.md").get("tools", "")
+    )
+    assert "Edit" not in tools and "Write" not in tools, tools
+
+
+def test_f0_7_every_expected_skill_exists() -> None:
+    found = tuple(
+        sorted(p.parent.name for p in (CLAUDE_DIR / "skills").glob("*/SKILL.md"))
+    )
+    assert found == EXPECTED_SKILLS
+
+
+@pytest.mark.parametrize("skill", EXPECTED_SKILLS)
+def test_f0_7_skills_declare_name_and_description(skill: str) -> None:
+    meta = frontmatter(CLAUDE_DIR / "skills" / skill / "SKILL.md")
+    assert meta.get("name") == skill, f"{skill} name must match its folder"
+    assert str(meta.get("description", "")).strip(), f"{skill} needs a description"
+
+
+@pytest.mark.parametrize("skill", ["start-task", "handoff"])
+def test_f0_7_session_ritual_skills_are_invoked_by_rudra_only(skill: str) -> None:
+    """RULEBOOK §8: Rudra runs these; Claude must not start them on a hunch."""
+    meta = frontmatter(CLAUDE_DIR / "skills" / skill / "SKILL.md")
+    assert meta.get("disable-model-invocation") is True
+
+
+def test_f0_7_every_expected_rule_exists() -> None:
+    found = tuple(sorted(p.stem for p in (CLAUDE_DIR / "rules").glob("*.md")))
+    assert found == EXPECTED_RULES
+
+
+@pytest.mark.parametrize("rule", EXPECTED_RULES)
+def test_f0_7_rules_declare_the_paths_they_govern(rule: str) -> None:
+    meta = frontmatter(CLAUDE_DIR / "rules" / f"{rule}.md")
+    paths = meta.get("paths")
+    assert isinstance(paths, list) and paths, (
+        f"{rule}.md must list the paths it governs"
+    )
+    assert all(isinstance(p, str) and p for p in paths), paths

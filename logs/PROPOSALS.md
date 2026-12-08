@@ -168,3 +168,71 @@ proof is the §5 transcript above. If `make reinstall` is added, the F0-4 tests 
 `tests/test_makefile.py` cover it by construction (every declared target must parse).
 
 Rudra's answer: agreed on 2026-12-06 that this becomes its own small task, later. Not started.
+
+---
+
+## PROP-004 · The permission layer vetoes the git hook, and the protected-path hook misses relative paths
+Status: approved — 2026-12-08, in the P0-7 session
+Raised: 2026-12-08 by session 9408ee7a-4305-4ea3-916e-1b324c291ec6 during P0-7
+
+Problem:
+Three frozen-file changes that F0-7 ("verify every `.claude/` hook and agent") cannot be
+honestly closed without.
+
+1. **`scripts/block_git_writes.sh` matched the subcommand only.** Its blocklist contained
+   five subcommands that are read-only in some forms and writes in others — `branch`,
+   `tag`, `stash`, `worktree`, `submodule` — so `git branch --show-current`, `git tag -l`,
+   `git stash list`, `git worktree list` and `git submodule status` were all refused.
+   RULEBOOK §3a explicitly allows read-only git, and §3c's blocked list never mentions
+   `branch` at all.
+2. **`.claude/settings.json`'s deny list vetoes the hook.** `permissions.deny` is consulted
+   *before* the PreToolUse hook runs, so the subcommand-wide `Bash(git tag *)` and
+   `Bash(git stash *)` kept refusing `git tag -l` and `git stash list` even after (1) was
+   fixed — the hook's verdict was never reached. The same list was also *missing* seven
+   §3c writes (`mv`, `am`, `apply`, `fetch`, `filter-branch`, `update-ref`, `gc`), which
+   therefore rested on the hook alone with no defence in depth.
+3. **`scripts/block_protected_paths.sh` misses relative paths.** `*/secrets/*` and
+   `*/deploy/prod/*` need a leading path component, so a bare `secrets/github-app.pem` or
+   `deploy/prod/values.yaml` was allowed through. Carried over from `P-06` in
+   `logs/work/2026-12-05_SETUP.md:204`, which deferred it "to P0-7"; that entry named only
+   `secrets/`, but `deploy/prod/` has the identical bug.
+
+Evidence (test, metric, doc link):
+- (1) `git branch --show-current` → `exit=2` and `git stash list` → `exit=2` against the
+  old script; probe transcript in `logs/work/2026-12-06_P0-7.md` §2a.
+- (2) Live, with the fixed hook in place but the old deny list: `git tag -l` →
+  *"Permission to use Bash with command git tag -l has been denied"*, while the hook's own
+  verdict for the same command was `exit=0`. That proves the two layers disagreed and that
+  deny is evaluated first.
+- (3) `secrets/github-app.pem` → `exit=0` and `deploy/prod/values.yaml` → `exit=0` against
+  the old script, while `x/secrets/a.pem` → `exit=2`. All 155 existing hook tests passed,
+  because every one of them prefixed `REPO_ROOT` and so only ever tested anchored paths.
+
+Proposed change:
+- `scripts/block_git_writes.sh`: decide on the subcommand **and its arguments**, with a
+  read-only allowlist per mixed subcommand and default-deny for everything else.
+- `.claude/settings.json`: drop the subcommand-wide tag/stash deny entries; add the seven
+  missing §3c writes to deny; add the seven exact read-only forms to allow — exact, because
+  a globbed `Bash(git branch *)` would also allow `git branch -D main`.
+- `scripts/block_protected_paths.sh`: anchor a relative path with `./` before matching.
+
+Files / docs affected:
+`scripts/block_git_writes.sh`, `scripts/block_protected_paths.sh`, `.claude/settings.json`
+(all frozen, RULEBOOK §2/§3b); `tests/test_hooks.py` (new). No spec, ADR, topic, schema or
+workflow text changes: RULEBOOK §3a/§3c already describe the intended behaviour, so this
+makes the harness match the rulebook rather than the other way round.
+
+Impact on other parts:
+None on any Sudarshan part — this is the builder's own harness. The risk is local and
+one-directional: a mistake could let a git write through. Hence default-deny (anything not
+on the read-only allowlist is refused), a fail-closed `except` that blocks when the command
+cannot be parsed, and a test over every §3c command in both layers.
+
+How it would be tested:
+`tests/test_hooks.py`, which drives each real script as a subprocess with real hook JSON:
+one test per F0-7 bullet, both spec-00 hook edge cases, relative-path cases for (3), and
+cross-layer tests asserting that every deny pattern is also hook-blocked and every allowed
+read-only form is also hook-allowed, so the two layers cannot silently diverge again.
+
+Rudra's answer: **approved**, all three — 2026-12-08, in the P0-7 session. Deny must match
+RULEBOOK §3c; allow gets only the exact read-only forms.
