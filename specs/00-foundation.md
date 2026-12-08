@@ -19,6 +19,7 @@ An empty but real monorepo: every service builds as a Docker image, the local st
   - the Stop hook runs `make check`
 - F0-8 Shared Pydantic v2 models from `docs/EVENT_MODEL.md` (`RawReport`, `CanonicalEvent`, `EventType`, the Subject union) in `libs/sudarshan_common/models.py`, with JSON schemas exported to `libs/sudarshan_common/schemas/` and a test that the exported schemas match the models.
 - F0-9 `libs/sudarshan_common/tracing.py` with the ADR-008 interface (`llm_span`, `Span.set_usage`, `Span.set_output`, `Span.trace_id`) and an `off` backend only; Langfuse and LangSmith backends come in P2-1.
+- F0-10 Port the seven 1,000,000-case design simulations in `sim/` into `tests/design/` as pytest benchmarks marked `slow` and excluded from `make check`, one test named after the ADR it defends (ADR-001 … ADR-007), asserting the counts in `docs/DECISIONS.md`; record ADR-003's caveat that option C uses the reference rules. Run nightly (`docs/TESTING_STRATEGY.md:11`).
 
 ## Edge cases
 - `make check` fails if any service lacks a test.

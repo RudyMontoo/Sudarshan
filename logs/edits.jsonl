@@ -216,3 +216,4 @@
 {"ts": "2026-12-08T15:06:48+05:30", "session": "190d9632-7804-4d73-93e8-595a3952c2b5", "tool": "Edit", "file": "tests/design/_cost.py"}
 {"ts": "2026-12-08T15:11:44+05:30", "session": "190d9632-7804-4d73-93e8-595a3952c2b5", "tool": "Edit", "file": "docs/ROADMAP.md"}
 {"ts": "2026-12-08T15:13:39+05:30", "session": "190d9632-7804-4d73-93e8-595a3952c2b5", "tool": "Write", "file": "logs/work/2026-12-08_P0-8.md"}
+{"ts": "2026-12-08T16:02:00+05:30", "session": "190d9632-7804-4d73-93e8-595a3952c2b5", "tool": "Edit", "file": "specs/00-foundation.md"}
