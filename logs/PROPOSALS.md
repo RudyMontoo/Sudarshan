@@ -236,3 +236,76 @@ read-only form is also hook-allowed, so the two layers cannot silently diverge a
 
 Rudra's answer: **approved**, all three — 2026-12-08, in the P0-7 session. Deny must match
 RULEBOOK §3c; allow gets only the exact read-only forms.
+
+---
+
+## PROP-005 · The collector Protocol in spec 01 cannot advance its own cursor
+Status: approved — 2026-12-09, in the P1-1 session
+Raised: 2026-12-09 by session 8c364e2d-1d4b-40ce-89b4-9131e643aee0 during P1-1
+
+Problem:
+`specs/01-sensor-mesh.md` §Interfaces requires the cursor to be persisted in
+`collector_cursor` and written **after** the batch is published, but the `Collector`
+Protocol it sketches gives a collector no way to say what the new cursor *is*:
+
+```python
+class Collector(Protocol):
+    name: str
+    base_trust: float
+    schedule: timedelta
+    def fetch(self, since: Cursor) -> Iterator[RawReport]: ...
+```
+
+`fetch` only yields `RawReport`s, and a `RawReport` carries nothing a runner could turn
+into a cursor. So as written, the contract requires a cursor to be stored and makes
+storing it impossible.
+
+The ingest runner cannot infer it either, because the cursor is deliberately
+source-shaped (the same spec's three v1 sources disagree): OSV pages a modified-since
+timestamp, GHSA uses a REST `Link` page cursor, CISA KEV has a `catalogVersion`. Any
+guess the runner made — "the newest `published_at` I saw" — would be wrong for at least
+two of the three, and silently wrong: a cursor that is too new skips reports for good.
+
+Evidence (test, metric, doc link):
+- `specs/01-sensor-mesh.md:22-27` — the Protocol block and the sentence "Cursor persisted
+  in `collector_cursor(name PK, cursor jsonb, updated_at)`, written **after** the batch is
+  published".
+- `tests/services/sensor_mesh/test_ingest.py::test_cursor_is_saved_after_the_batch_is_published`
+  is the test that cannot be written without it; it asserts the ordering by observing that
+  all three reports had reached the producer *and* the producer had been flushed at the
+  moment of the save.
+- Proven load-bearing by mutation (P1-1 task log §5): moving the save above the flush
+  fails that test; advancing the cursor on a `SourceUnavailable` fails
+  `test_source_unavailable_does_not_advance_the_cursor`.
+
+Proposed change:
+Add one method to the Protocol in `specs/01-sensor-mesh.md` §Interfaces, so the spec
+matches the code P1-1 ships:
+
+```python
+    def cursor_after(self, previous: Cursor) -> Cursor: ...   # P1-1, PROP-005
+```
+
+Nothing else changes: not the table, not the "written after the batch is published" rule,
+not the topics, not a requirement ID, not an ADR.
+
+Files / docs affected:
+`specs/01-sensor-mesh.md` (frozen, RULEBOOK §2/§3b) — the §Interfaces code block only.
+Code: `services/sensor_mesh/src/sudarshan_sensor_mesh/collectors/base.py` (the Protocol)
+and `ingest.py` (its one caller), both new in P1-1.
+
+Impact on other parts:
+Only on the Sensor Mesh, and only on collectors that do not exist yet — P1-2 (OSV), P1-3
+(GHSA), P1-4 (CISA KEV) each implement the method for their own cursor shape, which is
+the point. No topic payload, table schema or Reasoner output changes, so no other part
+sees it.
+
+How it would be tested:
+`FakeCollector.cursor_after` in `tests/services/sensor_mesh/_fakes.py` already drives it,
+and the cursor tests cover the three outcomes the method feeds: saved after a clean batch,
+held at its previous value on `SourceUnavailable`, and held on a raised `MalformedPayload`.
+A collector that forgets the method is a mypy --strict error at the call site, because the
+Protocol is what `IngestRunner.run_once` accepts.
+
+Rudra's answer: **approved** — 2026-12-09, in the P1-1 session: record it as PROP-005 and
+add it to spec 01's collector Protocol in this task, so the spec matches the code.

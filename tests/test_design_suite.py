@@ -106,7 +106,13 @@ def test_f0_10_default_run_deselects_the_design_suite() -> None:
         "ini_options"
     ]["addopts"]
     assert "-m" in addopts
-    assert addopts[addopts.index("-m") + 1] == f"not {MARKER}"
+    # The expression gained `and not integration` in P1-1, when compose-backed tests
+    # arrived and `make check` had to stay offline for the same reason it stays fast.
+    # Asserted as "deselects slow", not as one exact string, so another offline-only
+    # marker can be added later without this test having to be rewritten — but it still
+    # fails if `not slow` is ever dropped.
+    expression = addopts[addopts.index("-m") + 1]
+    assert f"not {MARKER}" in expression
 
     # Proof rather than inference: a default collection finds nothing under design/.
     assert not [line for line in collected() if "tests/design/" in line]

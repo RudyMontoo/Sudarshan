@@ -22,8 +22,10 @@ class Collector(Protocol):
     base_trust: float         # from the table in docs/EVENT_MODEL.md
     schedule: timedelta       # poll interval; webhook-capable sources also expose push()
     def fetch(self, since: Cursor) -> Iterator[RawReport]: ...
+    def cursor_after(self, previous: Cursor) -> Cursor: ...   # PROP-005 (P1-1)
 ```
 - Cursor persisted in `collector_cursor(name PK, cursor jsonb, updated_at)`; written **after** the batch is published (at-least-once; dedup makes it safe).
+- `Cursor` is an opaque per-source JSON object, and `cursor_after` is how a collector names its new position — the runner cannot infer one, because the v1 sources disagree about what "since" means (OSV a modified-since timestamp, GHSA a REST `Link` page cursor, CISA KEV a `catalogVersion`). PROP-005, approved 2026-12-09.
 - Raw payload stored in object storage at `raw/{source}/{yyyy}/{mm}/{dd}/{source_id}.json`; `RawReport.raw_uri` points to it.
 
 ### Topics (Redpanda)

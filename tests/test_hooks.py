@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -20,7 +21,7 @@ from typing import Any
 import pytest
 import yaml
 
-from tests._support import REPO_ROOT
+from tests._support import REPO_ROOT, fake_secret
 
 SCRIPTS = REPO_ROOT / "scripts"
 CLAUDE_DIR = REPO_ROOT / ".claude"
@@ -391,6 +392,259 @@ def test_f0_7_log_tool_use_never_blocks(tmp_path: Path) -> None:
     """A PostToolUse journal must not be able to fail a tool call."""
     result = run_hook(LOG_TOOL_USE, {"nonsense": True}, project_dir=tmp_path)
     assert result.returncode == ALLOW
+
+
+# --------------------------------------------------------------------------------------
+# Secret masking in the command journal (RULEBOOK §3c: never print a secret)
+#
+# P1-1 ran `SUDARSHAN_S3_ACCESS_KEY=… SUDARSHAN_S3_SECRET_KEY=… make test-integration`,
+# and the hook wrote it verbatim into `logs/commands.jsonl` — a *committed* file, which
+# is where Gitleaks found it. The journal is written unattended, so the masking has to
+# live in the hook rather than in a reviewer's attention.
+# --------------------------------------------------------------------------------------
+
+
+def logged_command(command: str, tmp_path: Path) -> str:
+    """Run the real hook and return the command as it was written to the journal."""
+    result = run_hook(LOG_TOOL_USE, bash_payload(command), project_dir=tmp_path)
+    assert result.returncode == ALLOW
+    records = read_jsonl(tmp_path / "logs" / "commands.jsonl")
+    assert len(records) == 1
+    return str(records[0]["command"])
+
+
+def test_the_p1_1_leak_is_masked(tmp_path: Path) -> None:
+    """The shape of the command that caused the incident, as the regression case.
+
+    Two inline assignments ahead of the command is what leaked. The values are built
+    here rather than quoted: writing the real ones back into a test file recreates the
+    finding in a new place, which is how GitGuardian came back a second time.
+    """
+    access, secret = fake_secret("access-key"), fake_secret("secret-key")
+    logged = logged_command(
+        f"SUDARSHAN_S3_ACCESS_KEY={access} "
+        f"SUDARSHAN_S3_SECRET_KEY={secret} make test-integration",
+        tmp_path,
+    )
+    assert access not in logged
+    assert secret not in logged
+    assert logged == (
+        "SUDARSHAN_S3_ACCESS_KEY=*** SUDARSHAN_S3_SECRET_KEY=*** make test-integration"
+    )
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "SUDARSHAN_S3_SECRET_KEY",
+        "SUDARSHAN_GITHUB_TOKEN",
+        "ANTHROPIC_API_KEY",
+        "POSTGRES_PASSWORD",
+        "GRAFANA_ADMIN_PASSWORD",
+        "AWS_SECRET_ACCESS_KEY",
+        "REDIS_AUTH_TOKEN",
+        "LANGFUSE_ENCRYPTION_KEY",
+    ],
+)
+def test_every_secretish_variable_name_is_masked(name: str, tmp_path: Path) -> None:
+    """KEY, SECRET, TOKEN, PASSWORD — anywhere in the name, not just as a suffix."""
+    value = fake_secret("assignment")
+    logged = logged_command(f"{name}={value} make something", tmp_path)
+    assert logged == f"{name}=*** make something"
+    assert value not in logged
+
+
+@pytest.mark.parametrize("name", ["token", "Secret_Key", "api_KEY", "myPassword"])
+def test_the_name_match_is_case_insensitive(name: str, tmp_path: Path) -> None:
+    """Shell vars are conventionally upper case; command flags are not."""
+    value = fake_secret("case")
+    assert value not in logged_command(f"{name}={value} ./run", tmp_path)
+
+
+def test_a_quoted_value_is_masked_including_its_spaces(tmp_path: Path) -> None:
+    """`\\S*` would stop at the first space and leave the rest of the value behind."""
+    value = fake_secret("quoted")
+    quoted = '"' + value + ' and more"'
+    logged = logged_command("TOKEN=" + quoted + " ./run", tmp_path)
+    assert value not in logged
+    assert logged == "TOKEN=*** ./run"
+
+
+def test_a_single_quoted_value_is_masked(tmp_path: Path) -> None:
+    value = fake_secret("single-quoted")
+    quoted = "'" + value + " and more'"
+    logged = logged_command("PASSWORD=" + quoted + " ./run", tmp_path)
+    assert value not in logged
+    assert logged == "PASSWORD=*** ./run"
+
+
+def test_several_assignments_in_one_command_are_all_masked(tmp_path: Path) -> None:
+    values = [fake_secret(f"multi-{n}") for n in range(3)]
+    logged = logged_command(
+        f"A_KEY={values[0]} B_TOKEN={values[1]} C_SECRET={values[2]} ./run", tmp_path
+    )
+    assert logged == "A_KEY=*** B_TOKEN=*** C_SECRET=*** ./run"
+    for value in values:
+        assert value not in logged
+
+
+def test_a_value_longer_than_the_truncation_limit_is_still_masked(
+    tmp_path: Path,
+) -> None:
+    """Masking runs before `[:2000]`, so a huge value cannot ride into the file."""
+    logged = logged_command("SECRET_KEY=" + "a" * 4000 + " ./run", tmp_path)
+    assert "aaaa" not in logged
+    assert logged.startswith("SECRET_KEY=***")
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "SUDARSHAN_BROKERS=localhost:19092 uv run pytest -q",
+        "SUDARSHAN_TRACING=off make check",
+        "SUDARSHAN_POLL_SECONDS_OSV=30 make run",
+        "SUDARSHAN_S3_ENDPOINT=http://localhost:9000 make test-integration",
+        "SUDARSHAN_SOURCES=osv,ghsa make run",
+        "POSTGRES_USER=sudarshan psql -c 'select 1'",
+    ],
+)
+def test_ordinary_configuration_is_left_readable(command: str, tmp_path: Path) -> None:
+    """Over-masking would gut the journal's purpose: it has to say what ran.
+
+    None of these names mention KEY, SECRET, TOKEN or PASSWORD, so none are touched —
+    including `SUDARSHAN_S3_ENDPOINT`, which sits right next to the two that are.
+    """
+    assert logged_command(command, tmp_path) == command
+
+
+def test_the_rest_of_the_command_survives_masking(tmp_path: Path) -> None:
+    """An audit trail with the command mangled is no better than no audit trail."""
+    token = fake_secret("github-token")
+    logged = logged_command(
+        f"GITHUB_TOKEN={token} gh run list --limit 8 --json conclusion | head -3",
+        tmp_path,
+    )
+    assert (
+        logged == "GITHUB_TOKEN=*** gh run list --limit 8 --json conclusion | head -3"
+    )
+    assert token not in logged
+
+
+@pytest.mark.parametrize(
+    ("template", "expected"),
+    [
+        ("--password <value> ./run", "--password *** ./run"),
+        ("--token=<value> ./run", "--token=*** ./run"),
+        ("--secret-key <value> ./run", "--secret-key *** ./run"),
+        ("--secret-key=<value> ./run", "--secret-key=*** ./run"),
+        ("--api-token <value> curl https://x", "--api-token *** curl https://x"),
+        ("./run --password <value>", "./run --password ***"),
+        ("--password <quoted> ./run", "--password *** ./run"),
+        ("--password <single-quoted> ./run", "--password *** ./run"),
+    ],
+)
+def test_flag_style_secrets_are_masked(
+    template: str, expected: str, tmp_path: Path
+) -> None:
+    """`--password <value>` is as common as `PASSWORD=<value>`, and as committable.
+
+    Both the `=` form and the space-separated form, with hyphens in the flag name, which
+    the shell-variable charset does not allow. The value is built at run time
+    (`fake_secret`) so this file holds no credential-shaped literal of its own.
+    """
+    value = fake_secret("flag")
+    command = (
+        template.replace("<quoted>", '"' + value + ' and more"')
+        .replace("<single-quoted>", "'" + value + " and more'")
+        .replace("<value>", value)
+    )
+    logged = logged_command(command, tmp_path)
+    assert logged == expected
+    assert value not in logged
+
+
+def test_a_flag_with_no_value_does_not_swallow_the_next_flag(tmp_path: Path) -> None:
+    """`--token --verbose`: the value is absent, so there is nothing to mask.
+
+    Without the negative lookahead this masks `--verbose`, which is both wrong and the
+    kind of wrong that quietly destroys the audit trail.
+    """
+    assert logged_command("--token --verbose ./run", tmp_path) == (
+        "--token --verbose ./run"
+    )
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh run list --limit 8 --json conclusion",
+        "docker compose --profile tracing up -d",
+        "uv run pytest -m integration -v",
+        "psql --username sudarshan --dbname sudarshan",
+        "curl --silent http://localhost:9000/health",
+    ],
+)
+def test_ordinary_flags_are_left_alone(command: str, tmp_path: Path) -> None:
+    """No KEY/SECRET/TOKEN/PASSWORD in the flag name, so nothing is touched."""
+    assert logged_command(command, tmp_path) == command
+
+
+def test_a_short_flag_is_deliberately_not_masked(tmp_path: Path) -> None:
+    """`-p` is a port as often as a password; guessing would gut the journal.
+
+    Documented in `scripts/log_tool_use.sh` as a known limit, not an oversight.
+    """
+    assert logged_command("psql -p 5432", tmp_path) == "psql -p 5432"
+
+
+def test_a_bare_secret_argument_is_a_known_gap(tmp_path: Path) -> None:
+    """The limit worth being explicit about: masking needs a *name* to match on.
+
+    `grep "thevalue"` cannot be masked without knowing the value, which the hook does
+    not. This is how the P1-1 literal got re-logged twice while being hunted, and why
+    the committed journals are also scanned (see the guard below).
+    """
+    assert logged_command('grep -rn "somevalue" logs/', tmp_path) == (
+        'grep -rn "somevalue" logs/'
+    )
+
+
+def test_masking_does_not_touch_the_edits_journal(tmp_path: Path) -> None:
+    """Edits record a path, not a command; the masking must not corrupt one."""
+    edited = tmp_path / "services" / "shield" / "secret_keys.py"
+    run_hook(LOG_TOOL_USE, edit_payload(str(edited)), project_dir=tmp_path)
+    records = read_jsonl(tmp_path / "logs" / "edits.jsonl")
+    assert records[0]["file"] == "services/shield/secret_keys.py"
+
+
+def test_the_repos_own_command_journal_carries_no_unmasked_secret() -> None:
+    """The committed journals, checked the way Gitleaks would.
+
+    This is the test that would have caught the P1-1 leak at `make check` time, before
+    the commit rather than after it.
+    """
+    name_pattern = (
+        r"[A-Za-z0-9_-]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL)[A-Za-z0-9_-]*"
+    )
+    pattern = re.compile(
+        # Both shapes the hook masks, each with "not already ***" on the value.
+        r"\b" + name_pattern + r"=(?!\*\*\*)(\"[^\"]*\"|'[^']*'|[^\s\"'\\,}]+)"
+        r"|--" + name_pattern + r"\s+(?!\*\*\*|-)(\"[^\"]*\"|'[^']*'|[^\s\"'\\,}]+)",
+        re.IGNORECASE,
+    )
+    for name in ("commands.jsonl", "edits.jsonl"):
+        path = REPO_ROOT / "logs" / name
+        if not path.exists():
+            continue
+        offenders = [
+            (number, match.group(0))
+            for number, line in enumerate(
+                path.read_text(encoding="utf-8").splitlines(), start=1
+            )
+            for match in [pattern.search(line)]
+            if match
+        ]
+        assert not offenders, f"logs/{name} has unmasked assignments: {offenders[:3]}"
 
 
 # --------------------------------------------------------------------------------------
