@@ -38,7 +38,9 @@ sudarshan-twin = { workspace = true }
 [dependency-groups]
 dev = [
     "httpx>=0.28.1",
+    "jsonschema>=4.26.0",
     "mypy>=1.14.1",
+    "numpy>=2.5.5",
     "pytest>=8.3.4",
     "pyyaml>=6.0.4",
     "ruff>=0.9.2",
@@ -54,8 +56,13 @@ target-version = "py313"
 line-length = 88
 # Frozen paths (RULEBOOK §2) stay out of reach of ruff, including the PostToolUse
 # formatter hook: it reformatted Python code fences inside docs/ and specs/ and all of
-# sim/ before this exclude existed. P0-8 ports `sim/` into `tests/design/`, and that is
-# the task that brings those files up to the lint/type bar.
+# sim/ before this exclude existed.
+#
+# P0-8 moved every simulation out of `sim/` into `tests/design/`, which is inside the
+# bar: ruff and mypy --strict both check it. `sim/` stays excluded because what is left
+# there is seven shims that forward to those tests (the specs still name the paths), and
+# each runs as a loose script — `from _shim import main` resolves through the script's
+# own directory, which is not an import path mypy or ruff can see.
 extend-exclude = ["sim", "docs", "specs", "evals", "*.md"]
 # Respect the excludes even when a path is passed explicitly, so no hook or command
 # line can reformat a frozen file by naming it.
@@ -74,4 +81,13 @@ testpaths = ["tests"]
 # `-ra` so a `make check` failure shows every reason without re-running; the two strict
 # flags turn a typo'd marker or an unknown config key into an error instead of a silent
 # no-op, which is how a test can otherwise look registered and never run.
-addopts = ["-ra", "--strict-markers", "--strict-config"]
+#
+# `-m "not slow"` deselects the F0-10 design-scale suite (`tests/design/`): seven
+# one-million-case runs, measured at 3 min 37 s and 750 MB of peak RSS, which
+# `make check` and the Stop hook would otherwise pay on every edit (the rest of the
+# suite is ~20 s). docs/TESTING_STRATEGY.md:11 schedules them "Nightly + on changes to
+# those modules": `make test-design` and `.github/workflows/design.yml`.
+addopts = ["-ra", "--strict-markers", "--strict-config", "-m", "not slow"]
+markers = [
+    "slow: design-scale test (1M cases). Deselected by default; run `make test-design`.",
+]

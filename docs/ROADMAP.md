@@ -13,14 +13,14 @@ Each phase ends with a **gate**. Don't start the next phase until the gate passe
 | 6 v3 events | v3 | 01, 08 (v3 rows) | Replay of past regulation/sanctions events |
 
 ## Phase 0 — Foundations (Docker, CI, Claude Code) · spec 00
-- [ ] P0-1 Monorepo with uv workspace, `libs/sudarshan_common`, 9 service skeletons (F0-1, F0-2)
-- [ ] P0-2 docker-compose local stack (F0-3)
-- [ ] P0-3 Makefile + ruff + mypy + pytest (F0-4)
-- [ ] P0-4 Event-log wrapper with idempotent consumer (F0-5)
-- [ ] P0-5 Shared Pydantic models + JSON schemas (F0-8) and `tracing.py` with the `off` backend (F0-9)
-- [ ] P0-6 GitHub Actions: checks + Gitleaks + Trivy + security review (F0-6)
-- [ ] P0-7 Verify every `.claude/` hook and agent, with output in the task log (F0-7)
-- [ ] P0-8 Port `sim/` into `tests/design/` as slow pytest benchmarks
+- [x] P0-1 Monorepo with uv workspace, `libs/sudarshan_common`, 9 service skeletons (F0-1, F0-2)
+- [x] P0-2 docker-compose local stack (F0-3)
+- [x] P0-3 Makefile + ruff + mypy + pytest (F0-4)
+- [x] P0-4 Event-log wrapper with idempotent consumer (F0-5)
+- [x] P0-5 Shared Pydantic models + JSON schemas (F0-8) and `tracing.py` with the `off` backend (F0-9)
+- [x] P0-6 GitHub Actions: checks + Gitleaks + Trivy + security review (F0-6)
+- [x] P0-7 Verify every `.claude/` hook and agent, with output in the task log (F0-7)
+- [x] P0-8 Port `sim/` into `tests/design/` as slow pytest benchmarks
 **Gate:** CI green; every service healthy in compose; protected-path hook proven.
 
 ## Phase 1 — Sense and map (streaming, SBOMs) · specs 01, 02, 03
