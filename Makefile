@@ -15,7 +15,8 @@ RUN := $(UV) run
 
 .DEFAULT_GOAL := help
 
-.PHONY: help install format lint typecheck test test-design check compose-up eval kind-up deploy
+.PHONY: help install format lint typecheck test test-design test-integration check \
+	db-schema compose-up eval kind-up deploy
 
 help:  ## List the targets
 	@echo "Sudarshan — make targets:"
@@ -47,7 +48,20 @@ test:  ## Run the test suite
 test-design:  ## Run the 1M-case design tests behind the ADRs (slow, ~4 min)
 	$(RUN) pytest tests/design -m slow -v
 
+# Needs Postgres and the object store, so it is not part of `make check` (which stays
+# offline and side-effect free). Deselected by the `integration` marker; the tests skip
+# themselves with a reason when the stack is not reachable.
+test-integration:  ## Run the tests that need compose (Postgres + object store)
+	$(RUN) pytest -m integration -v
+
 check: lint typecheck test  ## The quality gate: lint, typecheck, test
+
+# Forward-only, numbered SQL in sudarshan_common/sql/, recorded in schema_version
+# (P1-1). Safe to repeat: already-applied files are skipped, and an applied file that
+# has been *edited* is an error rather than a silent no-op — the change belongs in a new
+# numbered file, since CREATE TABLE IF NOT EXISTS cannot alter a table that exists.
+db-schema:  ## Apply pending database migrations to SUDARSHAN_POSTGRES_DSN
+	$(RUN) python -m sudarshan_common.db
 
 compose-up:  ## Start the local stack in the background (F0-3)
 	docker compose up -d --build

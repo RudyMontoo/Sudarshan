@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -98,3 +99,19 @@ def published_host_ports(spec: dict[str, Any]) -> tuple[int, ...]:
             )
         found.append(int(text.rsplit(":", 2)[-2]))
     return tuple(found)
+
+
+def fake_secret(label: str = "value") -> str:
+    """A stand-in for a credential, built at run time and never written as a literal.
+
+    Secret scanners match on *shape*, not on whether a value is real: a fixture
+    spelled `ghp_…` or `SECRET_KEY = "…"` fails Gitleaks and GitGuardian exactly as
+    a live credential would, and the repo then carries either a red PR or an `allow`
+    comment that teaches the next reader a hardcoded credential is fine here. P1-1
+    hit this twice, once on an env-var *name* (`generic-api-key`, entropy 3.59).
+
+    So tests ask for a value instead of spelling one. It is derived from `label`, so
+    it is stable across runs (a test can assert on it) and distinct per label, while
+    the source file contains nothing a scanner can match.
+    """
+    return hashlib.sha256(f"sudarshan-test-secret-{label}".encode()).hexdigest()[:24]

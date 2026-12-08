@@ -87,7 +87,18 @@ testpaths = ["tests"]
 # `make check` and the Stop hook would otherwise pay on every edit (the rest of the
 # suite is ~20 s). docs/TESTING_STRATEGY.md:11 schedules them "Nightly + on changes to
 # those modules": `make test-design` and `.github/workflows/design.yml`.
-addopts = ["-ra", "--strict-markers", "--strict-config", "-m", "not slow"]
+addopts = [
+    "-ra",
+    "--strict-markers",
+    "--strict-config",
+    # `make check` stays offline and side-effect free, so both the 1M-case design suite
+    # and the compose-backed integration tests are deselected here. `-m` on the command
+    # line *replaces* this value, which is how `make test-design` and
+    # `make test-integration` select them back.
+    "-m",
+    "not slow and not integration",
+]
 markers = [
     "slow: design-scale test (1M cases). Deselected by default; run `make test-design`.",
+    "integration: needs compose (Postgres, object store). Run `make test-integration`.",
 ]
