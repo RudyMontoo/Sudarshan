@@ -1,25 +1,7 @@
-"""Shared helpers for the Sudarshan design simulations. Every test uses a fixed seed."""
-import time
-import numpy as np
+"""Moved to `tests/design/_common.py` by P0-8 (F0-10).
 
-N = 1_000_000
-SEED = 42
-
-
-def rng(offset=0):
-    return np.random.default_rng(SEED + offset)
-
-
-class Timer:
-    def __enter__(self):
-        self.t = time.perf_counter()
-        return self
-
-    def __exit__(self, *a):
-        self.s = time.perf_counter() - self.t
-
-
-def report(name, **kv):
-    print(f"\n== {name} ==")
-    for k, v in kv.items():
-        print(f"  {k}: {v}")
+`N`, `SEED`, `rng`, `Timer` and `report` live there now, with the same values: the fixed
+seeds are what make the `docs/DECISIONS.md` numbers reproducible, so they were ported
+unchanged. Nothing imports this module any more; it is kept only so the move is
+discoverable from the path the ADRs were written against.
+"""

@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
-# Runs all seven Sudarshan design tests (1,000,000 cases each). Needs: python3, numpy, packaging, jsonschema.
-set -e
-cd "$(dirname "$0")"
-for t in sim1_dedup sim2_match sim3_versions sim4_burst sim5_idempotency sim6_cost sim7_guard; do python3 "$t.py"; done
+# The seven design simulations now live in `tests/design/` as pytest tests (P0-8, F0-10).
+#
+# This script is kept because `CLAUDE.md`, `docs/DECISIONS.md:3`, `docs/PRD.md:227` and
+# `docs/KICKOFF_PROMPT.md` all point at it. It forwards to the suite rather than holding a
+# second copy of the logic, so there is exactly one implementation to keep true.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+echo "sim/run_all.sh → make test-design (the simulations are tests/design/ since P0-8)"
+exec make test-design

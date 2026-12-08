@@ -15,7 +15,7 @@ RUN := $(UV) run
 
 .DEFAULT_GOAL := help
 
-.PHONY: help install format lint typecheck test check compose-up eval kind-up deploy
+.PHONY: help install format lint typecheck test test-design check compose-up eval kind-up deploy
 
 help:  ## List the targets
 	@echo "Sudarshan — make targets:"
@@ -38,6 +38,14 @@ typecheck:  ## mypy --strict over the workspace
 
 test:  ## Run the test suite
 	$(RUN) pytest -q
+
+# The F0-10 design-scale suite: seven 1,000,000-case runs that re-measure the evidence
+# under ADR-001 … ADR-007. `-m slow` *selects* what pytest's default addopts deselect.
+# Measured at 3 min 37 s and 750 MB of peak RSS, which is why `make check` does not call
+# it (docs/TESTING_STRATEGY.md:11 schedules it nightly and on changes to those modules).
+# Two thirds of that is ADR-007 alone: 1M fuzzed answers through three gates.
+test-design:  ## Run the 1M-case design tests behind the ADRs (slow, ~4 min)
+	$(RUN) pytest tests/design -m slow -v
 
 check: lint typecheck test  ## The quality gate: lint, typecheck, test
 

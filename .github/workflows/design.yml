@@ -1,0 +1,56 @@
+# F0-10 — the design-scale suite on a nightly schedule.
+#
+# docs/TESTING_STRATEGY.md:11 runs the seven one-million-case tests "Nightly + on changes
+# to those modules". They are deselected from `make check` (pytest `-m "not slow"`), so
+# this workflow is the only thing that runs them unattended: 3 min 37 s and 750 MB of
+# peak RSS as measured locally, too slow for the Stop hook and for every PR.
+#
+# A failure here is not a flaky test. The seeds are fixed, so a changed number means the
+# evidence under a frozen ADR no longer holds — RULEBOOK §7 change control, not a fix.
+#
+# Every third-party action is pinned to a commit SHA with the tag in a trailing comment
+# (docs/THREAT_MODEL.md LLM03), with the same pins checks.yml uses.
+name: design
+
+on:
+  schedule:
+    # 03:00 UTC daily. Nothing depends on the hour; it is outside Rudra's working day.
+    - cron: "0 3 * * *"
+  # "on changes to those modules": the suite, the ADRs it asserts, and the dependency
+  # pins it runs against.
+  pull_request:
+    paths:
+      - "tests/design/**"
+      - "docs/DECISIONS.md"
+      - "uv.lock"
+      - ".github/workflows/design.yml"
+  # So Rudra can run it on demand without waiting for 03:00.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: design-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  design:
+    runs-on: ubuntu-latest
+    # The 1M-case runs are minutes, not seconds, but they are offline and CPU-bound:
+    # a job still running after 30 min is hung, not slow.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          # Same uv as checks.yml and the Dockerfiles pin.
+          version: "0.11.6"
+          enable-cache: true
+
+      - name: Install the workspace
+        run: uv sync --locked
+
+      - name: make test-design
+        run: make test-design
