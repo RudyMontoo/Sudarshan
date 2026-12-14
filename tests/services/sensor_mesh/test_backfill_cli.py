@@ -19,6 +19,7 @@ import pytest
 from sudarshan_common.eventlog import EventLogProducer
 from sudarshan_common.models import RawReport
 from sudarshan_sensor_mesh.cli import build_parser, main, run_backfill
+from sudarshan_sensor_mesh.collectors.ghsa import CURSOR_KEYS as GHSA_CURSOR_KEYS
 from sudarshan_sensor_mesh.collectors.osv import DUMP_URL_TEMPLATE
 from sudarshan_sensor_mesh.ingest import (
     DeadLetter,
@@ -26,10 +27,11 @@ from sudarshan_sensor_mesh.ingest import (
     IngestRunner,
     Outcome,
 )
-from sudarshan_sensor_mesh.registry import COLLECTORS
+from sudarshan_sensor_mesh.registry import COLLECTORS, build_ghsa, build_osv
 from sudarshan_sensor_mesh.stores import InMemoryCursorStore, InMemoryRawSeenStore
 
 from ._fakes import (
+    FakeAdvisoriesSource,
     FakeBlobStore,
     FakeProducer,
     FakeZipSource,
@@ -106,6 +108,40 @@ def test_sm13_every_configured_source_is_a_registered_collector() -> None:
     assert "osv" in COLLECTORS
 
 
+def test_sm13_ghsa_backfill_seeds_both_per_type_watermarks() -> None:
+    """`--source ghsa --since …` must seed GHSA's own cursor shape, not OSV's.
+
+    Before this task's registry fix, `run_backfill` hardcoded `osv.CURSOR_KEY`, so this
+    would have silently seeded a key `GhsaCollector` never reads and the rewind would
+    have done nothing.
+    """
+    blobs = FakeBlobStore()
+    cursors = InMemoryCursorStore()
+    sink = DeadLetterSink(
+        producer=EventLogProducer[DeadLetter](FakeProducer()),
+        blobs=blobs,
+        now=lambda: FETCHED_AT,
+    )
+    runner = IngestRunner(
+        producer=EventLogProducer[RawReport](FakeProducer()),
+        cursors=cursors,
+        raw_seen=InMemoryRawSeenStore(),
+        deadletter=sink,
+    )
+    collector = build_ghsa(source=FakeAdvisoriesSource(), blobs=blobs, deadletter=sink)
+    since = datetime(2020, 1, 1, tzinfo=UTC)
+
+    run_backfill(collector=collector, runner=runner, cursors=cursors, since=since)
+
+    assert cursors.writes[0] == (
+        "ghsa",
+        {
+            GHSA_CURSOR_KEYS["reviewed"]: since.isoformat(),
+            GHSA_CURSOR_KEYS["malware"]: since.isoformat(),
+        },
+    )
+
+
 def _wired(
     *fixtures: str,
 ) -> tuple[IngestRunner, InMemoryCursorStore, object, FakeProducer]:
@@ -126,7 +162,7 @@ def _wired(
     records = [osv_record(name) for name in fixtures]
     body = osv_zip({f"{record['id']}.json": record for record in records})
     source = FakeZipSource(bodies={DUMP_URL_TEMPLATE.format(ecosystem="PyPI"): body})
-    collector = COLLECTORS["osv"](
+    collector = build_osv(
         source=source,
         blobs=blobs,
         deadletter=sink,
@@ -205,7 +241,7 @@ def test_sm13_backfill_stops_on_an_unavailable_source() -> None:
         blobs=blobs,
         now=lambda: FETCHED_AT,
     )
-    collector = COLLECTORS["osv"](
+    collector = build_osv(
         source=FakeZipSource(raises=SourceUnavailable("503")),
         blobs=blobs,
         deadletter=sink,

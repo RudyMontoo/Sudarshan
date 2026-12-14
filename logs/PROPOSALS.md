@@ -377,3 +377,75 @@ The querybatch path has no test because this task does not build it.
 
 Rudra's answer: **approved** — 2026-12-09, in the P1-2 session: reword SM-1's OSV clause in this
 task so the spec matches the code, exactly as PROP-005 was handled in P1-1.
+
+---
+
+## PROP-007 · SM-1 calls the GHSA cursor "a REST Link page cursor"; it has to be a modified-since timestamp instead
+Status: approved — 2026-12-14, in the P1-3 session
+Raised: 2026-12-14 by session 29978b0e-594e-4580-8dde-09d744b7e2f2 during P1-3
+
+Problem:
+`specs/01-sensor-mesh.md` §Interfaces says GHSA's cursor is "a REST `Link` page cursor".
+That cannot be the cursor **persisted across polls** (`collector_cursor`), for two reasons
+found while building the collector:
+
+1. `GET /advisories` defaults to `sort=published&direction=desc`. Storing the `Link:
+   rel="next"` cursor from one poll and handing it back on the next would walk **further
+   into the past**, never towards new advisories — the opposite of what a poll needs.
+   Switching to `sort=updated&direction=asc` fixes the direction, but:
+2. GitHub documents `before`/`after` only as "cursors from Link headers", with no
+   statement that one stays valid when reused in a **separate request minutes or hours
+   later** — unlike the documented date-range query syntax, which is simply a value this
+   code can construct for itself. Treating an unspecified-lifetime token as a durable
+   cursor risks a cursor that silently stops working (a 4xx/404 on replay, or worse, a
+   cursor that is accepted but now points somewhere unintended) with no documented
+   fallback.
+
+Evidence (test, metric, doc link):
+- `docs.github.com/en/rest/security-advisories/global-advisories` (fetched 2026-12-14,
+  Rudra's approval in the P1-3 session): `sort` — "Default: `published`"; `direction` —
+  "Default: `desc`"; `updated` — "only return advisories that were updated on a date or
+  date range. … see 'Understanding the search syntax.'"; `before`/`after` described only
+  as cursors taken from the Link header, nothing about their lifetime.
+- `docs.github.com/en/search-github/getting-started-with-searching-on-github/
+  understanding-the-search-syntax` (same fetch): `updated:>=2017-04-01` is the documented
+  inclusive "on or after" syntax — the same shape OSV's `modified_since` already uses.
+- `docs.github.com/en/rest/using-the-rest-api/using-pagination-in-the-rest-api`: confirms
+  `Link` pagination is for walking pages of **one** request's result set; nothing there
+  describes cross-request cursor durability either.
+
+Proposed change:
+Reword SM-1's GHSA clause (and the cursor line in §Interfaces) so the persisted cursor is
+a modified-since timestamp, matching OSV's and PROP-006's precedent:
+
+> SM-1 v1 collectors: … GHSA (GitHub REST `GET /advisories`, `sort=updated&direction=asc`,
+> filtered on each record's own `updated_at` against the stored watermark; a `Link`
+> `rel="next"` cursor still pages through one poll's result set, but is never the
+> persisted cursor) …
+
+Nothing else changes: not the requirement ID, not a topic, table, payload field or ADR.
+The collector still fetches two type-filtered passes per poll (default/`reviewed` and
+`type=malware`, since `type` takes one value, not a list — confirmed in the same fetch),
+each with its own `updated_since` watermark in the stored `Cursor` dict, because mixing
+them into one watermark would let one type's advisories gate the other's forward
+progress.
+
+Files / docs affected:
+`specs/01-sensor-mesh.md` SM-1 and the §Interfaces cursor sentence (frozen,
+RULEBOOK §2/§3b) — a clause and a sentence.
+Code: `services/sensor_mesh/src/sudarshan_sensor_mesh/collectors/ghsa.py` and `github.py`,
+both new in P1-3.
+
+Impact on other parts:
+None outside the Sensor Mesh. `events.raw`'s key and `RawReport` payload are unchanged,
+so Filters/Twin/downstream see no difference. OSV (P1-2) and CISA KEV (P1-4) are
+untouched — each already has, or will have, its own cursor shape.
+
+How it would be tested:
+`tests/services/sensor_mesh/test_ghsa_collector.py`: records not newer than the watermark
+are skipped; `cursor_after` is the newest `updated_at` seen per type, held on an empty
+batch, never moves backwards; the reviewed and malware watermarks advance independently.
+
+Rudra's answer: **approved** — 2026-12-14, in the P1-3 session: reword SM-1's GHSA clause
+and the §Interfaces cursor sentence in this task, exactly as PROP-005 and PROP-006 were
+handled in P1-1 and P1-2.

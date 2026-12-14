@@ -22,7 +22,6 @@ from sudarshan_common.eventlog import EventLogProducer, confluent_producer
 from sudarshan_common.models import RawReport
 
 from sudarshan_sensor_mesh.collectors.base import Collector
-from sudarshan_sensor_mesh.collectors.osv import CURSOR_KEY
 from sudarshan_sensor_mesh.config import SensorMeshConfig
 from sudarshan_sensor_mesh.ingest import (
     DeadLetter,
@@ -31,7 +30,7 @@ from sudarshan_sensor_mesh.ingest import (
     IngestStats,
     Outcome,
 )
-from sudarshan_sensor_mesh.registry import COLLECTORS
+from sudarshan_sensor_mesh.registry import COLLECTORS, SINCE_CURSORS
 from sudarshan_sensor_mesh.stores import (
     CursorStore,
     PostgresCursorStore,
@@ -84,7 +83,7 @@ def run_backfill(
     max_runs: int = MAX_RUNS,
 ) -> list[IngestStats]:
     """Rewind `collector`'s cursor to `since` and ingest until nothing new arrives."""
-    cursors.save(collector.name, {CURSOR_KEY: since.isoformat()})
+    cursors.save(collector.name, SINCE_CURSORS[collector.name](since))
 
     runs: list[IngestStats] = []
     for _ in range(max_runs):
@@ -124,6 +123,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         blobs=blobs,
         deadletter=sink,
         ecosystems=config.osv_ecosystems,
+        token=config.github_token,
     )
 
     runs = run_backfill(

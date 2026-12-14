@@ -1,0 +1,34 @@
+{
+  "ghsa_id": "GHSA-multi-0000-0000",
+  "cve_id": null,
+  "url": "https://api.github.com/advisories/GHSA-multi-0000-0000",
+  "html_url": "https://github.com/advisories/GHSA-multi-0000-0000",
+  "summary": "Multiple ecosystems affected",
+  "description": "A vulnerability present in both an npm and a RubyGems package.",
+  "type": "reviewed",
+  "severity": "medium",
+  "identifiers": [
+    {"type": "GHSA", "value": "GHSA-multi-0000-0000"}
+  ],
+  "references": [],
+  "published_at": "2026-12-01T00:00:00Z",
+  "updated_at": "2026-12-08T11:00:00Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+    {
+      "package": {"ecosystem": "npm", "name": "left-pad"},
+      "vulnerable_version_range": "< 1.3.0",
+      "first_patched_version": "1.3.0",
+      "vulnerable_functions": []
+    },
+    {
+      "package": {"ecosystem": "rubygems", "name": "some-gem"},
+      "vulnerable_version_range": "< 2.0.0",
+      "first_patched_version": "2.0.0",
+      "vulnerable_functions": []
+    }
+  ],
+  "cvss_severities": {"cvss_v3": null, "cvss_v4": null},
+  "cwes": [],
+  "credits": []
+}

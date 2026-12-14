@@ -138,3 +138,36 @@ Format: `YYYY-MM-DD · TASK-ID · decision · reason`
   went down a different route than production, §Test plan's "replay of one saved real day"
   would prove nothing about production.
 
+## P1-3 (2026-12-14) — GHSA collector, SM-1 (PROP-007)
+- The persisted cursor is a per-type `updated_at` watermark (`sort=updated&direction=asc`,
+  inclusive `updated=>=<ts>`), not the `Link`-header page cursor spec 01 originally named
+  · GitHub's own docs document `before`/`after` only as values taken from a `Link` header,
+  never as something safe to replay in a later, separate poll, and `GET /advisories`
+  defaults to newest-first, so a stored `rel="next"` cursor would walk backwards on every
+  poll. PROP-007, approved 2026-12-14.
+- Each `type` fetched (`reviewed`, `malware`) gets its own watermark key · `type` is
+  single-valued (checked against the docs), so a poll makes two passes; mixing them into
+  one watermark would let whichever type GitHub updates less often hold the other back.
+  GHSA's own malware advisories are fetched rather than skipped in favour of OSV's
+  `MAL-` ids, because SM-6's "two mirrors count once" is a trust-scoring rule for dedup
+  (P1-5), not a license to stop fetching a real source.
+- `vulnerable_version_range`'s free text is never parsed; only `first_patched_version` (a
+  discrete, documented field) becomes `VersionRange.fixed` · GitHub's docs state no
+  comparator grammar for the range string, and a wrong guess at it is worse than an
+  acknowledged gap — mirrors `osv.py`'s GIT-range omission.
+- `HttpAdvisoriesSource` only ever raises `SourceUnavailable`; JSON parsing (and
+  `MalformedPayload`) live in `GhsaCollector._pages` · same split as `sources.py`/`osv.py`,
+  so the dead letter's `source_id` can be the `type` being fetched, which only the
+  collector knows.
+- The registry gained `SINCE_CURSORS` (one seed-cursor builder per source) and `cli.py`
+  was changed to use it instead of importing `osv.CURSOR_KEY` directly · the previous code
+  would have seeded `backfill --source ghsa --since …` with OSV's `modified_since` key,
+  which `GhsaCollector` never reads, silently making the rewind a no-op. Found and fixed
+  before `ghsa` was registered, not after.
+- `CollectorBuilder`'s shared Protocol dropped `source` (kept on each concrete builder
+  with its own precise type) and gained `token` · `ZipSource` and `AdvisoriesSource` are
+  unrelated types and no generic caller (only each collector's own tests) constructs a
+  `source`, while `cli.py` calls whichever builder `--source` names without knowing which
+  one that is, so `token` (like the existing `ecosystems`) has to be in the shared shape
+  even though only one collector reads it.
+
