@@ -40,3 +40,5 @@ Give this folder to Claude Code as the start of the Sudarshan repo. Start with `
 | `sim/` | The 1,000,000-case design simulations (`./sim/run_all.sh`) |
 
 Note: the Stop hook runs `make check` only once a `Makefile` exists (task P0-3), so the first tasks aren't blocked.
+
+Note: if you move or rename the repo directory, `make install` (plain `uv sync`) will not repair `.venv` — it compares the installed package set against `uv.lock`, finds it correct, and rewrites nothing. Run `uv sync --reinstall` instead; it reinstalls every package and regenerates each entry-point script's shebang for the new path.
