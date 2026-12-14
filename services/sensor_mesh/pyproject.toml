@@ -9,6 +9,10 @@ authors = [
 requires-python = ">=3.13"
 dependencies = [
     "sudarshan-common",
+    # SM-9 passes each report's free text through `shield.flag_instructions()`. Spec 06
+    # §Interfaces defines the Shield's input side as a library "used in-process by Sensor
+    # Mesh", so this is a workspace edge, not a new package. Approved 2026-12-14 (P1-6).
+    "sudarshan-shield",
     # SM-1 reads the OSV dump over HTTPS. Approved 2026-12-09 (P1-2); httpx was already
     # a root dev dependency, so nothing new enters `uv.lock`.
     "httpx>=0.28.1",
@@ -26,3 +30,4 @@ build-backend = "uv_build"
 
 [tool.uv.sources]
 sudarshan-common = { workspace = true }
+sudarshan-shield = { workspace = true }

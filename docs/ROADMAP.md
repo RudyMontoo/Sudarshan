@@ -48,7 +48,7 @@ Each phase ends with a **gate**. Don't start the next phase until the gate passe
 - [ ] P2-7 Reasoner: Haiku triage → Opus judgment, structured output, 4 ordered questions (CR-7 … CR-10)
 - [ ] P2-8 Batch API for normal lane + prompt caching + spend cap (CR-11, CR-12, CR-15)
 - [ ] P2-9 Shield output gate: schema, policy, evidence check, Semgrep (GS-4 … GS-6, GS-10)
-- [ ] P2-10 Red-team suite v1 (GS-11)
+- [ ] P2-10 Red-team suite v1 (GS-11) — also: move the GS-1 attack cases from `tests/services/shield/test_input_flags.py` into `redteam/` (P1-6 left them in place by agreement)
 - [ ] P2-11 CI eval gate + prompt registry (EO-6, EO-7)
 - [ ] P2-12 **Stage 1 replay** on ≥ 100 past events (EO-3); set the LLM spend ceiling (NFR-8)
 **Gate:** golden-set precision ≥ 80%, recall ≥ 90%, both beating the baseline in MLflow.

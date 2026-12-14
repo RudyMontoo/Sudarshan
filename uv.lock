@@ -1152,6 +1152,7 @@ source = { editable = "services/sensor_mesh" }
 dependencies = [
     { name = "httpx" },
     { name = "sudarshan-common" },
+    { name = "sudarshan-shield" },
     { name = "uvicorn" },
 ]
 
@@ -1159,6 +1160,7 @@ dependencies = [
 requires-dist = [
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "sudarshan-common", editable = "libs/sudarshan_common" },
+    { name = "sudarshan-shield", editable = "services/shield" },
     { name = "uvicorn", specifier = ">=0.55.0" },
 ]
 
