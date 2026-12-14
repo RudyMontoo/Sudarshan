@@ -25,6 +25,7 @@ from pydantic import BaseModel
 from sudarshan_common.blobstore import BlobStore
 from sudarshan_common.eventlog import EventLogProducer, Topic
 from sudarshan_common.models import RawReport
+from sudarshan_shield.input_flags import flag_instructions
 
 from sudarshan_sensor_mesh.backoff import backoff_delay
 from sudarshan_sensor_mesh.collectors.base import (
@@ -169,8 +170,18 @@ class IngestRunner:
                 if row in in_batch or self._raw_seen.seen(*row):
                     duplicates += 1
                     continue
+                # SM-9: the free text passes the Shield's input check on its way to the
+                # topic. After the duplicate check on purpose — `content_hash` covers
+                # `injection_flags`, so flagging first would make SM-4's digest a
+                # function of the current rule set, and one new rule would make every
+                # unchanged advisory in `raw_seen` look like new content. `model_copy`
+                # rather than assignment: the collector's report is never altered, and
+                # GS-1 flags text without touching it.
+                flagged = report.model_copy(
+                    update={"injection_flags": flag_instructions(report.summary)}
+                )
                 self._producer.publish(
-                    Topic.events_raw, key=subject_key(report.subject), value=report
+                    Topic.events_raw, key=subject_key(report.subject), value=flagged
                 )
                 in_batch.add(row)
                 pending.append(row)

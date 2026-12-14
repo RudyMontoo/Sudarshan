@@ -677,9 +677,14 @@ def test_f0_7_session_start_surfaces_recent_tasks_and_open_proposals() -> None:
     # The hook shows the 5 newest CHANGELOG entries; which task id that is shifts every
     # time a task finishes, so this names whichever one is currently 5th from the top
     # rather than a task that will eventually scroll out of the window.
-    assert "P1-1" in result.stdout
+    assert "P1-3" in result.stdout
     assert "Open proposals waiting for Rudra:" in result.stdout
-    assert "PROP-003" in result.stdout
+    # An *open* proposal, because that is what this half of the hook promises. The id
+    # here was `PROP-003` until P1-6, which only ever passed because a CHANGELOG entry
+    # still inside the 5-row window mentioned it in prose — PROP-003 has been `done`
+    # since P1-2 and the hook has not listed it since. Asserting an id with an open
+    # status tests the section instead of the window above it.
+    assert "PROP-006" in result.stdout
 
 
 # --------------------------------------------------------------------------------------
