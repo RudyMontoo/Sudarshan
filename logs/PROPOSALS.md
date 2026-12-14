@@ -125,7 +125,7 @@ Rudra's answer: approved — 2026-12-06, in place, no folder move, ADR-010 recor
 ---
 
 ## PROP-003 · Document the `.venv` repair needed after the repo directory moves
-Status: open
+Status: done — `.venv` note added to `README.md` during P1-2 (approved 2026-12-14)
 Raised: 2026-12-06 by session 34b7857c-f325-4698-891d-908770e98f2d during P0-3
 
 Problem:

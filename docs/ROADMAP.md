@@ -24,8 +24,8 @@ Each phase ends with a **gate**. Don't start the next phase until the gate passe
 **Gate:** CI green; every service healthy in compose; protected-path hook proven.
 
 ## Phase 1 — Sense and map (streaming, SBOMs) · specs 01, 02, 03
-- [ ] P1-1 Collector base + cursor + dead-letter (SM-3, SM-4)
-- [ ] P1-2 OSV collector + backfill CLI (SM-1, SM-13)
+- [x] P1-1 Collector base + cursor + dead-letter (SM-3, SM-4)
+- [x] P1-2 OSV collector + backfill CLI (SM-1, SM-13)
 - [ ] P1-3 GHSA collector (SM-1)
 - [ ] P1-4 CISA KEV collector + EPSS enrichment (SM-1, SM-2)
 - [ ] P1-5 Dedup worker with conflict guard, trust, lanes, updates (SM-5 … SM-8)
