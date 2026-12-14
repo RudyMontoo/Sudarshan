@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.6.3",
+  "id": "MAL-2026-1234",
+  "modified": "2026-12-08T12:00:00Z",
+  "published": "2026-12-03T09:30:00Z",
+  "withdrawn": "2026-12-07T08:00:00Z",
+  "summary": "Malicious code in colourama (PyPI), later withdrawn",
+  "affected": [
+    {
+      "package": {"ecosystem": "PyPI", "name": "colourama"},
+      "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}]}],
+      "ecosystem_specific": {"severity": "CRITICAL"}
+    }
+  ]
+}

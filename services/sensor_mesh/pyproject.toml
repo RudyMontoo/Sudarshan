@@ -9,8 +9,16 @@ authors = [
 requires-python = ">=3.13"
 dependencies = [
     "sudarshan-common",
+    # SM-1 reads the OSV dump over HTTPS. Approved 2026-12-09 (P1-2); httpx was already
+    # a root dev dependency, so nothing new enters `uv.lock`.
+    "httpx>=0.28.1",
     "uvicorn>=0.55.0",
 ]
+
+# SM-13: `sudarshan-mesh backfill --source osv --since 2020-01-01`, the CLI name spec 01
+# writes. Approved 2026-12-09 (P1-2).
+[project.scripts]
+sudarshan-mesh = "sudarshan_sensor_mesh.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.11.6,<0.12.0"]

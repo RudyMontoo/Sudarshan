@@ -55,11 +55,26 @@ def subject_key(subject: Subject) -> str:
             assert_never(subject)
 
 
+def is_path_safe(value: str) -> bool:
+    """Whether `value` can be one component of an object key.
+
+    Public because a collector needs to *ask* before it hands an upstream id to
+    `raw_key`: an id that cannot be a path component has to be dead-lettered under a
+    safe substitute, and a collector that found out by catching `ValueError` would be
+    one exception away from losing the whole batch (P1-2, SM-1).
+    """
+    if not value:
+        return False
+    return not (
+        "/" in value or "\\" in value or value.strip() != value or ".." in value
+    )
+
+
 def _check_path_component(value: str, *, field: str) -> None:
     """Upstream text must not be able to rewrite an object path."""
     if not value:
         raise ValueError(f"{field} must not be empty")
-    if "/" in value or "\\" in value or value.strip() != value or ".." in value:
+    if not is_path_safe(value):
         raise ValueError(
             f"{field} {value!r} cannot be used in an object key: a source id is "
             "untrusted text and must not escape its prefix"

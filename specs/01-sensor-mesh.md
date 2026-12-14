@@ -47,7 +47,7 @@ CREATE TABLE collector_cursor (name text PRIMARY KEY, cursor jsonb, updated_at t
 ```
 
 ## Requirements
-- SM-1 v1 collectors: OSV (`/v1/querybatch` + GCS daily exports for backfill), GHSA (GitHub REST `GET /advisories`), CISA KEV (JSON feed). Each has `base_trust` and schedule (OSV/GHSA 5 min, KEV 1 h).
+- SM-1 v1 collectors: OSV (the published daily exports, `<ECOSYSTEM>/all.zip`, filtered on each record's `modified`; `/v1/querybatch` for package-keyed lookups once the twin's index exists — PROP-006, approved 2026-12-09), GHSA (GitHub REST `GET /advisories`), CISA KEV (JSON feed). Each has `base_trust` and schedule (OSV/GHSA 5 min, KEV 1 h).
 - SM-2 EPSS enrichment: daily score per CVE stored on the canonical event (`epss`, `epss_percentile`); not a source of events.
 - SM-3 Raw reports published to `events.raw`, keyed by subject so one package's reports stay ordered in one partition.
 - SM-4 Idempotent ingest: `(source, source_id, content_hash)` already in `raw_seen` → drop silently.

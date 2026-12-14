@@ -21,6 +21,12 @@ SOURCES_ENV_VAR = "SUDARSHAN_SOURCES"
 POLL_SECONDS_PREFIX = "SUDARSHAN_POLL_SECONDS_"
 EPSS_CRITICAL_ENV_VAR = "SUDARSHAN_EPSS_CRITICAL"
 GITHUB_TOKEN_ENV_VAR = "SUDARSHAN_GITHUB_TOKEN"
+# Not named by §Config. OSV publishes far more ecosystems than the six
+# `PackageSubject.ecosystem` models, and each one is a separate multi-megabyte download,
+# so which dumps to read has to be configurable. Follows the `SUDARSHAN_BROKERS` (P0-4)
+# and `SUDARSHAN_S3_*` (P1-1) precedent for a variable a part needs and no spec lists.
+# Recorded in `logs/work/2026-12-09_P1-2.md` §7 D1.
+OSV_ECOSYSTEMS_ENV_VAR = "SUDARSHAN_OSV_ECOSYSTEMS"
 
 # SM-1's v1 list. P1-2 … P1-4 implement them; until then an enabled name simply has no
 # collector registered against it.
@@ -35,6 +41,7 @@ class SensorMeshConfig:
     sources: tuple[str, ...]
     epss_critical: float
     github_token: str | None
+    osv_ecosystems: tuple[str, ...]
     env: Mapping[str, str]
 
     @classmethod
@@ -55,6 +62,7 @@ class SensorMeshConfig:
             sources=sources,
             epss_critical=_epss_critical(environ),
             github_token=environ.get(GITHUB_TOKEN_ENV_VAR) or None,
+            osv_ecosystems=_osv_ecosystems(environ),
             env=environ,
         )
 
@@ -81,6 +89,29 @@ class SensorMeshConfig:
         )
 
     __str__ = __repr__
+
+
+def _osv_ecosystems(environ: Mapping[str, str]) -> tuple[str, ...]:
+    """Which OSV dumps to read, defaulting to every ecosystem the twin models.
+
+    An unknown name is refused rather than skipped: a typo'd value such as
+    `SUDARSHAN_OSV_ECOSYSTEMS=pypi` (OSV spells it `PyPI`) would 404 on every poll, and
+    a 404 reads as
+    "nothing changed today".
+    """
+    from sudarshan_sensor_mesh.collectors.osv import DEFAULT_ECOSYSTEMS, OSV_ECOSYSTEMS
+
+    raw = environ.get(OSV_ECOSYSTEMS_ENV_VAR)
+    if raw is None:
+        return DEFAULT_ECOSYSTEMS
+    names = tuple(part.strip() for part in raw.split(",") if part.strip())
+    unknown = [name for name in names if name not in OSV_ECOSYSTEMS]
+    if unknown:
+        raise ValueError(
+            f"{OSV_ECOSYSTEMS_ENV_VAR}={raw!r} names ecosystems Sudarshan does not "
+            f"model: {', '.join(unknown)}. Known: {', '.join(OSV_ECOSYSTEMS)}"
+        )
+    return names
 
 
 def _epss_critical(environ: Mapping[str, str]) -> float:

@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.6.3",
+  "id": "OSV-2026-777",
+  "modified": "2026-12-08T15:00:00Z",
+  "published": "2026-12-06T09:30:00Z",
+  "summary": "An OSS-Fuzz record: GIT ranges and an ecosystem we do not model",
+  "affected": [
+    {
+      "package": {"name": "poppler", "ecosystem": "OSS-Fuzz", "purl": "pkg:generic/poppler"},
+      "ranges": [{"type": "GIT", "repo": "https://example.invalid/poppler.git",
+                  "events": [{"introduced": "e4badf4d"}, {"fixed": "155f73bd"}]}],
+      "ecosystem_specific": {"severity": "HIGH"}
+    }
+  ]
+}
