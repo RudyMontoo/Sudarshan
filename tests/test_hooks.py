@@ -674,7 +674,10 @@ def test_f0_7_session_start_surfaces_recent_tasks_and_open_proposals() -> None:
     """Run against the real repo: the context it injects must be the real context."""
     result = run_hook(SESSION_START, {"session_id": SESSION, "source": "startup"})
     assert "Last finished tasks:" in result.stdout
-    assert "P0-6" in result.stdout
+    # The hook shows the 5 newest CHANGELOG entries; which task id that is shifts every
+    # time a task finishes, so this names whichever one is currently 5th from the top
+    # rather than a task that will eventually scroll out of the window.
+    assert "P1-1" in result.stdout
     assert "Open proposals waiting for Rudra:" in result.stdout
     assert "PROP-003" in result.stdout
 

@@ -279,6 +279,7 @@ def test_the_repo_schema_directory_is_valid() -> None:
     assert [f.filename for f in files] == [
         "001_collector_cursor.sql",
         "002_raw_seen.sql",
+        "003_kev_entry.sql",
     ]
 
 
@@ -304,6 +305,8 @@ def test_the_shipped_ddl_matches_the_tables_spec_01_declares() -> None:
     )
     assert "create table if not exists collector_cursor" in text
     assert "create table if not exists raw_seen" in text
+    assert "create table if not exists kev_entry" in text
     assert "primary key (source, source_id, content_hash)" in text
     for column in ("name text primary key", "cursor jsonb", "updated_at timestamptz"):
         assert column in text, column
+    assert "cve_id                         text primary key" in text
