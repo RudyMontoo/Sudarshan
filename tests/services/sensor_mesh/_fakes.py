@@ -6,8 +6,12 @@ runner, the keys, the stores' logic — is always the real thing.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+import io
+import json
+import zipfile
+from collections.abc import Iterator, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID, uuid5
 
@@ -209,3 +213,63 @@ class Model(BaseModel):
     """Trivial model for the blob-store tests."""
 
     a: int
+
+
+# ---------------------------------------------------------------------------
+# P1-2 (OSV collector, SM-1 / SM-13)
+# ---------------------------------------------------------------------------
+
+FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "osv"
+
+
+def osv_record(name: str) -> dict[str, Any]:
+    """One recorded OSV record from `tests/fixtures/osv/` (spec 01 §Test plan)."""
+    with (FIXTURES / name).open() as handle:
+        loaded: dict[str, Any] = json.load(handle)
+    return loaded
+
+
+def osv_zip(entries: Mapping[str, object]) -> bytes:
+    """An OSV dump: a zip of `<ID>.json` members, as the GCS export ships it.
+
+    Values that are already `bytes` or `str` go in untouched, so a test can put a
+    deliberately broken member in the archive.
+    """
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for member, payload in entries.items():
+            if isinstance(payload, bytes | str):
+                archive.writestr(member, payload)
+            else:
+                archive.writestr(member, json.dumps(payload))
+    return buffer.getvalue()
+
+
+class FakeZipSource:
+    """Satisfies `ZipSource`: serves bytes per url, or raises what a test scripts.
+
+    Only the *network* is faked; the zip is a real zip and the records are the real
+    recorded fixtures, so the collector's parsing is never stubbed out.
+    """
+
+    def __init__(
+        self,
+        *,
+        bodies: Mapping[str, bytes] | None = None,
+        default: bytes | None = None,
+        raises: Exception | None = None,
+    ) -> None:
+        self._bodies = dict(bodies or {})
+        self._default = default
+        self._raises = raises
+        self.urls: list[str] = []
+
+    def fetch(self, url: str) -> bytes:
+        self.urls.append(url)
+        if self._raises is not None:
+            raise self._raises
+        if url in self._bodies:
+            return self._bodies[url]
+        if self._default is not None:
+            return self._default
+        return osv_zip({})

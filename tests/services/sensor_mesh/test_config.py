@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
+from sudarshan_sensor_mesh.collectors.osv import OSV_ECOSYSTEMS
 from sudarshan_sensor_mesh.config import SensorMeshConfig
 
 from tests._support import fake_secret
@@ -105,3 +106,26 @@ def test_the_github_token_never_appears_in_repr_or_str() -> None:
 
 def test_a_config_without_a_token_does_not_pretend_to_have_one() -> None:
     assert "***" not in repr(SensorMeshConfig.from_env({}))
+
+
+def test_sm1_osv_ecosystems_default_to_every_modelled_ecosystem() -> None:
+    """P1-2 decision D1: the var is not in §Config, and the default is not a guess.
+
+    Every OSV ecosystem that maps onto `PackageSubject.ecosystem` is polled, because
+    an advisory in an ecosystem the twin models is one Sudarshan can act on.
+    """
+    config = SensorMeshConfig.from_env({})
+
+    assert config.osv_ecosystems == tuple(OSV_ECOSYSTEMS)
+
+
+def test_sm1_osv_ecosystems_can_be_narrowed() -> None:
+    config = SensorMeshConfig.from_env({"SUDARSHAN_OSV_ECOSYSTEMS": "PyPI, npm"})
+
+    assert config.osv_ecosystems == ("PyPI", "npm")
+
+
+def test_sm1_osv_ecosystems_refuses_a_name_osv_does_not_publish() -> None:
+    """OSV spells it `PyPI`. A typo'd name 404s every poll, which reads as "no news"."""
+    with pytest.raises(ValueError, match="pypi"):
+        SensorMeshConfig.from_env({"SUDARSHAN_OSV_ECOSYSTEMS": "pypi"})

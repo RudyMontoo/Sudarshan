@@ -104,3 +104,37 @@ Format: `YYYY-MM-DD · TASK-ID · decision · reason`
 2026-12-09 · P1-1 · `scripts/log_tool_use.sh` masks `NAME=value` and `--name value` in the command journal when the name mentions KEY/SECRET/TOKEN/PASSWORD/PASSWD/CREDENTIAL · RULEBOOK §3c says never print a secret, and P1-1 proved the journal is how it happens anyway: the hook wrote an inline credential verbatim into the committed `logs/commands.jsonl`. Over-masking is deliberate (`--key config.json` loses a filename, which costs the audit trail almost nothing) and masking runs before the 2000-char truncation. Short flags (`-p foo`) are deliberately untouched — `-p` is a port as often as a password — and a bare secret *argument* cannot be masked at all without knowing the value, so the committed journals are also scanned at `make check` time — instructed by Rudra 2026-12-09
 2026-12-09 · P1-1 · `main`'s history is left as it is, although the same dev credential is in `920d084` (merged via PR #5); only the branch tip is amended · the value is the compose laptop default already published in plain text in `docker-compose.yml:97,131,248` since P0-2, so there is nothing to rotate, and rewriting a merged protected branch to scrub a value the same tree publishes anyway is cost without benefit — Rudra's call, 2026-12-09. A real credential would invert this: rotate first, rewrite second
 2026-12-09 · P1-1 · credential-*shaped* literals are avoided in source and tests (env-var names assembled from a prefix, the laptop DSN built from parts, test values from `fake_secret(label)`) rather than silenced with `gitleaks:allow` · Gitleaks' `generic-api-key` flagged `SECRET_KEY_ENV_VAR = "SUDARSHAN_S3_SECRET_KEY"` at entropy 3.59 — a false positive on a variable *name* — and an allow comment would both hide future real findings in that file and tell the next reader a hardcoded credential is acceptable there; scanners match shape, not truth, so the cheapest durable answer is to not write the shape — Rudra's instruction, 2026-12-09
+
+## P1-2 (2026-12-09) — OSV collector, SM-1 / SM-13
+- `SUDARSHAN_OSV_ECOSYSTEMS` picks which dumps to read, defaulting to all six modelled
+  ecosystems · because §Config does not name it and each ecosystem is a separate
+  multi-megabyte download; an unknown name is refused rather than skipped, since OSV
+  spells it `PyPI` and a typo'd name 404s on every poll, which reads as "no news".
+- An OSV ecosystem outside `PackageSubject.ecosystem`'s frozen six is skipped and counted,
+  not dead-lettered · because a `crates.io` advisory is not a malformed payload, and
+  thousands of them per run would bury the real malformed ones.
+- Only `ECOSYSTEM` and `SEMVER` ranges become `VersionRange`s · because a `GIT` range's
+  events are commit hashes, and the Filters order `VersionRange` strings with `packaging`
+  / `semver`; a hash there would hand that comparison something it cannot order.
+- `aliases` = the record's own id, then its `aliases`, de-duplicated in order · because
+  ADR-001's union-find joins on alias ids and the id is the one alias every record has.
+- A CVSS v3 vector beats a `database_specific.severity` label when both are present ·
+  because the rating scale is defined on the score; the fixture advisory is labelled
+  `MODERATE` by its source and scores 7.4 (High) on its own vector.
+- v2 and v4 vectors give no score at all · because they use a different metric set and a
+  lookup table respectively, and a number from the wrong equation is worse than none.
+- `report_id` is a `uuid5` over `(source, source_id, ecosystem, name)` · nothing depends
+  on it (SM-4's hash excludes it), but a backfill that produces identical reports on every
+  pass is much easier to reason about than one producing fresh uuid4s.
+- Every `HttpZipSource` failure is `SourceUnavailable`, including a 404 · because that is
+  the exception `IngestRunner` refuses to advance the cursor on, and a wrong ecosystem
+  name must not be read as "that ecosystem had no advisories today".
+- A `Retry-After` given as an HTTP date is ignored rather than converted · `None` means
+  "use the exponential backoff", which is safe; a number guessed out of a date is not.
+- The registry lives in `registry.py`, not `collectors/__init__.py` · keeps the import
+  graph a tree, since `collectors.osv` imports `ingest` and `ingest` imports
+  `collectors.base`.
+- `backfill` reuses the normal ingest path rather than getting its own · because if replay
+  went down a different route than production, §Test plan's "replay of one saved real day"
+  would prove nothing about production.
+

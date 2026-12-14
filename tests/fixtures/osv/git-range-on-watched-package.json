@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.6.3",
+  "id": "GHSA-gitrange-0001",
+  "modified": "2026-12-08T16:00:00Z",
+  "published": "2026-12-07T09:30:00Z",
+  "summary": "A watched ecosystem whose only range is GIT commits",
+  "affected": [
+    {
+      "package": {"ecosystem": "Go", "name": "github.com/example/thing"},
+      "ranges": [
+        {"type": "GIT", "repo": "https://github.com/example/thing",
+         "events": [{"introduced": "aaaaaaaa"}, {"fixed": "bbbbbbbb"}]},
+        {"type": "SEMVER", "events": [{"introduced": "0"}, {"fixed": "1.4.2"}]}
+      ]
+    }
+  ]
+}

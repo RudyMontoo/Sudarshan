@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.6.3",
+  "id": "PYSEC-2026-99",
+  "modified": "2026-12-08T14:00:00Z",
+  "published": "2026-12-05T09:30:00Z",
+  "summary": "Version strings with rc, post and an epoch",
+  "affected": [
+    {
+      "package": {"ecosystem": "PyPI", "name": "weird-versions"},
+      "ranges": [
+        {"type": "ECOSYSTEM", "events": [
+          {"introduced": "1!2.0rc1"},
+          {"fixed": "1!2.0.post3"}
+        ]}
+      ]
+    }
+  ]
+}

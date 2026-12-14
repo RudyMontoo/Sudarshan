@@ -309,3 +309,71 @@ Protocol is what `IngestRunner.run_once` accepts.
 
 Rudra's answer: **approved** — 2026-12-09, in the P1-1 session: record it as PROP-005 and
 add it to spec 01's collector Protocol in this task, so the spec matches the code.
+
+---
+
+## PROP-006 · SM-1 names `/v1/querybatch` for OSV, but querybatch cannot drive a poll
+Status: open
+Raised: 2026-12-09 by session 35355fda-da85-4bc8-bfcb-0feebc085da9 during P1-2
+
+Problem:
+`specs/01-sensor-mesh.md` SM-1 specifies the OSV collector as "OSV (`/v1/querybatch` +
+GCS daily exports for backfill)", and §Interfaces says OSV's cursor is "a modified-since
+timestamp". Those two cannot both be satisfied by `querybatch`:
+
+- `POST /v1/querybatch` answers **per package or per commit** only. Its request body is a
+  list of `{package, version, page_token}` queries, so it needs a list of packages to ask
+  about before it can return anything.
+- That list is the Digital Twin's dependency index, which does not exist until P1-7/P1-8
+  — two tasks *after* P1-2 in the frozen phase order.
+- OSV publishes no endpoint that returns everything modified since T. The whole-database
+  access is the GCS dump (`gs://osv-vulnerabilities/<ECOSYSTEM>/all.zip`, HTTP mirror at
+  `https://storage.googleapis.com/osv-vulnerabilities/<ECOSYSTEM>/all.zip`), where
+  "modified since" means filtering each record's own `modified` field client-side.
+
+A package-keyed poll is also a different product: it can only ever see advisories for
+packages we already depend on, so Sudarshan would never learn about an advisory before
+the twin knows the dependency.
+
+Evidence (test, metric, doc link):
+- Context7 `/google/osv.dev`, `docs/api/post-v1-querybatch.md`: request is
+  `{"queries": [{"package": {...}, "version": ..., "page_token": ...}]}`; response is
+  `{"results": [{"vulns": [...], "next_page_token": ...}]}`. Every query is keyed by
+  package or commit; there is no modified-since form.
+- Context7 `/google/osv.dev`, `docs/api/get-v1-vulns.md`: the only other read path is
+  `GET /v1/vulns/{id}`, which needs an id we do not have yet.
+- Context7 `/google/osv.dev`, `docs/data.md`: the dumps, including
+  `gs://osv-vulnerabilities/all.zip` for every ecosystem and the per-ecosystem zips.
+- `specs/01-sensor-mesh.md:50` (SM-1) and `:27-28` (the cursor rule).
+
+Proposed change:
+Reword SM-1's OSV clause so it matches what the source actually offers and what P1-2
+ships — the GCS dump filtered on `modified` for the poll, with `querybatch` named as the
+package-keyed lookup it is, for a later task once the twin can supply packages:
+
+> SM-1 v1 collectors: OSV (GCS daily exports, filtered on each record's `modified`;
+> `/v1/querybatch` for package-keyed lookups once the twin's index exists), GHSA (GitHub
+> REST `GET /advisories`), CISA KEV (JSON feed). …
+
+Nothing else changes: not the requirement ID, not the cursor rule, not a topic, table,
+payload field or ADR. §Interfaces already says the OSV cursor is a modified-since
+timestamp, which is what the dump path implements.
+
+Files / docs affected:
+`specs/01-sensor-mesh.md` SM-1 (frozen, RULEBOOK §2/§3b) — one clause.
+Code: `services/sensor_mesh/src/sudarshan_sensor_mesh/collectors/osv.py` and
+`sources.py`, both new in P1-2.
+
+Impact on other parts:
+None outside the Sensor Mesh. `events.raw` keeps the same key and the same `RawReport`
+payload, so Filters, Twin and everything downstream see no difference. GHSA (P1-3) and
+CISA KEV (P1-4) are untouched — each has its own feed and its own cursor shape.
+
+How it would be tested:
+`tests/services/sensor_mesh/test_osv_collector.py` drives the dump path offline against
+fixture zips in `tests/fixtures/osv/`: modified-since filtering, the cursor being the
+newest `modified` seen, and the cursor held on `SourceUnavailable` / `MalformedPayload`.
+The querybatch path has no test because this task does not build it.
+
+Rudra's answer: **approved** — 2026-12-09, in the P1-2 session: reword SM-1's OSV clause in this
+task so the spec matches the code, exactly as PROP-005 was handled in P1-1.
