@@ -280,6 +280,8 @@ def test_the_repo_schema_directory_is_valid() -> None:
         "001_collector_cursor.sql",
         "002_raw_seen.sql",
         "003_kev_entry.sql",
+        "004_dedup.sql",
+        "005_canonical_event.sql",
     ]
 
 
@@ -310,3 +312,42 @@ def test_the_shipped_ddl_matches_the_tables_spec_01_declares() -> None:
     for column in ("name text primary key", "cursor jsonb", "updated_at timestamptz"):
         assert column in text, column
     assert "cve_id                         text primary key" in text
+    # P1-5 (SM-5 … SM-8): the dedup tables and `canonical_event`.
+    assert "create table if not exists dedup_node" in text
+    assert "create table if not exists dedup_fingerprint" in text
+    assert "create table if not exists canonical_event" in text
+    squashed = " ".join(text.split())
+    for column in (
+        "fp text primary key",
+        "id text primary key",
+        "kind text not null",
+        "parent text not null",
+        "rank int not null default 0",
+    ):
+        assert column in squashed, column
+
+
+def test_prop_009_canonical_event_is_keyed_by_its_dedup_cluster() -> None:
+    """PROP-009 (approved 2026-12-14): `root` maps a cluster to its event.
+
+    UNIQUE is the load-bearing half — SM-5's goal is "one canonical event per real-world
+    event", and without the constraint two workers racing on one cluster would simply
+    insert two events.
+    """
+    text = "\n".join(
+        f.path.read_text(encoding="utf-8").lower() for f in schema_files(SCHEMA_DIR)
+    )
+    assert "root text not null unique" in " ".join(text.split())
+
+
+def test_prop_009_canonical_event_can_hold_every_frozen_field() -> None:
+    """A round trip through `canonical_event` must not drop a `CanonicalEvent` field.
+
+    The declared flat columns have nowhere to put `epss` (SM-2) or `first_seen_at`
+    (NFR-1's clock), which is why the published payload is stored once as `event jsonb`
+    and read back from there. If that column ever goes, this test says so.
+    """
+    text = "\n".join(
+        f.path.read_text(encoding="utf-8").lower() for f in schema_files(SCHEMA_DIR)
+    )
+    assert "event jsonb not null" in " ".join(text.split())

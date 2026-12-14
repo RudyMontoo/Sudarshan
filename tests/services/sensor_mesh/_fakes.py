@@ -11,7 +11,7 @@ import io
 import json
 import zipfile
 from collections.abc import Iterator, Mapping, Sequence
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID, uuid5
@@ -26,6 +26,7 @@ from sudarshan_common.models import (
 )
 from sudarshan_sensor_mesh.collectors.base import Cursor
 from sudarshan_sensor_mesh.github import AdvisoriesPage
+from sudarshan_sensor_mesh.stores import KevEntry
 
 # `PackageSubject.ecosystem` is a Literal, so the fixture's parameter is too — a typo'd
 # ecosystem is then a type error here rather than a pydantic error at run time.
@@ -405,3 +406,77 @@ class FakeEpssSource:
         if self._raises is not None:
             raise self._raises
         return self._body
+
+
+# ---------------------------------------------------------------------------
+# P1-5 (dedup worker, SM-5 … SM-8)
+# ---------------------------------------------------------------------------
+
+
+def report(
+    *,
+    source: str = "osv",
+    source_id: str | None = None,
+    aliases: Sequence[str] = ("CVE-2026-0001",),
+    name: str = "requests",
+    ecosystem: Ecosystem = "pypi",
+    ranges: Sequence[VersionRange] | None = None,
+    event_type: EventType = EventType.vulnerability,
+    severity: Severity | None = Severity.high,
+    cvss: float | None = 7.5,
+    epss: float | None = None,
+    exploited: bool = False,
+    summary: str = "A vulnerability.",
+    injection_flags: Sequence[str] = (),
+    published_at: datetime | None = None,
+    fetched_at: datetime = FETCHED_AT,
+) -> RawReport:
+    """A `RawReport` whose every dedup-relevant field a test can set.
+
+    `package_report` above is P1-1's fixture and deliberately rigid (one alias, one
+    range) — the dedup tests need the opposite: aliases, ranges, severity and event type
+    are exactly what SM-5 … SM-8 key on, so each has to be settable per test.
+
+    `source_id` defaults to the first alias, which is what OSV and GHSA both do.
+    """
+    chosen_id = source_id if source_id is not None else (aliases[0] if aliases else "x")
+    chosen_ranges = (
+        list(ranges)
+        if ranges is not None
+        else [VersionRange(introduced="0", fixed="2.31.0")]
+    )
+    return RawReport(
+        report_id=uuid5(NAMESPACE, f"{source}:{chosen_id}:{name}:{list(aliases)}"),
+        source=source,
+        source_id=chosen_id,
+        source_url=None,
+        fetched_at=fetched_at,
+        published_at=published_at,
+        event_type=event_type,
+        aliases=list(aliases),
+        subject=PackageSubject(
+            kind="package", ecosystem=ecosystem, name=name, ranges=chosen_ranges
+        ),
+        severity=severity,
+        cvss=cvss,
+        epss=epss,
+        exploited=exploited,
+        summary=summary,
+        raw_uri=f"s3://sudarshan/raw/{source}/2026/12/14/{chosen_id}.json",
+        injection_flags=list(injection_flags),
+    )
+
+
+def kev_entry(cve_id: str = "CVE-2026-0001") -> KevEntry:
+    """One `kev_entry` row, as `KevStore.get` returns it (P1-4, unchanged)."""
+    return KevEntry(
+        cve_id=cve_id,
+        vendor_project="Acme",
+        product="Widget",
+        vulnerability_name=f"{cve_id} in Widget",
+        date_added=date(2026, 12, 14),
+        due_date=date(2027, 1, 4),
+        known_ransomware_campaign_use="Unknown",
+        short_description="Exploited in the wild.",
+        cwes=["CWE-79"],
+    )

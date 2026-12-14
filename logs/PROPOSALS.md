@@ -532,3 +532,245 @@ rate-limit raises `SourceUnavailable` and the cursor does not advance.
 
 Rudra's answer: **approved** — 2026-12-14, in the P1-4 session: add the `kev_entry`
 table and reword SM-1's CISA KEV clause as proposed.
+
+---
+
+## PROP-009 · Nothing maps a dedup cluster to the `canonical_event` it produced
+Status: approved — 2026-12-14, in the P1-5 session
+Raised: 2026-12-14 by session b0dbc811-5021-4123-9fd0-581bd9ef3c69 during P1-5
+
+Problem:
+Spec 01 §Tables defines the dedup side completely — `dedup_node(id, kind, parent, rank)`
+for the union-find and `dedup_fingerprint(fp, root)` for fingerprint lookups — and
+defines `canonical_event` by reference ("see `docs/ARCHITECTURE.md`, plus columns: type
+text, subject jsonb, trust real, lane text, version int"). Neither side carries the link
+between them. Given a `RawReport`, SM-5 can resolve a cluster root; it then has no way to
+answer "which canonical event, if any, does this cluster already have?", which is exactly
+what SM-8 needs ("a later report adding an alias, range or fix bumps `version` and
+re-publishes" — you cannot bump the version of an event you cannot find) and what the
+P1-4 §8a late-KEV upgrade needs (find the event for a CVE that has just become
+known-exploited).
+
+Evidence (test, metric, doc link):
+- `specs/01-sensor-mesh.md` §Tables, lines 42–49: the three table definitions, with no
+  shared column between the dedup tables and `canonical_event`.
+- `docs/ARCHITECTURE.md` §Core data model, `canonical_event`: `id uuid PRIMARY KEY,
+  ecosystem, package, introduced, fixed, severity, exploited, aliases text[], sources
+  jsonb, created_at`. No cluster key.
+- SM-8 (`specs/01-sensor-mesh.md:60`) and `logs/work/2026-12-14_P1-4.md` §8a, which
+  records the late-KEV requirement this blocks.
+- The alternative that needs no schema change — looking the event up by
+  `aliases && ARRAY[…]` — cannot serve an ID-less cluster (ADR-001 measures 5% of
+  reports as ID-less, and `tests/design/_dedup.py` reproduces that share), because such
+  a cluster has no alias to match on. It also needs a GIN index on `aliases` to avoid a
+  sequential scan per report.
+
+Proposed change:
+Add one column to `canonical_event`, in both places the table is written down:
+
+```sql
+CREATE TABLE canonical_event (
+  id    uuid PRIMARY KEY,
+  root  text NOT NULL UNIQUE,   -- the dedup cluster this event belongs to (PROP-009)
+  ...   -- every existing column unchanged
+);
+```
+
+`root` is the union-find root id as stored in `dedup_node.parent`, so cluster → event is
+one indexed lookup and alias → event is `dedup_node` → root → `canonical_event`. `UNIQUE`
+is the point: it makes "one canonical event per real-world event", the stated goal of
+spec 01, a database constraint rather than a convention. When two clusters merge, the
+losing cluster's event is superseded and re-published at a bumped `version` (SM-8).
+
+Nothing else changes: not `CanonicalEvent` (F0-8) or its exported JSON schema — `root` is
+dedup bookkeeping, not a fact about the world, and no consumer of the lane topics has any
+use for it — not a topic, not an ADR, not `dedup_node` or `dedup_fingerprint`.
+
+Impact on other parts:
+None outside the Sensor Mesh. Filters, Context, Forge, Shield and Delivery all consume
+`CanonicalEvent` off the lane topics, whose payload is untouched. `docs/ARCHITECTURE.md`
+§Core data model gains the column; §Services already lists `canonical_event` as
+`sensor_mesh`'s own table.
+
+How it would be tested:
+`tests/services/sensor_mesh/test_dedup_worker.py`: a second report for a known cluster
+finds the existing event through `root` and bumps its version rather than creating a
+second event; two clusters merging leaves exactly one event for the merged root;
+`tests/test_db_schema.py` asserts the column and its UNIQUE constraint exist.
+
+Rudra's answer: **approved** — 2026-12-14, in the P1-5 session: add the `root` column as
+proposed, and make the `specs/01-sensor-mesh.md` §Tables edit and the new SQL files.
+
+### Amendment 1 (raised and approved 2026-12-14, same session): `event jsonb`
+`root` alone is not enough to make the table hold what it has to hold. Implementing
+PROP-009 showed that the column set `docs/ARCHITECTURE.md` §Core data model and spec 01
+§Tables declare between them has **no column for two frozen `CanonicalEvent` fields**:
+
+- `epss` — which SM-2 explicitly says is "stored on the canonical event", and
+- `first_seen_at` — which `docs/EVENT_MODEL.md` marks as where NFR-1's clock starts.
+  (`created_at` is not it: that is when *we* inserted the row, not the first public
+  signal.)
+
+So a round trip through `canonical_event` as declared would silently drop both. Two ways
+out: three more flat columns (`epss real`, `first_seen_at timestamptz`, and `updated_at`,
+which is also absent), or one column holding the published payload.
+
+Taken, with Rudra's approval: **one column, `event jsonb NOT NULL`**, holding the
+`CanonicalEvent` exactly as published, and it is what `PostgresCanonicalEventStore.
+by_root` reads back. The flat columns above it stay exactly as the frozen docs write
+them and are what P1-10's Filters index on; the payload is what the Sensor Mesh itself
+round-trips. The alternative was rejected because adding flat columns one frozen field
+at a time is how a table and a model drift apart — and the model is the frozen one.
+
+Also added, as ordinary indexes rather than schema changes: `dedup_node_by_parent` (the
+recursive CTE in `kinds_of` walks `parent`) and a partial index
+`canonical_event_unexploited` (the §8a reconcile pages through `exploited = false`).
+
+Tested by `test_prop_009_canonical_event_can_hold_every_frozen_field` and, against real
+Postgres, `test_sm8_a_canonical_event_round_trips_every_frozen_field`.
+
+Rudra's answer to amendment 1: **approved** — 2026-12-14, in the P1-5 session.
+
+### Amendment 2 (found in review 2026-12-14): the survivor of a cluster merge
+Rudra asked in review what happens to `event_id` when two clusters that each already
+produced an event are later joined. The answer was "nothing good": `event_id` is derived
+from the cluster root, union-by-rank decides which root survives, and the losing
+cluster's event was left in the table — never read again, never retired, while Delivery
+still held open suggestions against it.
+
+Fixed in the worker, within this proposal's schema and without a model change:
+- the **oldest** event (by `first_seen_at`, `event_id` breaking ties) keeps its id and
+  absorbs the others' facts, because downstream work is keyed on `event_id` (ADR-005
+  hashes it into the delivery key) and "oldest" is the only choice that is a fact about
+  the world rather than about union-by-rank;
+- the retired rows are deleted, and `save` clears any row holding the survivor's `id`
+  under its old `root` first — `id` is the primary key, so `ON CONFLICT (root)` cannot
+  catch that collision on its own;
+- the retired `event_id`s are announced on `review.queue` as `kind="merged_clusters"`.
+
+**A human has to close those suggestions by hand**, because `CanonicalEvent` has no
+`superseded_by` field and nothing on the lane topics can say so — the identical
+missing-field problem as PROP-011's withdrawn case. If PROP-011 is approved, a
+`superseded_by: UUID | None` belongs in the same change.
+
+Tested by `test_sm8_a_merged_cluster_keeps_the_older_events_id`,
+`test_sm5_a_later_merge_leaves_exactly_one_event_for_the_joined_cluster`,
+`test_sm5_a_retired_event_id_is_announced_on_review_queue`,
+`test_sm5_merging_is_idempotent_when_the_bridging_report_is_replayed`,
+`test_sm5_a_refused_union_never_reports_the_other_cluster_as_merged` and, against real
+Postgres, `test_sm5_a_merge_survivor_can_move_root_without_a_primary_key_collision`.
+
+---
+
+## PROP-010 · SM-2 stores an `epss_percentile` the frozen `CanonicalEvent` has no field for
+Status: approved — 2026-12-14, in the P1-5 session
+Raised: 2026-12-14 by session b0dbc811-5021-4123-9fd0-581bd9ef3c69 during P1-5
+
+Problem:
+SM-2 reads "EPSS enrichment: daily score per CVE stored on the canonical event (`epss`,
+`epss_percentile`); not a source of events." The canonical event it names is frozen and
+has one field, `epss: float | None` — there is no `epss_percentile` in
+`docs/EVENT_MODEL.md`'s `CanonicalEvent`, in `libs/sudarshan_common/models.py` (F0-8) or
+in the exported `libs/sudarshan_common/schemas/canonical_event.json`. P1-5 is the task
+that joins the EPSS score onto the event, so it is the first task that has to obey both
+sentences at once, and it cannot.
+
+Evidence (test, metric, doc link):
+- `specs/01-sensor-mesh.md:54` (SM-2) names both fields.
+- `docs/EVENT_MODEL.md` §CanonicalEvent and
+  `libs/sudarshan_common/src/sudarshan_common/models.py:195-215` define `epss` and no
+  percentile.
+- No reader exists for a percentile anywhere in the repo or the specs: SM-7
+  (`specs/01-sensor-mesh.md:59`), `docs/EVENT_MODEL.md` §Lanes and ADR-004 all route on
+  the raw probability (`epss ≥ 0.5`, config `SUDARSHAN_EPSS_CRITICAL`);
+  `grep -rn epss_percentile` outside SM-2 returns nothing.
+
+Proposed change:
+Reword SM-2 to drop the field it cannot store:
+
+> SM-2 EPSS enrichment: daily score per CVE stored on the canonical event (`epss`); not
+> a source of events.
+
+The frozen model, the exported schema and the lane topics are untouched. P1-4's
+`parse_epss_csv` already reads FIRST.org's `percentile` column into
+`EpssScore.percentile`, so the value remains available in memory if a later phase finds a
+consumer for it and proposes adding the field properly.
+
+Impact on other parts:
+None. Nothing consumes a percentile today, and the alternative — adding the field to
+`CanonicalEvent` — would change a frozen payload that Filters, Context, Reasoner, Forge,
+Shield, Delivery and the review page all validate against, for a value none of them read.
+
+How it would be tested:
+`tests/services/sensor_mesh/test_canonical.py`: the merged event carries the EPSS
+probability for a CVE alias and the lane flips to critical at the configured threshold;
+`tests/test_models.py`'s existing schema-parity tests keep passing unchanged, which is
+the proof the frozen schema was not touched.
+
+Rudra's answer: pending
+
+---
+
+## PROP-011 · A withdrawn advisory cannot be marked withdrawn: no field on either model
+Status: open
+Raised: 2026-12-14 by session b0dbc811-5021-4123-9fd0-581bd9ef3c69 during P1-5
+
+Problem:
+Spec 01 §Edge cases requires "Withdrawn advisory (OSV `withdrawn`) → canonical event
+marked withdrawn, re-published so downstream closes open suggestions as 'withdrawn'",
+and FI-9 depends on it ("Withdrawn event → emit `work.withdraw` so Delivery closes/
+updates open suggestions", `specs/03-filters.md:29`), as does DH-8. Neither frozen model
+has anywhere to put the flag: `RawReport` has no `withdrawn` field, so a collector cannot
+carry it, and `CanonicalEvent` has none, so the worker cannot set it. P1-2 and P1-3 each
+hit this, kept the upstream timestamp in the stored raw payload, and deferred the marking
+to P1-5 (`collectors/osv.py:388-389`,
+`tests/services/sensor_mesh/test_ghsa_collector.py:173-189`). P1-5 cannot close it
+either, for the same reason: the fix is two frozen payload changes, not a worker change.
+
+Evidence (test, metric, doc link):
+- `specs/01-sensor-mesh.md:78` (edge case), `specs/03-filters.md:29` (FI-9),
+  `specs/08-delivery-hub.md:35` (DH-8) — three requirements that need the flag.
+- `docs/EVENT_MODEL.md` §RawReport and §CanonicalEvent — no `withdrawn` in either.
+- `tests/services/sensor_mesh/test_osv_collector.py:180-195` and
+  `test_ghsa_collector.py:173-189` — both assert the flag survives only in the stored
+  payload, and both say in their docstrings that marking the canonical event is P1-5.
+
+Proposed change:
+Add the same nullable timestamp to both models, and fill it in the two collectors that
+have it upstream:
+
+```python
+class RawReport(BaseModel):
+    withdrawn: datetime | None = None   # OSV `withdrawn`, GHSA `withdrawn_at`
+
+class CanonicalEvent(BaseModel):
+    withdrawn: datetime | None = None   # earliest non-null across the cluster's sources
+```
+
+A default of `None` keeps both fields optional, so the `required` list of the exported
+schemas does not change and every existing producer stays valid. Regenerate
+`libs/sudarshan_common/schemas/{raw_report,canonical_event}.json`. The dedup worker
+merges it like any other fact: first non-null wins, and a newly withdrawn advisory bumps
+`version` and re-publishes (SM-8), which is exactly what the edge case asks for.
+
+Impact on other parts:
+Filters gains the field FI-9 needs; Delivery's DH-8 withdraw path gains its trigger.
+Every other part validates the same payload with one more optional field, so nothing
+breaks. The two collectors (`osv.py`, `ghsa.py`) need one line each to fill it, and their
+two "survives in the stored payload" tests become "survives on the report".
+
+How it would be tested:
+`tests/services/sensor_mesh/test_osv_collector.py` / `test_ghsa_collector.py`: the
+withdrawn timestamp reaches `RawReport.withdrawn`. `test_dedup_worker.py`: a later
+withdrawn report for an existing event sets `withdrawn`, bumps `version` and
+re-publishes; a non-withdrawn later report leaves it `None`. `tests/test_models.py`:
+the exported schemas match the models and the `required` lists are unchanged.
+
+Rudra's answer: pending — deferred out of P1-5 by Rudra (2026-12-14, this session), with
+a `docs/ROADMAP.md` item (P1-9b) so it must land before FI-9 (P1-10) is built.
+
+**Related, found later in the same session (PROP-009 amendment 2):** a cluster merge
+retires a `CanonicalEvent` id and has the same problem — nothing on the lane topics can
+tell Delivery that an id was superseded, so the merge is announced on `review.queue` and
+closed by hand. If this proposal is approved, add `superseded_by: UUID | None` alongside
+`withdrawn` in the same change and both cases are covered.

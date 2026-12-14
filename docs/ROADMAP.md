@@ -26,13 +26,14 @@ Each phase ends with a **gate**. Don't start the next phase until the gate passe
 ## Phase 1 — Sense and map (streaming, SBOMs) · specs 01, 02, 03
 - [x] P1-1 Collector base + cursor + dead-letter (SM-3, SM-4)
 - [x] P1-2 OSV collector + backfill CLI (SM-1, SM-13)
-- [ ] P1-3 GHSA collector (SM-1)
-- [ ] P1-4 CISA KEV collector + EPSS enrichment (SM-1, SM-2)
+- [x] P1-3 GHSA collector (SM-1)
+- [x] P1-4 CISA KEV collector + EPSS enrichment (SM-1, SM-2)
 - [ ] P1-5 Dedup worker with conflict guard, trust, lanes, updates (SM-5 … SM-8)
 - [ ] P1-6 Shield input flagging hook (SM-9, GS-1) — library only
 - [ ] P1-7 Repo registration + webhook + Syft snapshot (DT-1 … DT-4, DT-8)
 - [ ] P1-8 tree-sitter call sites for Python, then JS (DT-5)
 - [ ] P1-9 CODEOWNERS + test-command detection (DT-7, DT-9)
+- [ ] P1-9b Withdrawn advisories: PROP-011 adds `withdrawn` to `RawReport` and `CanonicalEvent`, collectors fill it, dedup worker merges it (spec 01 §Edge cases) — **must land before P1-10's FI-9**
 - [ ] P1-10 Filters: lookup, version rules, reachability, rank, route (FI-1 … FI-9)
 - [ ] P1-11 Measure real funnel rates on your sample repos; rerun `sim/sim6_cost.py`; record in DECISIONS (FI metrics)
 **Gate:** a real advisory returns the right repos, files and lines; 1M version-property test passes.
