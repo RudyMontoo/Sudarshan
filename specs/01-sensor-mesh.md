@@ -46,12 +46,15 @@ CREATE TABLE collector_cursor (name text PRIMARY KEY, cursor jsonb, updated_at t
 CREATE TABLE kev_entry (cve_id text PRIMARY KEY, vendor_project text, product text, vulnerability_name text,
     date_added date, due_date date, known_ransomware_campaign_use text, short_description text,
     cwes text[], added_at timestamptz, updated_at timestamptz); -- CISA KEV's own list (PROP-008)
--- canonical_event: see docs/ARCHITECTURE.md, plus columns: type text, subject jsonb, trust real, lane text, version int
+-- canonical_event: see docs/ARCHITECTURE.md, plus columns: type text, subject jsonb, trust real, lane text, version int,
+--   plus root text NOT NULL UNIQUE -- the dedup cluster that produced this event (PROP-009, approved 2026-12-14).
+--   SM-8 needs it to find an existing event in order to bump its version, and PROP-008's late-KEV upgrade needs
+--   alias -> dedup_node -> root -> canonical_event. UNIQUE makes "one canonical event per real-world event" a constraint.
 ```
 
 ## Requirements
 - SM-1 v1 collectors: OSV (the published daily exports, `<ECOSYSTEM>/all.zip`, filtered on each record's `modified`; `/v1/querybatch` for package-keyed lookups once the twin's index exists — PROP-006, approved 2026-12-09), GHSA (GitHub REST `GET /advisories`, `sort=updated&direction=asc`, filtered on each record's own `updated_at` against the stored watermark, one watermark per `type` fetched — PROP-007, approved 2026-12-14). CISA KEV (JSON feed) is **not** a `Collector` and does not publish to `events.raw`: its entries (CVE id, vendor/product, dates) carry no package or ecosystem, so they cannot fill a `RawReport.subject`. It is a side lookup of exploited CVEs, persisted in `kev_entry`, consulted by alias when SM-5 builds or updates a `CanonicalEvent` — PROP-008, approved 2026-12-14. OSV and GHSA each have `base_trust` and poll every 5 min; CISA KEV polls every 1 h and has the same `base_trust` (0.9).
-- SM-2 EPSS enrichment: daily score per CVE stored on the canonical event (`epss`, `epss_percentile`); not a source of events.
+- SM-2 EPSS enrichment: daily score per CVE stored on the canonical event (`epss`); not a source of events. (PROP-010, approved 2026-12-14: the frozen `CanonicalEvent` has no `epss_percentile` and nothing reads a percentile — SM-7 and ADR-004 both route on the raw probability.)
 - SM-3 Raw reports published to `events.raw`, keyed by subject so one package's reports stay ordered in one partition.
 - SM-4 Idempotent ingest: `(source, source_id, content_hash)` already in `raw_seen` → drop silently.
 - SM-5 Dedup worker (ADR-001): union-find over alias IDs + fingerprint; **refuse** a union that would join two different IDs of the same kind (CVE-x with CVE-y); refusals → `review.queue`.

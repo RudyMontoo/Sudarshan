@@ -32,8 +32,23 @@ from sudarshan_common.blobstore import (
     s3_client,
 )
 from sudarshan_common.db import apply_schema, connect, postgres_dsn, schema_files
+from sudarshan_common.models import (
+    CanonicalEvent,
+    EventType,
+    PackageSubject,
+    Severity,
+    SourceRef,
+    VersionRange,
+)
 from sudarshan_sensor_mesh.keys import content_hash, raw_key
-from sudarshan_sensor_mesh.stores import PostgresCursorStore, PostgresRawSeenStore
+from sudarshan_sensor_mesh.stores import (
+    FINGERPRINT_KIND,
+    PostgresCanonicalEventStore,
+    PostgresCursorStore,
+    PostgresDedupStore,
+    PostgresRawSeenStore,
+)
+from sudarshan_sensor_mesh.worker import event_id_for
 
 from ._fakes import FETCHED_AT, package_report
 
@@ -194,3 +209,202 @@ def test_a_raw_payload_can_be_written_and_read_back(unique: str) -> None:
     assert uri == f"s3://{store.bucket}/{key}"
     body = client.get_object(Bucket=store.bucket, Key=key)["Body"].read()
     assert body == canonical_json(payload)
+
+
+# -------------------------------------------------- P1-5: dedup + canonical_event
+#
+# These cover the two things the unit tests structurally cannot: the recursive CTE in
+# `PostgresDedupStore.kinds_of` (there is no in-memory equivalent of that SQL) and the
+# `canonical_event.root` UNIQUE constraint PROP-009 relies on.
+
+
+def test_sm5_the_p1_5_tables_exist(conn: Any) -> None:
+    rows = conn.execute(
+        "SELECT table_name FROM information_schema.tables "
+        "WHERE table_schema = 'public' AND table_name = ANY(%s)",
+        (["dedup_node", "dedup_fingerprint", "canonical_event"],),
+    ).fetchall()
+    assert sorted(row[0] for row in rows) == [
+        "canonical_event",
+        "dedup_fingerprint",
+        "dedup_node",
+    ]
+
+
+def test_sm5_the_union_find_round_trips_through_postgres(
+    conn: Any, unique: str
+) -> None:
+    """`find` / `link` against the real table, including the path-halving write-back."""
+    store = PostgresDedupStore(conn)
+    a, b, c = f"cve-a-{unique}", f"cve-b-{unique}", f"cve-c-{unique}"
+    store.add(a, "cve")
+    store.add(b, "ghsa")
+    store.add(c, "osv")
+
+    store.link(store.find(a), store.find(b))
+    store.link(store.find(b), store.find(c))
+    assert store.find(a) == store.find(b) == store.find(c)
+
+
+def test_sm5_kinds_of_walks_the_cluster_with_the_recursive_cte(
+    conn: Any, unique: str
+) -> None:
+    """ADR-001's guard depends on this query returning every id in a cluster.
+
+    A recursive CTE that stopped one level short would silently stop refusing unions,
+    which is the one failure mode option D exists to prevent — and it cannot be caught
+    by the in-memory store, which walks a dict instead.
+    """
+    store = PostgresDedupStore(conn)
+    cve, ghsa_id, fp = f"CVE-{unique}", f"GHSA-{unique}", f"fp:{unique}"
+    store.add(cve, "cve")
+    store.add(ghsa_id, "ghsa")
+    store.add(fp, FINGERPRINT_KIND)
+    store.link(store.find(cve), store.find(ghsa_id))
+    store.link(store.find(cve), store.find(fp))
+
+    tags = store.kinds_of(store.find(cve))
+    assert tags == {"cve": cve, "ghsa": ghsa_id}
+
+
+def test_sm5_a_fingerprint_row_resolves_through_a_merge_in_postgres(
+    conn: Any, unique: str
+) -> None:
+    store = PostgresDedupStore(conn)
+    left, right, fp = f"CVE-l-{unique}", f"GHSA-r-{unique}", f"fp:m:{unique}"
+    for node, kind in ((left, "cve"), (right, "ghsa"), (fp, FINGERPRINT_KIND)):
+        store.add(node, kind)
+    store.link(store.find(fp), store.find(left))
+    store.set_fingerprint(fp, store.find(fp))
+
+    merged = store.link(store.find(left), store.find(right))
+    assert store.fingerprint_root(fp) == merged
+
+
+def test_prop_009_one_cluster_cannot_hold_two_canonical_events(
+    conn: Any, unique: str
+) -> None:
+    """`root UNIQUE` is what makes "one canonical event per real-world event" real.
+
+    Saving twice for one root must update the row, not insert a second one — the
+    `ON CONFLICT (root)` path, which only a real unique constraint can exercise.
+    """
+    store = PostgresCanonicalEventStore(conn)
+    root = f"pypi:requests#CVE-{unique}"
+    event = _canonical_event(root)
+
+    store.save(root, event)
+    store.save(root, event.model_copy(update={"version": 2, "exploited": True}))
+
+    rows = conn.execute(
+        "SELECT count(*) FROM canonical_event WHERE root = %s", (root,)
+    ).fetchall()
+    assert rows[0][0] == 1
+
+    stored = store.by_root(root)
+    assert stored is not None
+    assert (stored.version, stored.exploited) == (2, True)
+
+
+def test_sm8_a_canonical_event_round_trips_every_frozen_field(
+    conn: Any, unique: str
+) -> None:
+    """`epss` and `first_seen_at` have no flat column, so this is what proves the
+    `event jsonb` payload really carries them back out."""
+    store = PostgresCanonicalEventStore(conn)
+    root = f"pypi:requests#CVE-rt-{unique}"
+    event = _canonical_event(root).model_copy(update={"epss": 0.42})
+
+    store.save(root, event)
+    stored = store.by_root(root)
+    assert stored == event
+
+
+def test_p1_4_8a_unexploited_pages_in_key_order(conn: Any, unique: str) -> None:
+    """The reconcile pass's keyset pagination, against the real index."""
+    store = PostgresCanonicalEventStore(conn)
+    roots = [f"pypi:p{index}#CVE-{unique}" for index in range(5)]
+    for root in roots:
+        store.save(root, _canonical_event(root))
+
+    first = store.unexploited(limit=2, after_event_id=None)
+    assert len(first) == 2
+    second = store.unexploited(limit=2, after_event_id=first[-1][1].event_id)
+    assert len(second) == 2
+    assert {row[0] for row in first}.isdisjoint({row[0] for row in second})
+    # ordered by id, so the pages do not overlap and nothing is visited twice
+    assert first[-1][1].event_id < second[0][1].event_id
+
+
+def _canonical_event(root: str) -> CanonicalEvent:
+    """One stored event for the two tests above, built from the real model."""
+    return CanonicalEvent(
+        event_id=event_id_for(root),
+        version=1,
+        event_type=EventType.vulnerability,
+        subject=PackageSubject(
+            kind="package",
+            ecosystem="pypi",
+            name="requests",
+            ranges=[VersionRange(introduced="0", fixed="2.31.0")],
+        ),
+        aliases=["CVE-2026-0001"],
+        severity=Severity.high,
+        epss=None,
+        exploited=False,
+        trust=0.9,
+        sources=[
+            SourceRef(source="osv", source_id="CVE-2026-0001", url=None, trust=0.9)
+        ],
+        lane="normal",
+        first_seen_at=FETCHED_AT,
+        updated_at=FETCHED_AT,
+    )
+
+
+def test_sm5_a_merge_survivor_can_move_root_without_a_primary_key_collision(
+    conn: Any, unique: str
+) -> None:
+    """The survivor of a cluster merge keeps its `event_id` and changes `root`.
+
+    `id` is the primary key and `root` is only UNIQUE, so `ON CONFLICT (root)` cannot
+    catch the PK collision this causes — only a real Postgres run proves the DELETE in
+    `save` is what makes it work.
+    """
+    store = PostgresCanonicalEventStore(conn)
+    old_root = f"pypi:requests#CVE-old-{unique}"
+    new_root = f"pypi:requests#CVE-new-{unique}"
+    event = _canonical_event(old_root)
+
+    store.save(old_root, event)
+    store.save(new_root, event.model_copy(update={"version": 2}))
+
+    assert store.by_root(old_root) is None
+    survivor = store.by_root(new_root)
+    assert survivor is not None
+    assert survivor.event_id == event.event_id
+    rows = conn.execute(
+        "SELECT count(*) FROM canonical_event WHERE id = %s", (event.event_id,)
+    ).fetchall()
+    assert rows[0][0] == 1
+
+
+def test_sm5_deleting_a_retired_cluster_in_postgres(conn: Any, unique: str) -> None:
+    store = PostgresCanonicalEventStore(conn)
+    root = f"pypi:requests#CVE-del-{unique}"
+    store.save(root, _canonical_event(root))
+
+    store.delete(root)
+    assert store.by_root(root) is None
+
+
+def test_sm5_the_dedup_node_known_check_sees_only_added_nodes(
+    conn: Any, unique: str
+) -> None:
+    """`resolve` asks `known` before adding anything, to tell a pre-existing cluster
+    from a node it is about to create."""
+    store = PostgresDedupStore(conn)
+    node = f"CVE-known-{unique}"
+    assert store.known(node) is False
+    store.add(node, "cve")
+    assert store.known(node) is True

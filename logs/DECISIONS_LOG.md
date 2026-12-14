@@ -171,3 +171,15 @@ Format: `YYYY-MM-DD · TASK-ID · decision · reason`
   one that is, so `token` (like the existing `ecosystems`) has to be in the shared shape
   even though only one collector reads it.
 
+
+## P1-5 (2026-12-14) — dedup worker
+- Alias dedup nodes are namespaced `{subject key}#{alias}` · because P1-2 emits one `RawReport` per affected package, so one CVE across two packages would otherwise union into one cluster and a `CanonicalEvent` has exactly one `subject` — one package would silently vanish.
+- `event_id = uuid5(EVENT_NAMESPACE, root)`, not `uuid4()` · because the worker publishes before it stores (ingest.py's ordering rule), and a random id would turn a crash in between into a second event for the same cluster instead of an idempotent replay.
+- Trust is read from the collectors' `base_trust`, not a `sources` table · because SM-6 names a `sources` table that spec 01 §Tables and ARCHITECTURE §Core data model never define; an unrated source gets 0.2 (`EVENT_MODEL`'s "single unknown blog/social post"), never a default 0.9.
+- "Independent sources" = distinct `source` names in v1 · because `EVENT_MODEL`'s trust table lists OSV and GHSA as two separate 0.9 sources and v1 has no actual mirror pair to group.
+- `canonical_event.introduced`/`.fixed` mirror a single range only, NULL when there are several · because a flat pair cannot hold a set and storing only the first would make the column lie to P1-10; `subject jsonb` is authoritative.
+- The §8a reconcile is driven from `canonical_event`, not `kev_entry` · because Rudra's constraint is that P1-4's `KevStore` is unchanged, and its `upsert`/`get` Protocol cannot answer "which CVEs were added since T".
+- `dedup_fingerprint.root` is resolved through the union-find on read rather than rewritten on merge · because a merge cannot cheaply find every fingerprint row pointing at the losing root.
+- A cluster merge keeps the **oldest** event's id (`first_seen_at`, then `event_id`) and retires the rest · because downstream work is keyed on `event_id` (ADR-005 hashes it into the delivery key), so the survivor must be the event those parts already know about; "whichever root union-by-rank picked" is not a fact about the world.
+- `merged_roots` = "a root that pre-existed this report and is no longer its own parent", not "the root each `link` retired" · because the latter reports brand-new nodes as merged clusters and, after a *refused* union, reports the surviving rival as merged — which would have the worker delete the live event the conflict guard exists to keep separate.
+- `PostgresCanonicalEventStore.save` deletes any row holding the same `id` under another `root` before upserting · because `id` is the primary key and `root` only UNIQUE, so a survivor moving root collides on the PK where `ON CONFLICT (root)` cannot see it.
