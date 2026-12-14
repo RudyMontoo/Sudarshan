@@ -6,6 +6,7 @@ runner, the keys, the stores' logic — is always the real thing.
 
 from __future__ import annotations
 
+import gzip
 import io
 import json
 import zipfile
@@ -327,3 +328,80 @@ class FakeAdvisoriesSource:
         if not queue:
             return AdvisoriesPage(body=b"[]", next_after=None)
         return queue.pop(0)
+
+
+# ---------------------------------------------------------------------------
+# P1-4 (CISA KEV lookup, SM-1 / PROP-008)
+# ---------------------------------------------------------------------------
+
+KEV_FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "kev"
+
+
+def kev_record(name: str) -> dict[str, Any]:
+    """One recorded CISA KEV entry from `tests/fixtures/kev/` — a real, public CVE."""
+    with (KEV_FIXTURES / name).open() as handle:
+        loaded: dict[str, Any] = json.load(handle)
+    return loaded
+
+
+def kev_catalog(
+    *entries: Mapping[str, Any], catalog_version: str = "2026.12.14"
+) -> bytes:
+    """The envelope `fetch_catalog` parses: `catalogVersion` + `vulnerabilities`."""
+    return json.dumps(
+        {
+            "title": "CISA Catalog of Known Exploited Vulnerabilities",
+            "catalogVersion": catalog_version,
+            "dateReleased": "2026-12-14T00:00:00.0000Z",
+            "count": len(entries),
+            "vulnerabilities": list(entries),
+        }
+    ).encode()
+
+
+class FakeKevSource:
+    """Satisfies `KevSource`: one scripted catalog body, or raises what a test
+    scripts."""
+
+    def __init__(self, *, body: bytes = b"", raises: Exception | None = None) -> None:
+        self._body = body
+        self._raises = raises
+        self.calls = 0
+
+    def fetch(self) -> bytes:
+        self.calls += 1
+        if self._raises is not None:
+            raise self._raises
+        return self._body
+
+
+# ---------------------------------------------------------------------------
+# P1-4 (EPSS lookup, SM-2)
+# ---------------------------------------------------------------------------
+
+EPSS_FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "epss"
+
+
+def epss_csv(name: str = "epss_scores-sample.csv") -> bytes:
+    """One recorded EPSS bulk-file body from `tests/fixtures/epss/`, uncompressed."""
+    return (EPSS_FIXTURES / name).read_bytes()
+
+
+def gzipped(content: bytes) -> bytes:
+    """What the real `epss_scores-current.csv.gz` response body looks like."""
+    return gzip.compress(content)
+
+
+class FakeEpssSource:
+    """Satisfies `EpssSource`: one scripted (already-gzipped) body, or raises."""
+
+    def __init__(self, *, body: bytes = b"", raises: Exception | None = None) -> None:
+        self._body = body
+        self._raises = raises
+        self.calls = 0
+
+    def fetch(self) -> bytes:
+        self.calls += 1
+        if self._raises is not None:
+            raise self._raises
+        return self._body

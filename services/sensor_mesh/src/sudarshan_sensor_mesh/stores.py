@@ -8,8 +8,10 @@ Postgres, and drift between the fake and the real store is a mypy error (see
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Protocol
 
+from pydantic import BaseModel
 from sudarshan_common.db import SchemaConnection
 
 from sudarshan_sensor_mesh.collectors.base import Cursor
@@ -144,3 +146,113 @@ class PostgresRawSeenStore:
             (source, source_id, content_hash),
         )
         self._conn.commit()
+
+
+class KevEntry(BaseModel):
+    """One `kev_entry` row (spec 01 §Tables, PROP-008): CISA KEV's own list.
+
+    Lives here, not `sudarshan_common.models`, because it is not part of the frozen
+    event model (F0-8) — CISA KEV is not a `Collector` and this is never a `RawReport`.
+    Defined in `stores.py` rather than `collectors/cisa_kev.py` so that module can stay
+    above `ingest`/`stores` in the import graph the way `osv.py`/`ghsa.py` already do
+    (`registry.py`'s docstring), without `stores.py` reaching back up to import it.
+    """
+
+    cve_id: str
+    vendor_project: str
+    product: str
+    vulnerability_name: str
+    date_added: date
+    due_date: date
+    known_ransomware_campaign_use: str
+    short_description: str
+    cwes: list[str] = []
+
+
+class KevStore(Protocol):
+    """`kev_entry(cve_id PK, …)` (spec 01 §Tables, PROP-008).
+
+    Consulted by alias (`cve_id`), not by content hash like `RawSeenStore` — CISA KEV
+    has no `content_hash` concept, only "is this CVE currently listed".
+    """
+
+    def upsert(self, entry: KevEntry) -> None: ...
+    def get(self, cve_id: str) -> KevEntry | None: ...
+
+
+class InMemoryKevStore:
+    """`KevStore` for unit tests."""
+
+    def __init__(self) -> None:
+        self._rows: dict[str, KevEntry] = {}
+
+    def upsert(self, entry: KevEntry) -> None:
+        self._rows[entry.cve_id] = entry
+
+    def get(self, cve_id: str) -> KevEntry | None:
+        return self._rows.get(cve_id)
+
+
+class PostgresKevStore:
+    """`KevStore` over `kev_entry`.
+
+    `added_at` is set once, by the column's own `DEFAULT now()`, and this statement
+    never touches it again; `updated_at` moves on every upsert, including a re-poll that
+    changes nothing else — so P1-5 can tell "first seen" from "last confirmed still
+    listed" (Rudra's instruction, P1-4 task log §7).
+    """
+
+    def __init__(self, conn: SchemaConnection) -> None:
+        self._conn = conn
+
+    def upsert(self, entry: KevEntry) -> None:
+        self._conn.execute(
+            "INSERT INTO kev_entry (cve_id, vendor_project, product, "
+            "vulnerability_name, date_added, due_date, known_ransomware_campaign_use, "
+            "short_description, cwes, updated_at) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, now()) "
+            "ON CONFLICT (cve_id) DO UPDATE SET "
+            "vendor_project = EXCLUDED.vendor_project, "
+            "product = EXCLUDED.product, "
+            "vulnerability_name = EXCLUDED.vulnerability_name, "
+            "date_added = EXCLUDED.date_added, "
+            "due_date = EXCLUDED.due_date, "
+            "known_ransomware_campaign_use = EXCLUDED.known_ransomware_campaign_use, "
+            "short_description = EXCLUDED.short_description, "
+            "cwes = EXCLUDED.cwes, "
+            "updated_at = EXCLUDED.updated_at",
+            (
+                entry.cve_id,
+                entry.vendor_project,
+                entry.product,
+                entry.vulnerability_name,
+                entry.date_added,
+                entry.due_date,
+                entry.known_ransomware_campaign_use,
+                entry.short_description,
+                entry.cwes,
+            ),
+        )
+        self._conn.commit()
+
+    def get(self, cve_id: str) -> KevEntry | None:
+        rows = self._conn.execute(
+            "SELECT cve_id, vendor_project, product, vulnerability_name, date_added, "
+            "due_date, known_ransomware_campaign_use, short_description, cwes "
+            "FROM kev_entry WHERE cve_id = %s",
+            (cve_id,),
+        ).fetchall()
+        if not rows:
+            return None
+        row = rows[0]
+        return KevEntry(
+            cve_id=row[0],
+            vendor_project=row[1],
+            product=row[2],
+            vulnerability_name=row[3],
+            date_added=row[4],
+            due_date=row[5],
+            known_ransomware_campaign_use=row[6],
+            short_description=row[7],
+            cwes=list(row[8] or []),
+        )

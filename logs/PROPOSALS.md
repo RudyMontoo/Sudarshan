@@ -449,3 +449,86 @@ batch, never moves backwards; the reviewed and malware watermarks advance indepe
 Rudra's answer: **approved** — 2026-12-14, in the P1-3 session: reword SM-1's GHSA clause
 and the §Interfaces cursor sentence in this task, exactly as PROP-005 and PROP-006 were
 handled in P1-1 and P1-2.
+
+---
+
+## PROP-008 · SM-1's CISA KEV "collector" isn't `Collector`-shaped; it's a persisted lookup, and needs its own table
+Status: approved — 2026-12-14, in the P1-4 session
+Raised: 2026-12-14 by session 7f176368-cb89-4bda-90d5-96706e3e6d3f during P1-4
+
+Problem:
+Spec 01 §Requirements lists SM-1's v1 collectors as "OSV (…), GHSA (…), CISA KEV (JSON
+feed). Each has `base_trust` and schedule" — reading as three peers, each implementing
+the `Collector` Protocol (`fetch() -> Iterator[RawReport]`, `cursor_after()`) and
+publishing to `events.raw`, the same way `OsvCollector`/`GhsaCollector` do. CISA KEV's
+catalog entries (`cveID`, `vendorProject`, `product`, `vulnerabilityName`, `dateAdded`,
+`dueDate`, `knownRansomwareCampaignUse`, `shortDescription`, `notes`, `cwes[]` — confirmed
+`WebFetch` against the live catalog JSON, approved by Rudra, this session) carry **no
+package-registry name or ecosystem** — `vendorProject`/`product` are free-text vendor
+names ("Vite"), not `pypi`/`npm`/… identifiers. `RawReport.subject` is a required,
+frozen discriminated union (`PackageSubject | DomainSubject | VendorSubject |
+RegulationSubject | SanctionsSubject`, F0-8), and v1's only event types
+(`vulnerability`, `malicious_package`) are both package-subject shaped. There is no
+"CVE-only, no known package" `Subject` member, so a `KevCollector.fetch()` cannot yield
+a `RawReport` the way OSV/GHSA do without either inventing a bogus subject (silently
+wrong) or refusing every entry (defeats the purpose).
+
+Evidence (test, metric, doc link):
+- `WebFetch` of `https://www.cisa.gov/sites/default/files/feeds/known_exploited_
+  vulnerabilities.json` (this session, Rudra's approval): top-level `title`,
+  `catalogVersion`, `dateReleased`, `count`, `vulnerabilities[]`; entry fields as listed
+  above. No package/ecosystem field anywhere in the entry.
+- `docs/EVENT_MODEL.md` §Subject: the five-member union, none of which fits "a CVE with
+  no known affected package".
+
+Proposed change:
+1. CISA KEV is not a `Collector` and does not publish to `events.raw`. It is a
+   **persisted lookup of exploited CVEs** — its own module
+   (`services/sensor_mesh/collectors/cisa_kev.py`), polled on its own 1 h schedule, that
+   fetches the catalog, dead-letters unparseable entries (same pattern as OSV/GHSA), and
+   upserts the rest into a new table. SM-5's dedup worker (P1-5) consults this table by
+   alias (`cveID`) when building/updating a `CanonicalEvent`, to set `exploited=true` and
+   route to the critical lane (SM-7) — **including upgrading an event that already
+   exists** if KEV adds the CVE later than OSV/GHSA first reported it (Rudra's explicit
+   instruction, this session; recorded as a requirement for P1-5 in
+   `logs/work/2026-12-14_P1-4.md` §8a, not yet a spec line because P1-5 hasn't started).
+2. New table, added to spec 01 §Interfaces → Tables:
+   ```sql
+   CREATE TABLE kev_entry (
+       cve_id text PRIMARY KEY,
+       vendor_project text NOT NULL,
+       product text NOT NULL,
+       vulnerability_name text NOT NULL,
+       date_added date NOT NULL,
+       due_date date NOT NULL,
+       known_ransomware_campaign_use text NOT NULL,
+       short_description text NOT NULL,
+       cwes text[] NOT NULL DEFAULT '{}',
+       added_at timestamptz NOT NULL
+   );
+   ```
+   Its own poll cursor (catalogVersion / newest `dateAdded` seen) uses the existing,
+   already-frozen `collector_cursor` table under `name='cisa_kev'` — no schema change
+   there.
+3. Reword SM-1's CISA KEV clause to read: "CISA KEV (JSON feed; not a `Collector` —
+   persisted to `kev_entry`, consulted by alias when SM-5 builds or updates a
+   `CanonicalEvent`)."
+
+Nothing else changes: not GHSA's or OSV's clauses, not a topic, not the Reasoner output
+schema, not an ADR.
+
+Impact on other parts:
+P1-5 (SM-5 dedup worker) gains one more concrete requirement: read `kev_entry` by alias
+and upgrade an existing `CanonicalEvent` to `exploited=true` / critical lane, not only
+set it on brand-new events. Nothing else downstream changes — `events.raw`'s schema and
+OSV/GHSA's behaviour are untouched.
+
+How it would be tested:
+`tests/services/sensor_mesh/test_kev_lookup.py` (fixtures in `tests/fixtures/kev/`):
+catalog parses into `kev_entry` rows; a malformed entry is dead-lettered and iteration
+continues; `cursor_after` tracks the newest `dateAdded` seen and never moves backwards;
+an unchanged `catalogVersion` with no new `dateAdded` yields nothing to upsert; a 5xx/
+rate-limit raises `SourceUnavailable` and the cursor does not advance.
+
+Rudra's answer: **approved** — 2026-12-14, in the P1-4 session: add the `kev_entry`
+table and reword SM-1's CISA KEV clause as proposed.
