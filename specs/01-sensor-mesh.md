@@ -25,7 +25,7 @@ class Collector(Protocol):
     def cursor_after(self, previous: Cursor) -> Cursor: ...   # PROP-005 (P1-1)
 ```
 - Cursor persisted in `collector_cursor(name PK, cursor jsonb, updated_at)`; written **after** the batch is published (at-least-once; dedup makes it safe).
-- `Cursor` is an opaque per-source JSON object, and `cursor_after` is how a collector names its new position — the runner cannot infer one, because the v1 sources disagree about what "since" means (OSV a modified-since timestamp, GHSA a REST `Link` page cursor, CISA KEV a `catalogVersion`). PROP-005, approved 2026-12-09.
+- `Cursor` is an opaque per-source JSON object, and `cursor_after` is how a collector names its new position — the runner cannot infer one, because the v1 sources disagree about what "since" means (OSV a modified-since timestamp, GHSA an `updated_at` watermark — a `Link` `rel="next"` cursor still pages through one poll's own result set, but is never the persisted cursor, PROP-007 — CISA KEV a `catalogVersion`). PROP-005, approved 2026-12-09.
 - Raw payload stored in object storage at `raw/{source}/{yyyy}/{mm}/{dd}/{source_id}.json`; `RawReport.raw_uri` points to it.
 
 ### Topics (Redpanda)
@@ -47,7 +47,7 @@ CREATE TABLE collector_cursor (name text PRIMARY KEY, cursor jsonb, updated_at t
 ```
 
 ## Requirements
-- SM-1 v1 collectors: OSV (the published daily exports, `<ECOSYSTEM>/all.zip`, filtered on each record's `modified`; `/v1/querybatch` for package-keyed lookups once the twin's index exists — PROP-006, approved 2026-12-09), GHSA (GitHub REST `GET /advisories`), CISA KEV (JSON feed). Each has `base_trust` and schedule (OSV/GHSA 5 min, KEV 1 h).
+- SM-1 v1 collectors: OSV (the published daily exports, `<ECOSYSTEM>/all.zip`, filtered on each record's `modified`; `/v1/querybatch` for package-keyed lookups once the twin's index exists — PROP-006, approved 2026-12-09), GHSA (GitHub REST `GET /advisories`, `sort=updated&direction=asc`, filtered on each record's own `updated_at` against the stored watermark, one watermark per `type` fetched — PROP-007, approved 2026-12-14), CISA KEV (JSON feed). Each has `base_trust` and schedule (OSV/GHSA 5 min, KEV 1 h).
 - SM-2 EPSS enrichment: daily score per CVE stored on the canonical event (`epss`, `epss_percentile`); not a source of events.
 - SM-3 Raw reports published to `events.raw`, keyed by subject so one package's reports stay ordered in one partition.
 - SM-4 Idempotent ingest: `(source, source_id, content_hash)` already in `raw_seen` → drop silently.

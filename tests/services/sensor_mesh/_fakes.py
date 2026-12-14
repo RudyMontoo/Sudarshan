@@ -24,6 +24,7 @@ from sudarshan_common.models import (
     VersionRange,
 )
 from sudarshan_sensor_mesh.collectors.base import Cursor
+from sudarshan_sensor_mesh.github import AdvisoriesPage
 
 # `PackageSubject.ecosystem` is a Literal, so the fixture's parameter is too — a typo'd
 # ecosystem is then a type error here rather than a pydantic error at run time.
@@ -273,3 +274,56 @@ class FakeZipSource:
         if self._default is not None:
             return self._default
         return osv_zip({})
+
+
+# ---------------------------------------------------------------------------
+# P1-3 (GHSA collector, SM-1)
+# ---------------------------------------------------------------------------
+
+GHSA_FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "ghsa"
+
+
+def ghsa_record(name: str) -> dict[str, Any]:
+    """One recorded GHSA record from `tests/fixtures/ghsa/` (spec 01 §Test plan)."""
+    with (GHSA_FIXTURES / name).open() as handle:
+        loaded: dict[str, Any] = json.load(handle)
+    return loaded
+
+
+def ghsa_page(
+    *records: Mapping[str, Any], next_after: str | None = None
+) -> AdvisoriesPage:
+    """One `GET /advisories` page: raw JSON bytes, as `AdvisoriesSource.fetch`
+    returns."""
+    return AdvisoriesPage(
+        body=json.dumps(list(records)).encode(), next_after=next_after
+    )
+
+
+class FakeAdvisoriesSource:
+    """Satisfies `AdvisoriesSource`: scripted pages per `type`, or raises what a test
+    scripts.
+
+    Only the *network* is faked; the JSON bytes and the paging are handled exactly as
+    `HttpAdvisoriesSource` would hand them over, so the collector's parsing is never
+    stubbed out.
+    """
+
+    def __init__(
+        self,
+        *,
+        pages: Mapping[str, Sequence[AdvisoriesPage]] | None = None,
+        raises: Exception | None = None,
+    ) -> None:
+        self._pages = {key: list(value) for key, value in (pages or {}).items()}
+        self._raises = raises
+        self.calls: list[tuple[dict[str, str], str | None]] = []
+
+    def fetch(self, *, params: Mapping[str, str], after: str | None) -> AdvisoriesPage:
+        self.calls.append((dict(params), after))
+        if self._raises is not None:
+            raise self._raises
+        queue = self._pages.get(params.get("type", ""), [])
+        if not queue:
+            return AdvisoriesPage(body=b"[]", next_after=None)
+        return queue.pop(0)
