@@ -8,7 +8,8 @@ Turn each canonical event into the smallest set of `(event, repo)` work items, r
 ## Interfaces
 - Consumes `events.canonical.critical` (always first) and `events.canonical.normal`.
 - Produces `work.bump` (template fix, no LLM), `work.judge` (needs the Reasoner), `work.notice` (v2/v3 non-code events: outage, ownership, regulation → straight to Delivery as an issue draft after Shield).
-- Stores `match(event_id, event_version, repo_id, manifests text[], installed text[], reachability text, rank real, route text, PRIMARY KEY(event_id, event_version, repo_id))`.
+- Stores `match(event_id, event_version, repo_id, manifests text[], installed text[], reachability text, rank real, route text, item jsonb NOT NULL, PRIMARY KEY(event_id, event_version, repo_id))`.
+  `item` holds the work item exactly as published (PROP-013, approved 2026-12-15): FI-8 makes this row the record a replay is answered from, and the declared columns cannot hold `lane`, `fixed`, `bump_kind`, `call_sites[]` or FI-3's `pinned`. Re-deriving them would re-read a twin that DT-2 rewrites on every push, so the same key could republish a different item.
 
 Work item payload:
 ```json
@@ -22,7 +23,7 @@ Work item payload:
 - FI-2 Version check with ecosystem rules (ADR-003): `packaging.specifiers`/`Version` for PyPI, `semver` (node-semver semantics) for npm. **Never** string compare. Pre-releases follow each ecosystem's rules.
 - FI-3 Unpinned dependency (range only) → treat as affected if any allowed version is affected; mark `pinned=false`.
 - FI-4 Reachability: `proven` (call site uses a symbol named in the advisory), `not_reachable` (advisory names symbols, none used), `unknown` (advisory names no symbol, or language unsupported). `not_reachable` is still delivered as a low-priority issue, never dropped silently.
-- FI-5 Rank score = weights over: on KEV (1.0), EPSS percentile, severity, reachability (`proven` > `unknown` > `not_reachable`), runtime vs dev scope, trust. Weights in config; recorded per item.
+- FI-5 Rank score = weights over: on KEV (1.0), `epss` (the raw probability on the canonical event — PROP-010, approved 2026-12-15: there is no `epss_percentile` field, and SM-7 / ADR-004 / `docs/EVENT_MODEL.md` §Lanes already route on the raw value), severity, reachability (`proven` > `unknown` > `not_reachable`), runtime vs dev scope, trust. Weights in config (`SUDARSHAN_FILTER_WEIGHT_*`); recorded per item.
 - FI-6 Route: fixed version exists and bump is patch/minor and reachability ≠ needs-code-change → `work.bump`. Major bump, no fix, or advisory needs a code change → `work.judge`. Non-code event types → `work.notice`.
 - FI-7 Group per `(event, repo)`: one item lists all affected manifests.
 - FI-8 Idempotent on `(event_id, event_version, repo_id)`; a newer event version supersedes older items.
