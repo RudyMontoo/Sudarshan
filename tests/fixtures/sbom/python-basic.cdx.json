@@ -1,0 +1,89 @@
+{
+  "_comment": "HAND-WRITTEN from the docs, NOT recorded syft output. See README.md in this directory. P1-7, 2026-12-14. Shape: a repo with requirements.txt and NO lockfile (so every row is pinned=false), one transitive edge, one vendored copy, and a name that PEP 503 has to fix.",
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:5f7a1b3c-0000-4000-8000-00000000f1a7",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-14T09:00:00Z",
+    "tools": {
+      "components": [
+        { "type": "application", "author": "anchore", "name": "syft", "version": "1.0.0" }
+      ]
+    },
+    "component": {
+      "bom-ref": "f0000000000000ff",
+      "type": "file",
+      "name": "tests/fixtures/repos/python-basic"
+    }
+  },
+  "components": [
+    {
+      "bom-ref": "pkg:pypi/pyyaml@5.3.1?package-id=aaaa000000000001",
+      "type": "library",
+      "name": "PyYAML",
+      "version": "5.3.1",
+      "purl": "pkg:pypi/pyyaml@5.3.1",
+      "properties": [
+        { "name": "syft:package:foundBy", "value": "python-installed-package-cataloger" },
+        { "name": "syft:package:type", "value": "python" },
+        { "name": "syft:package:language", "value": "python" },
+        { "name": "syft:location:0:realPath", "value": "/requirements.txt" }
+      ]
+    },
+    {
+      "bom-ref": "pkg:pypi/requests@2.25.0?package-id=aaaa000000000002",
+      "type": "library",
+      "name": "requests",
+      "version": "2.25.0",
+      "purl": "pkg:pypi/requests@2.25.0",
+      "properties": [
+        { "name": "syft:package:type", "value": "python" },
+        { "name": "syft:location:0:realPath", "value": "/requirements.txt" }
+      ]
+    },
+    {
+      "bom-ref": "pkg:pypi/urllib3@1.26.2?package-id=aaaa000000000003",
+      "type": "library",
+      "name": "urllib3",
+      "version": "1.26.2",
+      "purl": "pkg:pypi/urllib3@1.26.2",
+      "properties": [
+        { "name": "syft:package:type", "value": "python" },
+        { "name": "syft:location:0:realPath", "value": "/requirements.txt" }
+      ]
+    },
+    {
+      "bom-ref": "pkg:pypi/six@1.10.0?package-id=aaaa000000000004",
+      "type": "library",
+      "name": "six",
+      "version": "1.10.0",
+      "purl": "pkg:pypi/six@1.10.0",
+      "properties": [
+        { "name": "syft:package:type", "value": "python" },
+        { "name": "syft:location:0:realPath", "value": "/vendor/six/setup.py" }
+      ]
+    },
+    {
+      "bom-ref": "pkg:pypi/zope.interface@5.1.0?package-id=aaaa000000000005",
+      "type": "library",
+      "name": "zope.interface",
+      "version": "5.1.0",
+      "purl": "pkg:pypi/zope.interface@5.1.0",
+      "properties": [
+        { "name": "syft:package:type", "value": "python" },
+        { "name": "syft:location:0:realPath", "value": "/requirements.txt" }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "pkg:pypi/requests@2.25.0?package-id=aaaa000000000002",
+      "dependsOn": ["pkg:pypi/urllib3@1.26.2?package-id=aaaa000000000003"]
+    },
+    {
+      "ref": "pkg:pypi/urllib3@1.26.2?package-id=aaaa000000000003",
+      "dependsOn": []
+    }
+  ]
+}

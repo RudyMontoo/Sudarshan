@@ -774,3 +774,93 @@ retires a `CanonicalEvent` id and has the same problem — nothing on the lane t
 tell Delivery that an id was superseded, so the merge is announced on `review.queue` and
 closed by hand. If this proposal is approved, add `superseded_by: UUID | None` alongside
 `withdrawn` in the same change and both cases are covered.
+
+---
+
+## PROP-012 · The twin's snapshot needs two columns and one table that no spec declares
+Status: approved — 2026-12-14, in the P1-7 session
+Raised: 2026-12-14 by session e42760ad-7db8-459e-85af-a21800501aef during P1-7
+
+Problem:
+Two of P1-7's requirements name facts and behaviour the frozen schema has nowhere to put.
+
+**(a) `pinned` and `vendored` have no column.** `specs/02-digital-twin.md` §Edge cases
+requires "Lockfile missing → versions from manifest ranges flagged `pinned=false`
+(filters treat as 'possibly affected')" and "Monorepo with 30 manifests and vendored code
+(`vendor/`, `third_party/` marked `vendored=true`)". §Tables grants `dependency` only
+three new columns — "dependency gains: direct boolean, scope text, purl text" — and
+`docs/ARCHITECTURE.md` §Core data model declares it with five. Both flags are per-row
+facts about a dependency, so neither can be derived later: whether a lockfile existed and
+whether a path was vendored are known **only** inside the snapshot that read the repo.
+This is the same shape of gap as PROP-011 (a required flag with no field).
+
+**(b) "enqueue snapshot" names a queue that does not exist.**
+`specs/02-digital-twin.md:19` defines `POST /webhooks/github` as "push events
+(HMAC-verified) → **enqueue snapshot**", and DT-1 requires an initial full snapshot on
+register. But `docs/ARCHITECTURE.md:61` gives the twin **no** output topic ("—"), so
+there is no event-log queue to enqueue onto, and no spec declares a queue table. A
+snapshot is a clone plus a Syft run — minutes, per the 10-minute timeout in §Edge cases —
+so it cannot run inside the webhook request: GitHub's delivery would time out, and a
+failed delivery is not retried on its own.
+
+Evidence (test, metric, doc link):
+- `specs/02-digital-twin.md:57,59` — the two edge cases naming `pinned=false` and
+  `vendored=true`; `specs/02-digital-twin.md:36` — the `dependency` column list that has
+  neither; `docs/ARCHITECTURE.md:87-95` — the frozen five-column table.
+- `specs/03-filters.md` FI-1 is the consumer: "possibly affected" needs `pinned`.
+- `specs/02-digital-twin.md:19,41` — "enqueue snapshot" and DT-1's initial snapshot;
+  `docs/ARCHITECTURE.md:61` — the twin row with "—" where every other part has topics.
+- `specs/02-digital-twin.md:61` — "Webhook replay / out-of-order pushes → only newer
+  commit wins (compare commit timestamps)" needs the pushed commit's timestamp to be
+  *stored* somewhere between the webhook and the snapshot; nothing holds it today.
+- `specs/02-digital-twin.md:63` — "snapshot times out at 10 min, marked stale, alert"
+  confirms a snapshot is a background job, not a request handler.
+- Rudra chose the queue-table option in this session (2026-12-14), which is why it is
+  written up here rather than guessed.
+
+Proposed change:
+Two additions to `specs/02-digital-twin.md` §Tables, and nothing else — no new topic, no
+new service, no payload change, so the frozen workflow and every other part are untouched.
+
+```sql
+-- (a) dependency gains two more flags, alongside direct/scope/purl
+--     pinned   false when the version came from a manifest range, no lockfile (FI-1)
+--     vendored true for paths under vendor/ or third_party/
+-- (b) the queue the webhook enqueues onto
+CREATE TABLE snapshot_queue (
+  repo_id      uuid NOT NULL,
+  commit       text NOT NULL,
+  committed_at timestamptz,            -- the push's commit timestamp (§Edge cases)
+  state        text NOT NULL,          -- queued | running | done | failed
+  attempts     int NOT NULL DEFAULT 0,
+  enqueued_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (repo_id, commit)
+);
+```
+
+`pinned` and `vendored` both default to the safe value (`pinned` defaults false only when
+the extractor says so; the column itself is `NOT NULL DEFAULT true` so an existing row
+cannot become silently unpinned). The PK `(repo_id, commit)` is what makes DT-8
+idempotency a database constraint rather than a convention: the same push delivered twice
+cannot enqueue two snapshots, which is exactly the "webhook replay" edge case.
+
+Impact on other parts:
+- Filters (FI-1) gains the `pinned` flag it already assumes and the `vendored` flag that
+  keeps a vendored copy from being reported as a live dependency.
+- No other part reads `snapshot_queue`; it is internal to the twin, like `schema_version`
+  is internal to the schema applier.
+- `docs/ARCHITECTURE.md` §Core data model's `dependency` block stays as written; spec 02
+  already declares its additions by reference ("additions to `docs/ARCHITECTURE.md`"), so
+  only spec 02 changes.
+
+How it would be tested:
+`tests/services/twin/test_snapshot.py`: a repo with a lockfile yields `pinned=true`, the
+same repo with the lockfile removed yields `pinned=false` for the same packages; a package
+found under `vendor/` yields `vendored=true` and one outside it `false`.
+`test_webhook.py`: the same delivery twice leaves one `snapshot_queue` row (DT-8); a push
+whose `committed_at` is older than the repo's `last_snapshot_at` commit is not enqueued.
+`tests/test_db_schema.py`: the new migration applies once and is recorded.
+
+Rudra's answer: **approved** — 2026-12-14, in the P1-7 session: both `dependency` columns
+and `snapshot_queue` with `PRIMARY KEY (repo_id, commit)`; edit spec 02 and add migrations
+006–008 in this task, so the spec matches the code (the PROP-005 precedent).

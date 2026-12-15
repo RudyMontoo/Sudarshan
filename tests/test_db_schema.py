@@ -282,6 +282,9 @@ def test_the_repo_schema_directory_is_valid() -> None:
         "003_kev_entry.sql",
         "004_dedup.sql",
         "005_canonical_event.sql",
+        "006_repo.sql",
+        "007_dependency.sql",
+        "008_snapshot_queue.sql",
     ]
 
 
@@ -307,6 +310,27 @@ def test_the_shipped_ddl_matches_the_tables_spec_01_declares() -> None:
     )
     assert "create table if not exists collector_cursor" in text
     assert "create table if not exists raw_seen" in text
+
+
+def test_dt1_the_shipped_ddl_matches_the_tables_spec_02_declares() -> None:
+    """Spec 02 §Tables writes the twin's tables out; the DDL is copied, not invented.
+
+    `snapshot_queue` and `dependency`'s `pinned`/`vendored` are PROP-012 (approved
+    2026-12-14), which is why they are in spec 02 to be copied from.
+    """
+    text = "\n".join(
+        f.path.read_text(encoding="utf-8").lower() for f in schema_files(SCHEMA_DIR)
+    )
+    for table in ("repo", "owner", "dependency", "snapshot_queue"):
+        assert f"create table if not exists {table}" in text
+    # ADR-002 / DT-6: the inverted index is the whole point of the dependency table.
+    assert "create index if not exists dependency_by_package" in text
+    assert "on dependency (ecosystem, package)" in text
+    # PROP-012's two columns, with the safe defaults the proposal promised.
+    assert "pinned        boolean not null default true" in text
+    assert "vendored      boolean not null default false" in text
+    # DT-8's replay guard is a constraint, not a convention.
+    assert "primary key (repo_id, commit)" in text
     assert "create table if not exists kev_entry" in text
     assert "primary key (source, source_id, content_hash)" in text
     for column in ("name text primary key", "cursor jsonb", "updated_at timestamptz"):

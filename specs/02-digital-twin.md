@@ -27,7 +27,19 @@ For every registered repo, know — fresh on each commit — what it depends on 
 CREATE TABLE repo (id uuid PRIMARY KEY, url text UNIQUE, default_branch text, service_name text,
                    last_commit text, last_snapshot_at timestamptz, test_command text, residency text);
 CREATE TABLE owner (repo_id uuid, path_glob text, owners text[], PRIMARY KEY (repo_id, path_glob));
--- dependency gains: direct boolean, scope text ('runtime'|'dev'), purl text
+-- dependency gains: direct boolean, scope text ('runtime'|'dev'), purl text,
+--                    pinned boolean, vendored boolean   (PROP-012, approved 2026-12-14)
+--   pinned=false   the version came from a manifest range because no lockfile was found;
+--                  FI-1 treats it as "possibly affected" (§Edge cases).
+--   vendored=true  the component was found under vendor/ or third_party/ (§Edge cases).
+-- The queue `POST /webhooks/github` enqueues onto, and DT-1's initial snapshot (PROP-012):
+-- the twin has no output topic, and a snapshot is a clone plus a Syft run, so it cannot
+-- run inside the webhook request. PRIMARY KEY (repo_id, commit) is what makes DT-8's
+-- "webhook replay" edge case a database constraint rather than a convention.
+CREATE TABLE snapshot_queue (repo_id uuid NOT NULL, commit text NOT NULL,
+                   committed_at timestamptz, state text NOT NULL, -- queued|running|done|failed
+                   attempts int NOT NULL DEFAULT 0, enqueued_at timestamptz NOT NULL DEFAULT now(),
+                   PRIMARY KEY (repo_id, commit));
 CREATE TABLE external_ref (repo_id uuid, kind text, value text, file text, line int);   -- v2: kind = domain|url|ip
 CREATE TABLE infra_fact (repo_id uuid, kind text, key text, value text, file text, line int); -- v2: base_image|k8s_image|tf_provider|tf_region
 CREATE TABLE vendor_use (repo_id uuid, vendor text, evidence text, file text, line int); -- v2
