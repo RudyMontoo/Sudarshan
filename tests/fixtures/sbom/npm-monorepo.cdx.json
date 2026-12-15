@@ -1,0 +1,91 @@
+{
+  "_comment": "HAND-WRITTEN from the docs, NOT recorded syft output. See README.md in this directory. P1-7, 2026-12-14. Shape: two lockfiles (so pinned=true) carrying the SAME package at DIFFERENT versions (spec 02 §Edge cases, two rows), a scoped name, a case-sensitive name, a transitive edge, and a third_party/ copy. This is the DEFAULT syft run, so it has no dev dependencies at all — that is syft's documented default, not an omission.",
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:5f7a1b3c-0000-4000-8000-00000000f1a8",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-14T09:00:00Z",
+    "component": {
+      "bom-ref": "f0000000000000fe",
+      "type": "file",
+      "name": "tests/fixtures/repos/npm-monorepo"
+    }
+  },
+  "components": [
+    {
+      "bom-ref": "pkg:npm/semver@7.5.4?package-id=bbbb000000000001",
+      "type": "library",
+      "name": "semver",
+      "version": "7.5.4",
+      "purl": "pkg:npm/semver@7.5.4",
+      "properties": [
+        { "name": "syft:package:type", "value": "npm" },
+        { "name": "syft:package:language", "value": "javascript" },
+        { "name": "syft:location:0:realPath", "value": "/services/a/package-lock.json" }
+      ]
+    },
+    {
+      "bom-ref": "pkg:npm/semver@6.3.0?package-id=bbbb000000000002",
+      "type": "library",
+      "name": "semver",
+      "version": "6.3.0",
+      "purl": "pkg:npm/semver@6.3.0",
+      "properties": [
+        { "name": "syft:package:type", "value": "npm" },
+        { "name": "syft:location:0:realPath", "value": "/services/b/package-lock.json" }
+      ]
+    },
+    {
+      "bom-ref": "pkg:npm/%40babel/core@7.23.0?package-id=bbbb000000000003",
+      "type": "library",
+      "group": "@babel",
+      "name": "core",
+      "version": "7.23.0",
+      "purl": "pkg:npm/%40babel/core@7.23.0",
+      "properties": [
+        { "name": "syft:package:type", "value": "npm" },
+        { "name": "syft:location:0:realPath", "value": "/services/a/package-lock.json" }
+      ]
+    },
+    {
+      "bom-ref": "pkg:npm/JSONStream@1.3.5?package-id=bbbb000000000004",
+      "type": "library",
+      "name": "JSONStream",
+      "version": "1.3.5",
+      "purl": "pkg:npm/JSONStream@1.3.5",
+      "properties": [
+        { "name": "syft:package:type", "value": "npm" },
+        { "name": "syft:location:0:realPath", "value": "/services/a/package-lock.json" }
+      ]
+    },
+    {
+      "bom-ref": "pkg:npm/jsonparse@1.3.1?package-id=bbbb000000000005",
+      "type": "library",
+      "name": "jsonparse",
+      "version": "1.3.1",
+      "purl": "pkg:npm/jsonparse@1.3.1",
+      "properties": [
+        { "name": "syft:package:type", "value": "npm" },
+        { "name": "syft:location:0:realPath", "value": "/services/a/package-lock.json" }
+      ]
+    },
+    {
+      "bom-ref": "pkg:npm/left-pad@1.3.0?package-id=bbbb000000000006",
+      "type": "library",
+      "name": "left-pad",
+      "version": "1.3.0",
+      "purl": "pkg:npm/left-pad@1.3.0",
+      "properties": [
+        { "name": "syft:package:type", "value": "npm" },
+        { "name": "syft:location:0:realPath", "value": "/third_party/left-pad/package.json" }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "pkg:npm/JSONStream@1.3.5?package-id=bbbb000000000004",
+      "dependsOn": ["pkg:npm/jsonparse@1.3.1?package-id=bbbb000000000005"]
+    }
+  ]
+}

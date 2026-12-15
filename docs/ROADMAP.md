@@ -28,8 +28,8 @@ Each phase ends with a **gate**. Don't start the next phase until the gate passe
 - [x] P1-2 OSV collector + backfill CLI (SM-1, SM-13)
 - [x] P1-3 GHSA collector (SM-1)
 - [x] P1-4 CISA KEV collector + EPSS enrichment (SM-1, SM-2)
-- [ ] P1-5 Dedup worker with conflict guard, trust, lanes, updates (SM-5 … SM-8)
-- [ ] P1-6 Shield input flagging hook (SM-9, GS-1) — library only
+- [x] P1-5 Dedup worker with conflict guard, trust, lanes, updates (SM-5 … SM-8)
+- [x] P1-6 Shield input flagging hook (SM-9, GS-1) — library only
 - [ ] P1-7 Repo registration + webhook + Syft snapshot (DT-1 … DT-4, DT-8)
 - [ ] P1-8 tree-sitter call sites for Python, then JS (DT-5)
 - [ ] P1-9 CODEOWNERS + test-command detection (DT-7, DT-9)
