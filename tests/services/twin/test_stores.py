@@ -12,16 +12,20 @@ from uuid import uuid4
 
 import pytest
 from sudarshan_twin.call_sites import CallSiteRow
+from sudarshan_twin.owners import OwnerRule
 from sudarshan_twin.sbom import DependencyRow
 from sudarshan_twin.stores import (
     CallSiteStore,
     DependencyStore,
     InMemoryCallSiteStore,
     InMemoryDependencyStore,
+    InMemoryOwnerStore,
     InMemoryRepoStore,
     InMemorySnapshotQueueStore,
+    OwnerStore,
     PostgresCallSiteStore,
     PostgresDependencyStore,
+    PostgresOwnerStore,
     PostgresRepoStore,
     PostgresSnapshotQueueStore,
     RepoAlreadyRegistered,
@@ -86,6 +90,63 @@ def test_dt1_a_registration_never_stores_a_credential_in_the_url() -> None:
             url=f"https://x-access-token:{fake_secret('github-token')}@github.com/o/r",
             default_branch="main",
         )
+
+
+def test_dt9_registration_without_a_test_command_is_not_overridden() -> None:
+    store = InMemoryRepoStore()
+    repo = store.register(url="https://github.com/o/r", default_branch="main")
+    assert repo.test_command is None
+    assert repo.test_command_overridden is False
+
+
+def test_dt9_registration_with_a_test_command_marks_it_overridden() -> None:
+    """DT-9: "overridable in registration" — the value Rudra gives at `POST /repos`
+    must outlive every detection a later snapshot runs."""
+    store = InMemoryRepoStore()
+    repo = store.register(
+        url="https://github.com/o/r", default_branch="main", test_command="tox"
+    )
+    assert repo.test_command == "tox"
+    assert repo.test_command_overridden is True
+
+
+def test_dt9_set_test_command_writes_when_not_overridden() -> None:
+    store = InMemoryRepoStore()
+    repo = store.register(url="https://github.com/o/r", default_branch="main")
+
+    store.set_test_command(repo.id, "pytest")
+
+    refreshed = store.get(repo.id)
+    assert refreshed is not None
+    assert refreshed.test_command == "pytest"
+    assert refreshed.test_command_overridden is False
+
+
+def test_dt9_set_test_command_never_overwrites_an_override() -> None:
+    store = InMemoryRepoStore()
+    repo = store.register(
+        url="https://github.com/o/r", default_branch="main", test_command="tox"
+    )
+
+    store.set_test_command(repo.id, "pytest")
+
+    refreshed = store.get(repo.id)
+    assert refreshed is not None
+    assert refreshed.test_command == "tox"
+
+
+def test_dt9_a_none_detection_leaves_the_previous_value_alone() -> None:
+    """ "`command=None`" means the snapshot found no signal, which must not erase a
+    value a previous snapshot already detected."""
+    store = InMemoryRepoStore()
+    repo = store.register(url="https://github.com/o/r", default_branch="main")
+    store.set_test_command(repo.id, "pytest")
+
+    store.set_test_command(repo.id, None)
+
+    refreshed = store.get(repo.id)
+    assert refreshed is not None
+    assert refreshed.test_command == "pytest"
 
 
 def test_dt2_marking_a_snapshot_records_the_commit_and_the_time() -> None:
@@ -252,6 +313,43 @@ def test_call_sites_of_one_repo_do_not_leak_into_another() -> None:
     assert store.for_repo(theirs) == []
 
 
+# --------------------------------------------------------------- DT-7, DT-8 · owner
+
+
+def test_dt7_replace_writes_every_rule_for_the_repo() -> None:
+    store = InMemoryOwnerStore()
+    repo_id = uuid4()
+
+    store.replace(
+        repo_id,
+        [
+            OwnerRule(path_glob="*", owners=("@org/all",)),
+            OwnerRule(path_glob="/docs/", owners=("@org/docs",)),
+        ],
+    )
+
+    assert {r.path_glob for r in store.for_repo(repo_id)} == {"*", "/docs/"}
+
+
+def test_dt8_owner_rules_replace_per_repo_like_call_site_rows() -> None:
+    store = InMemoryOwnerStore()
+    repo_id = uuid4()
+
+    store.replace(repo_id, [OwnerRule(path_glob="*", owners=("@a",))])
+    store.replace(repo_id, [OwnerRule(path_glob="*", owners=("@b",))])
+
+    rows = store.for_repo(repo_id)
+    assert [r.owners for r in rows] == [("@b",)]
+
+
+def test_owner_rules_of_one_repo_do_not_leak_into_another() -> None:
+    store = InMemoryOwnerStore()
+    mine, theirs = uuid4(), uuid4()
+    store.replace(mine, [OwnerRule(path_glob="*", owners=("@a",))])
+
+    assert store.for_repo(theirs) == []
+
+
 # ------------------------------------------------------- DT-1, DT-8 · snapshot_queue
 
 
@@ -386,6 +484,10 @@ def test_both_implementations_satisfy_their_protocols() -> None:
         InMemoryCallSiteStore(),
         PostgresCallSiteStore(conn),  # type: ignore[arg-type]
     ]
+    owner_stores: list[OwnerStore] = [
+        InMemoryOwnerStore(),
+        PostgresOwnerStore(conn),  # type: ignore[arg-type]
+    ]
     queue_stores: list[SnapshotQueueStore] = [
         InMemorySnapshotQueueStore(),
         PostgresSnapshotQueueStore(conn),  # type: ignore[arg-type]
@@ -394,6 +496,7 @@ def test_both_implementations_satisfy_their_protocols() -> None:
         len(repo_stores)
         == len(dependency_stores)
         == len(call_site_stores)
+        == len(owner_stores)
         == len(queue_stores)
         == 2
     )

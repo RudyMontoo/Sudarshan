@@ -286,6 +286,8 @@ def test_the_repo_schema_directory_is_valid() -> None:
         "007_dependency.sql",
         "008_snapshot_queue.sql",
         "009_call_site.sql",
+        "010_test_command_overridden.sql",
+        "011_owner_rank.sql",
     ]
 
 
@@ -350,6 +352,34 @@ def test_dt1_the_shipped_ddl_matches_the_tables_spec_02_declares() -> None:
         "rank int not null default 0",
     ):
         assert column in squashed, column
+
+
+def test_dt9_test_command_overridden_column_exists() -> None:
+    """P1-9: the column that lets `set_test_command` refresh a detected value every
+    snapshot without ever clobbering an explicit registration override (task log
+    §9). Additive, not in spec 02's own table text — asked and approved by Rudra."""
+    squashed = " ".join(
+        " ".join(f.path.read_text(encoding="utf-8").lower().split())
+        for f in schema_files(SCHEMA_DIR)
+        if f.filename == "010_test_command_overridden.sql"
+    )
+    assert "alter table repo" in squashed
+    assert "add column if not exists test_command_overridden" in squashed
+    assert "boolean not null default false" in squashed
+
+
+def test_dt7_owner_rank_column_exists() -> None:
+    """P1-9: the column `owners_for`'s last-match-wins reads back by, since
+    `owner`'s primary key `(repo_id, path_glob)` carries no order of its own (task
+    log §9). Additive, not in spec 02's own table text — asked and approved by
+    Rudra."""
+    squashed = " ".join(
+        " ".join(f.path.read_text(encoding="utf-8").lower().split())
+        for f in schema_files(SCHEMA_DIR)
+        if f.filename == "011_owner_rank.sql"
+    )
+    assert "alter table owner" in squashed
+    assert "add column if not exists rank integer not null default 0" in squashed
 
 
 def test_prop_009_canonical_event_is_keyed_by_its_dedup_cluster() -> None:

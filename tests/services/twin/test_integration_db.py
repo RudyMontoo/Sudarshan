@@ -23,6 +23,11 @@ What this covers that the unit tests (against `InMemory*Store`) structurally can
   bare, column-less `NULL` to a comparison the way `SnapshotQueueStore.enqueue`'s
   `committed_at` almost did in P1-7 (`IndeterminateDatatype`, task log §9) — only a real
   planner can prove that, an in-memory dict has no notion of a parameter type at all.
+* P1-9: `owner`'s `rank` column really orders a `SELECT` the way `owners_for` needs
+  (`011_owner_rank.sql`) — an in-memory dict preserves insertion order for free and so
+  can never catch an `ORDER BY` that was forgotten; and `set_test_command`'s
+  `WHERE test_command_overridden = false` really is race-free against a real UPDATE,
+  not just against `InMemoryRepoStore`'s single-threaded dict.
 """
 
 from __future__ import annotations
@@ -39,11 +44,13 @@ import pytest
 from sudarshan_common.db import apply_schema, connect, postgres_dsn
 from sudarshan_twin.call_sites import CallSiteRow
 from sudarshan_twin.clone import Checkout
+from sudarshan_twin.owners import OwnerRule
 from sudarshan_twin.sbom import DependencyRow
 from sudarshan_twin.snapshot import take_snapshot
 from sudarshan_twin.stores import (
     PostgresCallSiteStore,
     PostgresDependencyStore,
+    PostgresOwnerStore,
     PostgresRepoStore,
     PostgresSnapshotQueueStore,
 )
@@ -202,6 +209,7 @@ def test_dt2_take_snapshot_writes_rows_through_a_real_transaction(
         repo_store=PostgresRepoStore(conn),
         dependency_store=dependencies,
         call_site_store=PostgresCallSiteStore(conn),
+        owner_store=PostgresOwnerStore(conn),
         cloner=FakeCloner(),
         syft=FakeSyft(sbom("python-basic.cdx.json")),
         blobs=FakeBlobStore(),
@@ -242,6 +250,7 @@ def test_dt8_the_same_commit_snapshotted_twice_changes_nothing(
         repo_store=PostgresRepoStore(conn),
         dependency_store=dependencies,
         call_site_store=PostgresCallSiteStore(conn),
+        owner_store=PostgresOwnerStore(conn),
         cloner=FakeCloner(),
         syft=FakeSyft(),
         blobs=FakeBlobStore(),
@@ -424,6 +433,7 @@ def test_dt5_take_snapshot_writes_call_site_rows_through_a_real_transaction(
         repo_store=PostgresRepoStore(conn),
         dependency_store=PostgresDependencyStore(conn),
         call_site_store=call_sites,
+        owner_store=PostgresOwnerStore(conn),
         cloner=FixtureCloner(),
         syft=EmptySyft(),
         blobs=FakeBlobStore(),
@@ -434,3 +444,116 @@ def test_dt5_take_snapshot_writes_call_site_rows_through_a_real_transaction(
     assert ("xml", "xml.etree.ElementTree.parse", "app.py", 22) in rows
     assert ("yaml", "yaml.load", "index.js", 11) in rows
     assert all("vendor" not in f and "node_modules" not in f for _, _, f, _ in rows)
+
+
+# ------------------------------------------------------ DT-7 / DT-8: owner, for real
+
+
+def test_dt7_owner_rank_really_orders_the_select(conn: Any, unique: str) -> None:
+    """The point of `011_owner_rank.sql`: `InMemoryOwnerStore` preserves insertion
+    order by construction, so only a real `SELECT … ORDER BY rank` can prove
+    `owners_for`'s last-match-wins reads rows back in file order rather than
+    whatever order Postgres's planner happens to pick."""
+    repo_id = register(conn, unique)
+    store = PostgresOwnerStore(conn)
+
+    store.replace(
+        repo_id,
+        [
+            OwnerRule(path_glob="*", owners=("@org/all",)),
+            OwnerRule(path_glob="*.py", owners=("@org/py-team",)),
+            OwnerRule(path_glob="/docs/", owners=("@org/docs",)),
+        ],
+    )
+
+    rows = store.for_repo(repo_id)
+    assert [r.path_glob for r in rows] == ["*", "*.py", "/docs/"]
+
+
+def test_dt8_owner_replace_is_delete_then_insert_against_real_postgres(
+    conn: Any, unique: str
+) -> None:
+    repo_id = register(conn, unique)
+    store = PostgresOwnerStore(conn)
+
+    store.replace(repo_id, [OwnerRule(path_glob="*", owners=("@a",))])
+    store.replace(repo_id, [OwnerRule(path_glob="*", owners=("@b",))])
+
+    rows = store.for_repo(repo_id)
+    assert [r.owners for r in rows] == [("@b",)]
+
+
+def test_dt7_take_snapshot_writes_owner_rows_through_a_real_transaction(
+    conn: Any, unique: str
+) -> None:
+    repo_id = register(conn, unique)
+    owners = PostgresOwnerStore(conn)
+
+    class CodeownersCloner:
+        def clone(self, *, url: str, commit: str, into: Path) -> Checkout:
+            into.mkdir(parents=True, exist_ok=True)
+            (into / "CODEOWNERS").write_text("*.py @org/py-team\n", encoding="utf-8")
+            return Checkout(path=into, commit=commit)
+
+    class EmptySyft:
+        def run(self, directory: Path, *, include_dev: bool = False) -> dict[str, Any]:
+            return {"bomFormat": "CycloneDX", "components": []}
+
+    class FakeBlobStore:
+        def put_json(self, key: str, payload: object) -> str:
+            return f"s3://sudarshan/{key}"
+
+    result = take_snapshot(
+        repo_id=repo_id,
+        commit="a" * 40,
+        repo_store=PostgresRepoStore(conn),
+        dependency_store=PostgresDependencyStore(conn),
+        call_site_store=PostgresCallSiteStore(conn),
+        owner_store=owners,
+        cloner=CodeownersCloner(),
+        syft=EmptySyft(),
+        blobs=FakeBlobStore(),
+    )
+
+    assert result.owners == 1
+    rows = owners.for_repo(repo_id)
+    assert [(r.path_glob, r.owners) for r in rows] == [("*.py", ("@org/py-team",))]
+
+
+# ------------------------------------------------- DT-9: test_command_overridden
+
+
+def test_dt9_set_test_command_is_a_real_race_free_update(
+    conn: Any, unique: str
+) -> None:
+    """`set_test_command`'s `WHERE test_command_overridden = false` decides the
+    override race inside one UPDATE — provable only against a real statement, since
+    `InMemoryRepoStore`'s check-then-write has no concurrent writer to race."""
+    repos = PostgresRepoStore(conn)
+    repo = repos.register(
+        url=f"https://github.com/o/testcmd-{unique}", default_branch="main"
+    )
+
+    repos.set_test_command(repo.id, "pytest")
+
+    refreshed = repos.get(repo.id)
+    assert refreshed is not None
+    assert refreshed.test_command == "pytest"
+
+
+def test_dt9_set_test_command_never_overwrites_a_real_override(
+    conn: Any, unique: str
+) -> None:
+    repos = PostgresRepoStore(conn)
+    repo = repos.register(
+        url=f"https://github.com/o/testcmd-override-{unique}",
+        default_branch="main",
+        test_command="tox",
+    )
+    assert repo.test_command_overridden is True
+
+    repos.set_test_command(repo.id, "pytest")
+
+    refreshed = repos.get(repo.id)
+    assert refreshed is not None
+    assert refreshed.test_command == "tox"

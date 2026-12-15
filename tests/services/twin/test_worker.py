@@ -12,6 +12,7 @@ from sudarshan_twin.clone import Checkout, CloneFailed, CloneTooLarge
 from sudarshan_twin.stores import (
     InMemoryCallSiteStore,
     InMemoryDependencyStore,
+    InMemoryOwnerStore,
     InMemoryRepoStore,
     InMemorySnapshotQueueStore,
 )
@@ -60,6 +61,7 @@ def build(
         repos=repos,
         dependencies=dependencies,
         call_sites=InMemoryCallSiteStore(),
+        owners=InMemoryOwnerStore(),
         queue=queue,
         cloner=cloner or FakeCloner(),
         syft=FakeSyft(),

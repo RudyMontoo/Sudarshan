@@ -20,6 +20,7 @@ from uuid import UUID, uuid4
 from sudarshan_common.db import SchemaConnection
 
 from sudarshan_twin.call_sites import CallSiteRow
+from sudarshan_twin.owners import OwnerRule
 from sudarshan_twin.sbom import DependencyRow
 
 SnapshotState = Literal["queued", "running", "done", "failed"]
@@ -41,6 +42,12 @@ class Repo:
     last_snapshot_at: datetime | None = None
     test_command: str | None = None  # DT-9, filled in P1-9
     residency: str | None = None
+    # DT-9: True iff `test_command` came from `POST /repos`, not detection. Asked and
+    # approved by Rudra (P1-9 task log §9) so `set_test_command` can refresh the
+    # detected value on every snapshot without ever overwriting an explicit choice —
+    # neither `test_command` alone nor the spec's table definition can tell the two
+    # apart, which is the whole reason this column exists.
+    test_command_overridden: bool = False
 
 
 @dataclass(frozen=True)
@@ -83,6 +90,18 @@ class RepoStore(Protocol):
     def by_url(self, url: str) -> Repo | None: ...
     def mark_snapshot(self, repo_id: UUID, *, commit: str, at: datetime) -> None: ...
 
+    def set_test_command(self, repo_id: UUID, command: str | None) -> None:
+        """DT-9: a snapshot's detected command, or a no-op.
+
+        `command=None` means the snapshot found no signal, and a `None` write must
+        never erase whatever was already stored — the only honest reading of "this
+        run found nothing" is "leave the previous answer alone", not "no repo has a
+        test command after all". A write is also a no-op when the repo's
+        `test_command_overridden` is `True`: an explicit registration choice outlives
+        every snapshot that runs after it.
+        """
+        ...
+
 
 class DependencyStore(Protocol):
     """`dependency(...)` + the `dependency_by_package` index (DT-2 … DT-6, DT-8)."""
@@ -106,6 +125,14 @@ class CallSiteStore(Protocol):
         package: str | None = None,
         symbol: str | None = None,
     ) -> list[CallSiteRow]: ...
+
+
+class OwnerStore(Protocol):
+    """`owner(repo_id, path_glob, owners)` (`docs/ARCHITECTURE.md` / spec 02 §Tables,
+    DT-7, DT-8)."""
+
+    def replace(self, repo_id: UUID, rows: list[OwnerRule]) -> None: ...
+    def for_repo(self, repo_id: UUID) -> list[OwnerRule]: ...
 
 
 class SnapshotQueueStore(Protocol):
@@ -157,6 +184,7 @@ class InMemoryRepoStore:
             default_branch=default_branch,
             service_name=service_name,
             test_command=test_command,
+            test_command_overridden=test_command is not None,
         )
         self._rows[repo.id] = repo
         return repo
@@ -169,6 +197,14 @@ class InMemoryRepoStore:
             if repo.url == url:
                 return repo
         return None
+
+    def set_test_command(self, repo_id: UUID, command: str | None) -> None:
+        if command is None:
+            return
+        repo = self._rows[repo_id]
+        if repo.test_command_overridden:
+            return
+        self._rows[repo_id] = replace(repo, test_command=command)
 
     def mark_snapshot(self, repo_id: UUID, *, commit: str, at: datetime) -> None:
         repo = self._rows[repo_id]
@@ -236,6 +272,23 @@ class InMemoryCallSiteStore:
 
     def count(self) -> int:
         """`sudarshan_twin_rows{table="call_site"}`."""
+        return sum(len(rows) for rows in self._rows.values())
+
+
+class InMemoryOwnerStore:
+    """`OwnerStore` for unit tests."""
+
+    def __init__(self) -> None:
+        self._rows: dict[UUID, list[OwnerRule]] = {}
+
+    def replace(self, repo_id: UUID, rows: list[OwnerRule]) -> None:
+        self._rows[repo_id] = list(rows)
+
+    def for_repo(self, repo_id: UUID) -> list[OwnerRule]:
+        return list(self._rows.get(repo_id, []))
+
+    def count(self) -> int:
+        """`sudarshan_twin_rows{table="owner"}`."""
         return sum(len(rows) for rows in self._rows.values())
 
 
@@ -314,7 +367,7 @@ class PostgresRepoStore:
 
     COLUMNS = (
         "id, url, default_branch, service_name, last_commit, last_snapshot_at, "
-        "test_command, residency"
+        "test_command, residency, test_command_overridden"
     )
 
     def __init__(self, conn: SchemaConnection) -> None:
@@ -330,6 +383,7 @@ class PostgresRepoStore:
             last_snapshot_at=row[5],
             test_command=row[6],
             residency=row[7],
+            test_command_overridden=row[8],
         )
 
     def register(
@@ -346,10 +400,18 @@ class PostgresRepoStore:
         # racing would both pass a prior SELECT and the second would raise on the UNIQUE
         # constraint. An empty RETURNING is how this learns it lost the race.
         rows = self._conn.execute(
-            "INSERT INTO repo (id, url, default_branch, service_name, test_command) "
-            "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (url) DO NOTHING "
+            "INSERT INTO repo (id, url, default_branch, service_name, test_command, "
+            "test_command_overridden) VALUES (%s, %s, %s, %s, %s, %s) "
+            "ON CONFLICT (url) DO NOTHING "
             f"RETURNING {self.COLUMNS}",
-            (repo_id, url, default_branch, service_name, test_command),
+            (
+                repo_id,
+                url,
+                default_branch,
+                service_name,
+                test_command,
+                test_command is not None,
+            ),
         ).fetchall()
         if not rows:
             raise RepoAlreadyRegistered(url)
@@ -372,6 +434,20 @@ class PostgresRepoStore:
         self._conn.execute(
             "UPDATE repo SET last_commit = %s, last_snapshot_at = %s WHERE id = %s",
             (commit, at, repo_id),
+        )
+        self._conn.commit()
+
+    def set_test_command(self, repo_id: UUID, command: str | None) -> None:
+        if command is None:
+            return
+        # `AND test_command_overridden = false` in the WHERE clause, not a prior
+        # SELECT: this is the same race-free shape as `register`'s `ON CONFLICT` — the
+        # UPDATE itself decides whether the override wins, with no read-then-write gap
+        # for a registration to land in between.
+        self._conn.execute(
+            "UPDATE repo SET test_command = %s "
+            "WHERE id = %s AND test_command_overridden = false",
+            (command, repo_id),
         )
         self._conn.commit()
 
@@ -500,6 +576,42 @@ class PostgresCallSiteStore:
         return [
             CallSiteRow(package=row[0], symbol=row[1], file=row[2], line=row[3])
             for row in self._conn.execute(query, tuple(params)).fetchall()
+        ]
+
+
+class PostgresOwnerStore:
+    """`OwnerStore` over `owner`."""
+
+    COLUMNS = "path_glob, owners"
+
+    def __init__(self, conn: SchemaConnection) -> None:
+        self._conn = conn
+
+    def replace(self, repo_id: UUID, rows: list[OwnerRule]) -> None:
+        """DT-8, the same delete-then-insert-per-repo shape as `PostgresCallSiteStore
+        .replace` and for the same reason. `rank` is each rule's 0-based position in
+        `rows`, which is CODEOWNERS file order — `for_repo`'s `ORDER BY rank` is what
+        makes `owners_for`'s last-match-wins deterministic (task log §9)."""
+        try:
+            self._conn.execute("DELETE FROM owner WHERE repo_id = %s", (repo_id,))
+            for rank, row in enumerate(rows):
+                self._conn.execute(
+                    "INSERT INTO owner (repo_id, path_glob, owners, rank) "
+                    "VALUES (%s, %s, %s, %s)",
+                    (repo_id, row.path_glob, list(row.owners), rank),
+                )
+            self._conn.commit()
+        except Exception:
+            self._conn.rollback()
+            raise
+
+    def for_repo(self, repo_id: UUID) -> list[OwnerRule]:
+        return [
+            OwnerRule(path_glob=row[0], owners=tuple(row[1]))
+            for row in self._conn.execute(
+                f"SELECT {self.COLUMNS} FROM owner WHERE repo_id = %s ORDER BY rank",
+                (repo_id,),
+            ).fetchall()
         ]
 
 
