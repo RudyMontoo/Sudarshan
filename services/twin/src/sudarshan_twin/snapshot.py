@@ -33,9 +33,17 @@ from sudarshan_twin.call_sites import (
     extract_call_sites,
 )
 from sudarshan_twin.clone import RepoCloner
+from sudarshan_twin.owners import discover_owner_rules
 from sudarshan_twin.sbom import parse_sbom
-from sudarshan_twin.stores import CallSiteStore, DependencyStore, RepoStore, utcnow
+from sudarshan_twin.stores import (
+    CallSiteStore,
+    DependencyStore,
+    OwnerStore,
+    RepoStore,
+    utcnow,
+)
 from sudarshan_twin.syft import SyftRunner
+from sudarshan_twin.test_command import detect_test_command
 
 SBOM_KEY_TEMPLATE = "sbom/{repo_id}/{commit}.cdx.json"
 
@@ -56,6 +64,7 @@ class SnapshotResult:
     `sudarshan_twin_snapshot_seconds` → `seconds`,
     `sudarshan_twin_rows{table="dependency"}` → `dependencies`,
     `sudarshan_twin_rows{table="call_site"}` → `call_sites`,
+    `sudarshan_twin_rows{table="owner"}` → `owners`,
     `sudarshan_twin_snapshot_failures_total` → an exception from this function.
     """
 
@@ -63,6 +72,7 @@ class SnapshotResult:
     commit: str
     dependencies: int
     call_sites: int
+    owners: int
     seconds: float
     sbom_uri: str
 
@@ -74,6 +84,7 @@ def take_snapshot(
     repo_store: RepoStore,
     dependency_store: DependencyStore,
     call_site_store: CallSiteStore,
+    owner_store: OwnerStore,
     cloner: RepoCloner,
     syft: SyftRunner,
     blobs: SbomBlobStore,
@@ -126,6 +137,14 @@ def take_snapshot(
             timeout_seconds=call_site_timeout_seconds,
         )
 
+        # DT-7 and DT-9, the same untrusted-root-file shape as the call-site scan
+        # above: both read only what is already on disk from the clone, and neither
+        # can fail the snapshot — a missing CODEOWNERS or test-command signal is a
+        # real, storable answer ("no owners", "leave test_command alone"), not an
+        # error.
+        owner_rows = discover_owner_rules(checkout)
+        detected_test_command = detect_test_command(checkout)
+
         # The SBOM goes to object storage before the rows go to Postgres: it is the
         # evidence for what the rows say, and spec 02 §Tables gives it a fixed key.
         sbom_uri = blobs.put_json(
@@ -133,11 +152,17 @@ def take_snapshot(
             runtime_sbom,
         )
 
-        # Both tables are only replaced after everything parsed — see the module
-        # docstring's first ordering rule, which applies to call sites exactly as it
-        # does to dependencies.
+        # Every table is only replaced after everything parsed — see the module
+        # docstring's first ordering rule, which applies to owners exactly as it does
+        # to dependencies and call sites.
         dependency_store.replace(repo_id, rows)
         call_site_store.replace(repo_id, call_site_rows)
+        owner_store.replace(repo_id, owner_rows)
+        # `set_test_command` is its own no-op when nothing was detected or the repo's
+        # `test_command` was set at registration (DT-9) — never `repo_store
+        # .mark_snapshot`'s job, which only ever advances `last_commit` /
+        # `last_snapshot_at`.
+        repo_store.set_test_command(repo_id, detected_test_command)
         at = utcnow()
         repo_store.mark_snapshot(repo_id, commit=resolved_commit, at=at)
 
@@ -146,6 +171,7 @@ def take_snapshot(
             commit=resolved_commit,
             dependencies=len(rows),
             call_sites=len(call_site_rows),
+            owners=len(owner_rows),
             seconds=time.monotonic() - started,
             sbom_uri=sbom_uri,
         )

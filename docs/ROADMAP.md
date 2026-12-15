@@ -31,11 +31,12 @@ Each phase ends with a **gate**. Don't start the next phase until the gate passe
 - [x] P1-5 Dedup worker with conflict guard, trust, lanes, updates (SM-5 … SM-8)
 - [x] P1-6 Shield input flagging hook (SM-9, GS-1) — library only
 - [x] P1-7 Repo registration + webhook + Syft snapshot (DT-1 … DT-4, DT-8)
-- [ ] P1-8 tree-sitter call sites for Python, then JS (DT-5)
+- [x] P1-8 tree-sitter call sites for Python, then JS (DT-5)
 - [ ] P1-9 CODEOWNERS + test-command detection (DT-7, DT-9)
 - [ ] P1-9b Withdrawn advisories: PROP-011 adds `withdrawn` to `RawReport` and `CanonicalEvent`, collectors fill it, dedup worker merges it (spec 01 §Edge cases) — **must land before P1-10's FI-9**
 - [ ] P1-9c Map import roots to distribution names before FI-4: P1-8's `call_site.package` stores the raw Python import root (`yaml`), not the normalised distribution name `dependency.package` holds (`pyyaml`), and they disagree for several common packages (`yaml`/`pyyaml`, `bs4`/`beautifulsoup4`) — **must land before P1-10's FI-4** reachability match
 - [ ] P1-10 Filters: lookup, version rules, reachability, rank, route (FI-1 … FI-9)
+- [ ] P1-9d twin worker entrypoint + compose wiring (run SnapshotWorker loop as a real process, healthcheck, graceful shutdown)
 - [ ] P1-11 Measure real funnel rates on your sample repos; rerun `sim/sim6_cost.py`; record in DECISIONS (FI metrics)
 **Gate:** a real advisory returns the right repos, files and lines; 1M version-property test passes.
 

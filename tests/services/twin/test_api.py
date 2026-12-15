@@ -94,6 +94,34 @@ def test_dt1_registering_the_same_url_twice_is_a_conflict(client: TestClient) ->
     assert second.status_code == 409
 
 
+def test_dt9_registering_with_a_test_command_marks_it_overridden(
+    client: TestClient, services: TwinServices
+) -> None:
+    """DT-9: "overridable in registration" — the value given at `POST /repos` must
+    survive every snapshot detection run after it (task log §7)."""
+    response = client.post(
+        "/repos",
+        json={"url": URL, "default_branch": "main", "test_command": "tox"},
+    )
+
+    assert response.status_code == 201
+    repo = services.repos.by_url(URL)
+    assert repo is not None
+    assert repo.test_command == "tox"
+    assert repo.test_command_overridden is True
+
+
+def test_dt9_registering_without_a_test_command_is_not_overridden(
+    client: TestClient, services: TwinServices
+) -> None:
+    client.post("/repos", json={"url": URL, "default_branch": "main"})
+
+    repo = services.repos.by_url(URL)
+    assert repo is not None
+    assert repo.test_command is None
+    assert repo.test_command_overridden is False
+
+
 def test_dt1_registering_a_url_with_a_credential_is_rejected(
     client: TestClient,
 ) -> None:

@@ -18,6 +18,7 @@ from sudarshan_twin.snapshot import SnapshotResult, take_snapshot
 from sudarshan_twin.stores import (
     InMemoryCallSiteStore,
     InMemoryDependencyStore,
+    InMemoryOwnerStore,
     InMemoryRepoStore,
 )
 
@@ -56,6 +57,22 @@ class FakeSyft:
         return self.runtime
 
 
+class FakeClonerWithFiles:
+    """A `FakeCloner` that also writes repo-relative files into the checkout, so
+    DT-7/DT-9's root-file detectors have something on disk to find."""
+
+    def __init__(self, files: dict[str, str]) -> None:
+        self._files = files
+
+    def clone(self, *, url: str, commit: str, into: Path) -> Checkout:
+        into.mkdir(parents=True, exist_ok=True)
+        for relative, content in self._files.items():
+            path = into / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8")
+        return Checkout(path=into, commit=commit)
+
+
 class FakeBlobStore:
     def __init__(self) -> None:
         self.written: dict[str, bytes] = {}
@@ -80,8 +97,15 @@ def call_site_store() -> InMemoryCallSiteStore:
     return InMemoryCallSiteStore()
 
 
-def register(store: InMemoryRepoStore) -> UUID:
-    return store.register(url="https://github.com/o/r", default_branch="main").id
+@pytest.fixture
+def owner_store() -> InMemoryOwnerStore:
+    return InMemoryOwnerStore()
+
+
+def register(store: InMemoryRepoStore, **kwargs: Any) -> UUID:
+    return store.register(
+        url="https://github.com/o/r", default_branch="main", **kwargs
+    ).id
 
 
 def run_snapshot(
@@ -90,6 +114,7 @@ def run_snapshot(
     dependency_store: InMemoryDependencyStore,
     repo_id: UUID,
     call_site_store: InMemoryCallSiteStore | None = None,
+    owner_store: InMemoryOwnerStore | None = None,
     commit: str = "a" * 40,
     cloner: Any = None,
     syft: Any = None,
@@ -102,6 +127,7 @@ def run_snapshot(
         repo_store=repo_store,
         dependency_store=dependency_store,
         call_site_store=call_site_store or InMemoryCallSiteStore(),
+        owner_store=owner_store or InMemoryOwnerStore(),
         cloner=cloner or FakeCloner(),
         syft=syft or FakeSyft(sbom("python-basic.cdx.json")),
         blobs=blobs or FakeBlobStore(),
@@ -399,3 +425,110 @@ def test_the_snapshot_time_is_recorded_as_an_aware_utc_datetime(
     assert repo is not None and repo.last_snapshot_at is not None
     assert repo.last_snapshot_at.tzinfo is not None
     assert repo.last_snapshot_at.utcoffset() == datetime.now(UTC).utcoffset()
+
+
+# ------------------------------------------------------------------------ DT-7
+
+
+def test_dt7_a_snapshot_replaces_owner_rows(
+    repo_store: InMemoryRepoStore,
+    dependency_store: InMemoryDependencyStore,
+    owner_store: InMemoryOwnerStore,
+) -> None:
+    repo_id = register(repo_store)
+
+    result = run_snapshot(
+        repo_store=repo_store,
+        dependency_store=dependency_store,
+        owner_store=owner_store,
+        repo_id=repo_id,
+        cloner=FakeClonerWithFiles({"CODEOWNERS": "*.py @org/py-team\n"}),
+    )
+
+    assert result.owners == 1
+    rows = owner_store.for_repo(repo_id)
+    assert [(r.path_glob, r.owners) for r in rows] == [("*.py", ("@org/py-team",))]
+
+
+def test_dt7_no_codeowners_file_is_a_successful_snapshot_with_no_owners(
+    repo_store: InMemoryRepoStore,
+    dependency_store: InMemoryDependencyStore,
+    owner_store: InMemoryOwnerStore,
+) -> None:
+    repo_id = register(repo_store)
+
+    result = run_snapshot(
+        repo_store=repo_store,
+        dependency_store=dependency_store,
+        owner_store=owner_store,
+        repo_id=repo_id,
+    )
+
+    assert result.owners == 0
+    assert owner_store.for_repo(repo_id) == []
+
+
+# ------------------------------------------------------------------------ DT-9
+
+
+def test_dt9_a_snapshot_detects_and_stores_a_test_command_when_unset(
+    repo_store: InMemoryRepoStore,
+    dependency_store: InMemoryDependencyStore,
+) -> None:
+    repo_id = register(repo_store)
+
+    run_snapshot(
+        repo_store=repo_store,
+        dependency_store=dependency_store,
+        repo_id=repo_id,
+        cloner=FakeClonerWithFiles({"Makefile": "test:\n\tpytest\n"}),
+    )
+
+    repo = repo_store.get(repo_id)
+    assert repo is not None
+    assert repo.test_command == "make test"
+
+
+def test_dt9_a_snapshot_never_overwrites_an_overridden_test_command(
+    repo_store: InMemoryRepoStore,
+    dependency_store: InMemoryDependencyStore,
+) -> None:
+    repo_id = register(repo_store, test_command="tox")
+
+    run_snapshot(
+        repo_store=repo_store,
+        dependency_store=dependency_store,
+        repo_id=repo_id,
+        cloner=FakeClonerWithFiles({"Makefile": "test:\n\tpytest\n"}),
+    )
+
+    repo = repo_store.get(repo_id)
+    assert repo is not None
+    assert repo.test_command == "tox"
+
+
+def test_dt9_no_signal_leaves_the_previously_detected_command_alone(
+    repo_store: InMemoryRepoStore,
+    dependency_store: InMemoryDependencyStore,
+) -> None:
+    """A repo whose test setup this run cannot see (e.g. the Makefile was removed)
+    keeps its last known answer rather than losing it."""
+    repo_id = register(repo_store)
+    run_snapshot(
+        repo_store=repo_store,
+        dependency_store=dependency_store,
+        repo_id=repo_id,
+        commit="a" * 40,
+        cloner=FakeClonerWithFiles({"Makefile": "test:\n\tpytest\n"}),
+    )
+
+    run_snapshot(
+        repo_store=repo_store,
+        dependency_store=dependency_store,
+        repo_id=repo_id,
+        commit="b" * 40,
+    )
+
+    repo = repo_store.get(repo_id)
+    assert repo is not None
+    assert repo.test_command == "make test"
