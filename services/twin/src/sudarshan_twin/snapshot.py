@@ -27,9 +27,14 @@ from pathlib import Path
 from typing import Protocol
 from uuid import UUID
 
+from sudarshan_twin.call_sites import (
+    DEFAULT_MAX_FILE_BYTES,
+    DEFAULT_TIMEOUT_SECONDS,
+    extract_call_sites,
+)
 from sudarshan_twin.clone import RepoCloner
 from sudarshan_twin.sbom import parse_sbom
-from sudarshan_twin.stores import DependencyStore, RepoStore, utcnow
+from sudarshan_twin.stores import CallSiteStore, DependencyStore, RepoStore, utcnow
 from sudarshan_twin.syft import SyftRunner
 
 SBOM_KEY_TEMPLATE = "sbom/{repo_id}/{commit}.cdx.json"
@@ -50,12 +55,14 @@ class SnapshotResult:
     mapping to spec 02 §Metrics lives here —
     `sudarshan_twin_snapshot_seconds` → `seconds`,
     `sudarshan_twin_rows{table="dependency"}` → `dependencies`,
+    `sudarshan_twin_rows{table="call_site"}` → `call_sites`,
     `sudarshan_twin_snapshot_failures_total` → an exception from this function.
     """
 
     repo_id: UUID
     commit: str
     dependencies: int
+    call_sites: int
     seconds: float
     sbom_uri: str
 
@@ -66,10 +73,13 @@ def take_snapshot(
     commit: str,
     repo_store: RepoStore,
     dependency_store: DependencyStore,
+    call_site_store: CallSiteStore,
     cloner: RepoCloner,
     syft: SyftRunner,
     blobs: SbomBlobStore,
     workspace: Path | None = None,
+    call_site_max_file_bytes: int = DEFAULT_MAX_FILE_BYTES,
+    call_site_timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
 ) -> SnapshotResult:
     """Snapshot `commit` of `repo_id`. DT-2.
 
@@ -106,6 +116,16 @@ def take_snapshot(
 
         rows = parse_sbom(runtime=runtime_sbom, full=full_sbom)
 
+        # DT-5, over the same checkout while it is still on disk. Never raises for file
+        # content (see call_sites.py); a dependency row from Syft is still correct even
+        # when a call-site row is missing, so this must not be able to fail the
+        # snapshot.
+        call_site_rows = extract_call_sites(
+            checkout,
+            max_file_bytes=call_site_max_file_bytes,
+            timeout_seconds=call_site_timeout_seconds,
+        )
+
         # The SBOM goes to object storage before the rows go to Postgres: it is the
         # evidence for what the rows say, and spec 02 §Tables gives it a fixed key.
         sbom_uri = blobs.put_json(
@@ -113,7 +133,11 @@ def take_snapshot(
             runtime_sbom,
         )
 
+        # Both tables are only replaced after everything parsed — see the module
+        # docstring's first ordering rule, which applies to call sites exactly as it
+        # does to dependencies.
         dependency_store.replace(repo_id, rows)
+        call_site_store.replace(repo_id, call_site_rows)
         at = utcnow()
         repo_store.mark_snapshot(repo_id, commit=resolved_commit, at=at)
 
@@ -121,6 +145,7 @@ def take_snapshot(
             repo_id=repo_id,
             commit=resolved_commit,
             dependencies=len(rows),
+            call_sites=len(call_site_rows),
             seconds=time.monotonic() - started,
             sbom_uri=sbom_uri,
         )

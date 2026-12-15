@@ -30,6 +30,7 @@ from sudarshan_common.service import create_app
 from sudarshan_twin.api import TwinServices, mount
 from sudarshan_twin.config import TwinConfig
 from sudarshan_twin.stores import (
+    PostgresCallSiteStore,
     PostgresDependencyStore,
     PostgresRepoStore,
     PostgresSnapshotQueueStore,
@@ -72,6 +73,7 @@ def build_app() -> FastAPI:
         TwinServices(
             repos=PostgresRepoStore(connection),
             dependencies=PostgresDependencyStore(connection),
+            call_sites=PostgresCallSiteStore(connection),
             queue=PostgresSnapshotQueueStore(connection),
             webhook_secret=config.webhook_secret,
         ),

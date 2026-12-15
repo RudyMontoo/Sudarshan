@@ -1,4 +1,4 @@
-"""P1-7 against the real stack: Postgres from `docker compose`.
+"""P1-7/P1-8 against the real stack: Postgres from `docker compose`.
 
 Marked `integration`, so `make check` never runs it. Run with `make test-integration`
 after `docker compose up -d` — same shape as
@@ -6,20 +6,29 @@ after `docker compose up -d` — same shape as
 
 What this covers that the unit tests (against `InMemory*Store`) structurally cannot:
 
-* the DDL in `006_repo.sql`, `007_dependency.sql`, `008_snapshot_queue.sql` is valid
-  Postgres and creates the tables PROP-012 and spec 02 §Tables describe;
+* the DDL in `006_repo.sql`, `007_dependency.sql`, `008_snapshot_queue.sql`,
+  `009_call_site.sql` is valid Postgres and creates the tables PROP-012, spec 02
+  §Tables and `docs/ARCHITECTURE.md` describe;
 * `snapshot_queue`'s primary key really is `(repo_id, commit)` — the constraint DT-8's
   "webhook replay" edge case leans on, which an in-memory dict can only imitate;
+* `call_site` really has **no** primary key, exactly as `docs/ARCHITECTURE.md` writes
+  it — `PostgresCallSiteStore.replace`'s delete-then-insert is DT-8's only correctness
+  mechanism for this table, not a constraint backing it up;
 * `take_snapshot`'s DT-2 promise — "upsert rows in one transaction (delete-then-insert
   per repo)" — holds against a real transaction: a run that fails partway through the
   inserts leaves the previous snapshot's rows exactly where they were, which only a real
   ROLLBACK can prove (`InMemoryDependencyStore.replace` has no partial-failure mode to
-  roll back from).
+  roll back from);
+* `PostgresCallSiteStore.for_repo`'s optional `package=`/`symbol=` filters never hand a
+  bare, column-less `NULL` to a comparison the way `SnapshotQueueStore.enqueue`'s
+  `committed_at` almost did in P1-7 (`IndeterminateDatatype`, task log §9) — only a real
+  planner can prove that, an in-memory dict has no notion of a parameter type at all.
 """
 
 from __future__ import annotations
 
 import json
+import shutil
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
@@ -28,10 +37,12 @@ from uuid import UUID
 
 import pytest
 from sudarshan_common.db import apply_schema, connect, postgres_dsn
+from sudarshan_twin.call_sites import CallSiteRow
 from sudarshan_twin.clone import Checkout
 from sudarshan_twin.sbom import DependencyRow
 from sudarshan_twin.snapshot import take_snapshot
 from sudarshan_twin.stores import (
+    PostgresCallSiteStore,
     PostgresDependencyStore,
     PostgresRepoStore,
     PostgresSnapshotQueueStore,
@@ -40,6 +51,7 @@ from sudarshan_twin.stores import (
 pytestmark = pytest.mark.integration
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "sbom"
+REPO_FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "repos"
 
 
 def sbom(name: str) -> dict[str, Any]:
@@ -93,9 +105,10 @@ def test_dt1_the_shipped_ddl_creates_the_twin_tables(conn: Any) -> None:
     rows = conn.execute(
         "SELECT table_name FROM information_schema.tables "
         "WHERE table_schema = 'public' AND table_name = ANY(%s)",
-        (["repo", "owner", "dependency", "snapshot_queue"],),
+        (["repo", "owner", "dependency", "snapshot_queue", "call_site"],),
     ).fetchall()
     assert sorted(row[0] for row in rows) == [
+        "call_site",
         "dependency",
         "owner",
         "repo",
@@ -188,6 +201,7 @@ def test_dt2_take_snapshot_writes_rows_through_a_real_transaction(
         commit=commit,
         repo_store=PostgresRepoStore(conn),
         dependency_store=dependencies,
+        call_site_store=PostgresCallSiteStore(conn),
         cloner=FakeCloner(),
         syft=FakeSyft(sbom("python-basic.cdx.json")),
         blobs=FakeBlobStore(),
@@ -227,6 +241,7 @@ def test_dt8_the_same_commit_snapshotted_twice_changes_nothing(
         commit="a" * 40,
         repo_store=PostgresRepoStore(conn),
         dependency_store=dependencies,
+        call_site_store=PostgresCallSiteStore(conn),
         cloner=FakeCloner(),
         syft=FakeSyft(),
         blobs=FakeBlobStore(),
@@ -308,3 +323,114 @@ def test_dt2_a_failed_replace_rolls_back_the_delete_too(conn: Any, unique: str) 
     assert [(r.ecosystem, r.package, r.version) for r in rows] == [
         ("pypi", "pyyaml", "5.3.1")
     ]
+
+
+# ------------------------------------------------- DT-5 / DT-8: call_site, for real
+
+
+def test_the_call_site_table_has_no_primary_key(conn: Any) -> None:
+    """`docs/ARCHITECTURE.md` declares `call_site` with no PRIMARY KEY — DT-8's
+    idempotency for this table is `PostgresCallSiteStore.replace`'s delete-then-insert,
+    not a constraint. Asserted against the real catalogue so a future migration cannot
+    add one without this test naming the change it is making."""
+    rows = conn.execute(
+        """
+        SELECT a.attname
+        FROM pg_index i
+        JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey)
+        WHERE i.indrelid = 'call_site'::regclass AND i.indisprimary
+        """
+    ).fetchall()
+    assert rows == []
+
+
+def test_dt8_call_site_replace_is_delete_then_insert_against_real_postgres(
+    conn: Any, unique: str
+) -> None:
+    """With no primary key to lean on, `replace` is the whole of DT-8 for this table —
+    provable only against a real DELETE+INSERT, since the in-memory store's dict
+    assignment cannot distinguish "replaced" from "upserted"."""
+    repo_id = register(conn, unique)
+    store = PostgresCallSiteStore(conn)
+
+    store.replace(
+        repo_id,
+        [CallSiteRow(package="yaml", symbol="yaml.load", file="a.py", line=1)],
+    )
+    store.replace(
+        repo_id,
+        [CallSiteRow(package="yaml", symbol="yaml.dump", file="a.py", line=2)],
+    )
+
+    rows = store.for_repo(repo_id)
+    assert [r.symbol for r in rows] == ["yaml.dump"]
+
+
+def test_dt6_for_repo_sends_no_bare_null_for_its_optional_filters(
+    conn: Any, unique: str
+) -> None:
+    """P1-7's `SnapshotQueueStore.enqueue` hit `IndeterminateDatatype` from a bare
+    `NULL` parameter with no column to infer a type from (task log §9) — a real planner
+    problem an in-memory store cannot reproduce. `for_repo`'s `package=`/`symbol=` are
+    only ever appended to the query (and so only ever sent) when not `None`, so calling
+    it with both explicitly `None` — the exact shape `GET /repos/{id}/call-sites` uses
+    with neither query parameter set — must plan and run with no such parameter at all.
+    """
+    repo_id = register(conn, unique)
+    store = PostgresCallSiteStore(conn)
+    store.replace(
+        repo_id,
+        [
+            CallSiteRow(package="yaml", symbol="yaml.load", file="a.py", line=1),
+            CallSiteRow(package="requests", symbol="requests.get", file="b.py", line=2),
+        ],
+    )
+
+    unfiltered = store.for_repo(repo_id, package=None, symbol=None)
+    by_package = store.for_repo(repo_id, package="yaml", symbol=None)
+    by_symbol = store.for_repo(repo_id, package=None, symbol="requests.get")
+
+    assert {r.symbol for r in unfiltered} == {"yaml.load", "requests.get"}
+    assert [r.symbol for r in by_package] == ["yaml.load"]
+    assert [r.package for r in by_symbol] == ["requests"]
+
+
+def test_dt5_take_snapshot_writes_call_site_rows_through_a_real_transaction(
+    conn: Any, unique: str
+) -> None:
+    """End to end against real Postgres: the `aliased-imports` fixture's actual files
+    land as `call_site` rows with the right package/symbol/line, through the same
+    `take_snapshot` orchestration DT-2's dependency test exercises."""
+    repo_id = register(conn, unique)
+    call_sites = PostgresCallSiteStore(conn)
+    fixture = REPO_FIXTURES / "aliased-imports"
+
+    class FixtureCloner:
+        def clone(self, *, url: str, commit: str, into: Path) -> Checkout:
+            shutil.copytree(fixture, into, dirs_exist_ok=True)
+            return Checkout(path=into, commit=commit)
+
+    class EmptySyft:
+        def run(self, directory: Path, *, include_dev: bool = False) -> dict[str, Any]:
+            return {"bomFormat": "CycloneDX", "components": []}
+
+    class FakeBlobStore:
+        def put_json(self, key: str, payload: object) -> str:
+            return f"s3://sudarshan/{key}"
+
+    take_snapshot(
+        repo_id=repo_id,
+        commit="a" * 40,
+        repo_store=PostgresRepoStore(conn),
+        dependency_store=PostgresDependencyStore(conn),
+        call_site_store=call_sites,
+        cloner=FixtureCloner(),
+        syft=EmptySyft(),
+        blobs=FakeBlobStore(),
+    )
+
+    rows = {(r.package, r.symbol, r.file, r.line) for r in call_sites.for_repo(repo_id)}
+    assert ("yaml", "yaml.load", "app.py", 20) in rows
+    assert ("xml", "xml.etree.ElementTree.parse", "app.py", 22) in rows
+    assert ("yaml", "yaml.load", "index.js", 11) in rows
+    assert all("vendor" not in f and "node_modules" not in f for _, _, f, _ in rows)

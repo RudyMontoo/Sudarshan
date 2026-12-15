@@ -285,6 +285,7 @@ def test_the_repo_schema_directory_is_valid() -> None:
         "006_repo.sql",
         "007_dependency.sql",
         "008_snapshot_queue.sql",
+        "009_call_site.sql",
     ]
 
 

@@ -21,7 +21,12 @@ from pathlib import Path
 
 from sudarshan_twin.clone import RepoCloner
 from sudarshan_twin.snapshot import SbomBlobStore, SnapshotResult, take_snapshot
-from sudarshan_twin.stores import DependencyStore, RepoStore, SnapshotQueueStore
+from sudarshan_twin.stores import (
+    CallSiteStore,
+    DependencyStore,
+    RepoStore,
+    SnapshotQueueStore,
+)
 from sudarshan_twin.syft import SyftRunner
 
 logger = logging.getLogger(__name__)
@@ -52,6 +57,7 @@ class SnapshotWorker:
         *,
         repos: RepoStore,
         dependencies: DependencyStore,
+        call_sites: CallSiteStore,
         queue: SnapshotQueueStore,
         cloner: RepoCloner,
         syft: SyftRunner,
@@ -61,6 +67,7 @@ class SnapshotWorker:
     ) -> None:
         self._repos = repos
         self._dependencies = dependencies
+        self._call_sites = call_sites
         self._queue = queue
         self._cloner = cloner
         self._syft = syft
@@ -111,6 +118,7 @@ class SnapshotWorker:
                     commit=claimed.commit,
                     repo_store=self._repos,
                     dependency_store=self._dependencies,
+                    call_site_store=self._call_sites,
                     cloner=self._cloner,
                     syft=self._syft,
                     blobs=self._blobs,
