@@ -19,6 +19,7 @@ from uuid import UUID, uuid4
 
 from sudarshan_common.db import SchemaConnection
 
+from sudarshan_twin.call_sites import CallSiteRow
 from sudarshan_twin.sbom import DependencyRow
 
 SnapshotState = Literal["queued", "running", "done", "failed"]
@@ -91,6 +92,20 @@ class DependencyStore(Protocol):
         self, repo_id: UUID, *, direct: bool | None = None
     ) -> list[DependencyRow]: ...
     def repos_for_package(self, ecosystem: str, package: str) -> list[UUID]: ...
+
+
+class CallSiteStore(Protocol):
+    """`call_site(repo_id, package, symbol, file, line)` (`docs/ARCHITECTURE.md`, DT-5,
+    DT-8)."""
+
+    def replace(self, repo_id: UUID, rows: list[CallSiteRow]) -> None: ...
+    def for_repo(
+        self,
+        repo_id: UUID,
+        *,
+        package: str | None = None,
+        symbol: str | None = None,
+    ) -> list[CallSiteRow]: ...
 
 
 class SnapshotQueueStore(Protocol):
@@ -193,6 +208,34 @@ class InMemoryDependencyStore:
 
     def count(self) -> int:
         """`sudarshan_twin_rows{table="dependency"}`."""
+        return sum(len(rows) for rows in self._rows.values())
+
+
+class InMemoryCallSiteStore:
+    """`CallSiteStore` for unit tests."""
+
+    def __init__(self) -> None:
+        self._rows: dict[UUID, list[CallSiteRow]] = {}
+
+    def replace(self, repo_id: UUID, rows: list[CallSiteRow]) -> None:
+        self._rows[repo_id] = list(rows)
+
+    def for_repo(
+        self,
+        repo_id: UUID,
+        *,
+        package: str | None = None,
+        symbol: str | None = None,
+    ) -> list[CallSiteRow]:
+        rows = list(self._rows.get(repo_id, []))
+        if package is not None:
+            rows = [row for row in rows if row.package == package]
+        if symbol is not None:
+            rows = [row for row in rows if row.symbol == symbol]
+        return rows
+
+    def count(self) -> int:
+        """`sudarshan_twin_rows{table="call_site"}`."""
         return sum(len(rows) for rows in self._rows.values())
 
 
@@ -409,6 +452,54 @@ class PostgresDependencyStore:
                 "WHERE ecosystem = %s AND package = %s",
                 (ecosystem, package),
             ).fetchall()
+        ]
+
+
+class PostgresCallSiteStore:
+    """`CallSiteStore` over `call_site`."""
+
+    COLUMNS = "package, symbol, file, line"
+
+    def __init__(self, conn: SchemaConnection) -> None:
+        self._conn = conn
+
+    def replace(self, repo_id: UUID, rows: list[CallSiteRow]) -> None:
+        """DT-8, same delete-then-insert-per-repo shape as `PostgresDependencyStore
+        .replace` and for the same reason: between the DELETE and the INSERTs a reader
+        must never see "no call sites" committed as the answer."""
+        try:
+            self._conn.execute("DELETE FROM call_site WHERE repo_id = %s", (repo_id,))
+            for row in rows:
+                self._conn.execute(
+                    "INSERT INTO call_site (repo_id, package, symbol, file, line) "
+                    "VALUES (%s, %s, %s, %s, %s)",
+                    (repo_id, row.package, row.symbol, row.file, row.line),
+                )
+            self._conn.commit()
+        except Exception:
+            self._conn.rollback()
+            raise
+
+    def for_repo(
+        self,
+        repo_id: UUID,
+        *,
+        package: str | None = None,
+        symbol: str | None = None,
+    ) -> list[CallSiteRow]:
+        """DT-6: filters push onto `call_site_by_package (package, symbol)`, never a
+        scan over every row of the repo."""
+        query = f"SELECT {self.COLUMNS} FROM call_site WHERE repo_id = %s"
+        params: list[Any] = [repo_id]
+        if package is not None:
+            query += " AND package = %s"
+            params.append(package)
+        if symbol is not None:
+            query += " AND symbol = %s"
+            params.append(symbol)
+        return [
+            CallSiteRow(package=row[0], symbol=row[1], file=row[2], line=row[3])
+            for row in self._conn.execute(query, tuple(params)).fetchall()
         ]
 
 

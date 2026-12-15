@@ -13,6 +13,12 @@ import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from sudarshan_twin.call_sites import (
+    DEFAULT_MAX_FILE_BYTES as CALL_SITE_DEFAULT_MAX_FILE_BYTES,
+)
+from sudarshan_twin.call_sites import (
+    DEFAULT_TIMEOUT_SECONDS as CALL_SITE_DEFAULT_TIMEOUT_SECONDS,
+)
 from sudarshan_twin.clone import DEFAULT_MAX_BYTES, DEFAULT_TIMEOUT_SECONDS
 
 WEBHOOK_SECRET_ENV_VAR = "SUDARSHAN_GITHUB_WEBHOOK_SECRET"
@@ -20,6 +26,8 @@ GITHUB_TOKEN_ENV_VAR = "SUDARSHAN_GITHUB_TOKEN"  # the Sensor Mesh's name, on pu
 SYFT_PATH_ENV_VAR = "SUDARSHAN_SYFT_PATH"
 SNAPSHOT_TIMEOUT_ENV_VAR = "SUDARSHAN_SNAPSHOT_TIMEOUT_SECONDS"
 SNAPSHOT_MAX_BYTES_ENV_VAR = "SUDARSHAN_SNAPSHOT_MAX_BYTES"
+CALL_SITE_MAX_FILE_BYTES_ENV_VAR = "SUDARSHAN_CALL_SITE_MAX_FILE_BYTES"
+CALL_SITE_TIMEOUT_ENV_VAR = "SUDARSHAN_CALL_SITE_TIMEOUT_SECONDS"
 
 DEFAULT_SYFT_PATH = "syft"
 
@@ -33,6 +41,8 @@ class TwinConfig:
     syft_path: str
     snapshot_timeout_seconds: float
     snapshot_max_bytes: int
+    call_site_max_file_bytes: int
+    call_site_timeout_seconds: float
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> TwinConfig:
@@ -49,6 +59,16 @@ class TwinConfig:
             ),
             snapshot_max_bytes=int(
                 _positive_float(environ, SNAPSHOT_MAX_BYTES_ENV_VAR, DEFAULT_MAX_BYTES)
+            ),
+            call_site_max_file_bytes=int(
+                _positive_float(
+                    environ,
+                    CALL_SITE_MAX_FILE_BYTES_ENV_VAR,
+                    CALL_SITE_DEFAULT_MAX_FILE_BYTES,
+                )
+            ),
+            call_site_timeout_seconds=_positive_float(
+                environ, CALL_SITE_TIMEOUT_ENV_VAR, CALL_SITE_DEFAULT_TIMEOUT_SECONDS
             ),
         )
 

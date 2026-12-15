@@ -11,12 +11,16 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
+from sudarshan_twin.call_sites import CallSiteRow
 from sudarshan_twin.sbom import DependencyRow
 from sudarshan_twin.stores import (
+    CallSiteStore,
     DependencyStore,
+    InMemoryCallSiteStore,
     InMemoryDependencyStore,
     InMemoryRepoStore,
     InMemorySnapshotQueueStore,
+    PostgresCallSiteStore,
     PostgresDependencyStore,
     PostgresRepoStore,
     PostgresSnapshotQueueStore,
@@ -185,6 +189,69 @@ def test_dt6_the_lookup_is_keyed_by_ecosystem_too() -> None:
     assert store.repos_for_package("pypi", "semver") == [pypi_repo]
 
 
+# --------------------------------------------------------- DT-5, DT-6, DT-8 · call_site
+
+
+def test_dt5_replace_writes_every_call_site_for_the_repo() -> None:
+    store = InMemoryCallSiteStore()
+    repo_id = uuid4()
+
+    store.replace(
+        repo_id,
+        [
+            CallSiteRow(package="yaml", symbol="yaml.load", file="app.py", line=12),
+            CallSiteRow(package="yaml", symbol="yaml.dump", file="app.py", line=20),
+        ],
+    )
+
+    assert {r.symbol for r in store.for_repo(repo_id)} == {"yaml.load", "yaml.dump"}
+
+
+def test_dt8_call_sites_replace_per_repo_like_dependency_rows() -> None:
+    """DT-8, the same delete-then-insert shape `dependency` uses: a second snapshot with
+    fewer calls loses the ones that are gone."""
+    store = InMemoryCallSiteStore()
+    repo_id = uuid4()
+
+    store.replace(
+        repo_id, [CallSiteRow(package="yaml", symbol="yaml.load", file="a.py", line=1)]
+    )
+    store.replace(
+        repo_id, [CallSiteRow(package="yaml", symbol="yaml.dump", file="a.py", line=2)]
+    )
+
+    rows = store.for_repo(repo_id)
+    assert [r.symbol for r in rows] == ["yaml.dump"]
+
+
+def test_dt6_call_sites_can_be_filtered_by_package_and_symbol() -> None:
+    """`GET /repos/{id}/call-sites?package=&symbol=` (spec 02 §Interfaces)."""
+    store = InMemoryCallSiteStore()
+    repo_id = uuid4()
+    store.replace(
+        repo_id,
+        [
+            CallSiteRow(package="yaml", symbol="yaml.load", file="a.py", line=1),
+            CallSiteRow(package="requests", symbol="requests.get", file="b.py", line=2),
+        ],
+    )
+
+    assert [r.symbol for r in store.for_repo(repo_id, package="yaml")] == ["yaml.load"]
+    assert [r.package for r in store.for_repo(repo_id, symbol="requests.get")] == [
+        "requests"
+    ]
+
+
+def test_call_sites_of_one_repo_do_not_leak_into_another() -> None:
+    store = InMemoryCallSiteStore()
+    mine, theirs = uuid4(), uuid4()
+    store.replace(
+        mine, [CallSiteRow(package="yaml", symbol="yaml.load", file="a.py", line=1)]
+    )
+
+    assert store.for_repo(theirs) == []
+
+
 # ------------------------------------------------------- DT-1, DT-8 · snapshot_queue
 
 
@@ -315,8 +382,18 @@ def test_both_implementations_satisfy_their_protocols() -> None:
         InMemoryDependencyStore(),
         PostgresDependencyStore(conn),  # type: ignore[arg-type]
     ]
+    call_site_stores: list[CallSiteStore] = [
+        InMemoryCallSiteStore(),
+        PostgresCallSiteStore(conn),  # type: ignore[arg-type]
+    ]
     queue_stores: list[SnapshotQueueStore] = [
         InMemorySnapshotQueueStore(),
         PostgresSnapshotQueueStore(conn),  # type: ignore[arg-type]
     ]
-    assert len(repo_stores) == len(dependency_stores) == len(queue_stores) == 2
+    assert (
+        len(repo_stores)
+        == len(dependency_stores)
+        == len(call_site_stores)
+        == len(queue_stores)
+        == 2
+    )

@@ -15,7 +15,11 @@ from uuid import UUID, uuid4
 import pytest
 from sudarshan_twin.clone import Checkout, CloneFailed, CloneTooLarge
 from sudarshan_twin.snapshot import SnapshotResult, take_snapshot
-from sudarshan_twin.stores import InMemoryDependencyStore, InMemoryRepoStore
+from sudarshan_twin.stores import (
+    InMemoryCallSiteStore,
+    InMemoryDependencyStore,
+    InMemoryRepoStore,
+)
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "sbom"
 
@@ -71,6 +75,11 @@ def dependency_store() -> InMemoryDependencyStore:
     return InMemoryDependencyStore()
 
 
+@pytest.fixture
+def call_site_store() -> InMemoryCallSiteStore:
+    return InMemoryCallSiteStore()
+
+
 def register(store: InMemoryRepoStore) -> UUID:
     return store.register(url="https://github.com/o/r", default_branch="main").id
 
@@ -80,6 +89,7 @@ def run_snapshot(
     repo_store: InMemoryRepoStore,
     dependency_store: InMemoryDependencyStore,
     repo_id: UUID,
+    call_site_store: InMemoryCallSiteStore | None = None,
     commit: str = "a" * 40,
     cloner: Any = None,
     syft: Any = None,
@@ -91,6 +101,7 @@ def run_snapshot(
         commit=commit,
         repo_store=repo_store,
         dependency_store=dependency_store,
+        call_site_store=call_site_store or InMemoryCallSiteStore(),
         cloner=cloner or FakeCloner(),
         syft=syft or FakeSyft(sbom("python-basic.cdx.json")),
         blobs=blobs or FakeBlobStore(),

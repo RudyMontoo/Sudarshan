@@ -12,8 +12,10 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sudarshan_twin.api import TwinServices, mount
+from sudarshan_twin.call_sites import CallSiteRow
 from sudarshan_twin.sbom import DependencyRow
 from sudarshan_twin.stores import (
+    InMemoryCallSiteStore,
     InMemoryDependencyStore,
     InMemoryRepoStore,
     InMemorySnapshotQueueStore,
@@ -30,6 +32,7 @@ def services() -> TwinServices:
     return TwinServices(
         repos=InMemoryRepoStore(),
         dependencies=InMemoryDependencyStore(),
+        call_sites=InMemoryCallSiteStore(),
         queue=InMemorySnapshotQueueStore(),
         webhook_secret=SECRET,
     )
@@ -329,3 +332,55 @@ def test_dt6_a_package_nobody_depends_on_is_an_empty_list_not_a_404(
 
 def test_dt6_an_unknown_ecosystem_is_404(client: TestClient) -> None:
     assert client.get("/packages/rubygems/rails/repos").status_code == 404
+
+
+# ------------------------------------------------------------- DT-5, DT-6 · call sites
+
+
+def call_site(
+    package: str, symbol: str, *, file: str = "app.py", line: int = 1
+) -> CallSiteRow:
+    return CallSiteRow(package=package, symbol=symbol, file=file, line=line)
+
+
+def test_dt5_call_sites_are_listed_for_a_repo(
+    client: TestClient, services: TwinServices
+) -> None:
+    repo_id = client.post("/repos", json={"url": URL}).json()["id"]
+    services.call_sites.replace(
+        UUID(repo_id),
+        [
+            call_site("yaml", "yaml.load", line=12),
+            call_site("yaml", "yaml.dump", line=20),
+        ],
+    )
+
+    response = client.get(f"/repos/{repo_id}/call-sites")
+
+    assert response.status_code == 200
+    assert {(c["symbol"], c["line"]) for c in response.json()} == {
+        ("yaml.load", 12),
+        ("yaml.dump", 20),
+    }
+
+
+def test_dt6_call_sites_can_be_filtered_by_package_and_symbol(
+    client: TestClient, services: TwinServices
+) -> None:
+    """DT-5/DT-6: `?package=&symbol=` are spec 02 §Interfaces' own filters, backed by
+    the `call_site_by_package` index."""
+    repo_id = client.post("/repos", json={"url": URL}).json()["id"]
+    services.call_sites.replace(
+        UUID(repo_id),
+        [call_site("yaml", "yaml.load"), call_site("requests", "requests.get")],
+    )
+
+    by_package = client.get(f"/repos/{repo_id}/call-sites?package=yaml").json()
+    by_symbol = client.get(f"/repos/{repo_id}/call-sites?symbol=requests.get").json()
+
+    assert [c["symbol"] for c in by_package] == ["yaml.load"]
+    assert [c["package"] for c in by_symbol] == ["requests"]
+
+
+def test_call_sites_of_an_unknown_repo_is_404(client: TestClient) -> None:
+    assert client.get(f"/repos/{uuid4()}/call-sites").status_code == 404

@@ -10,6 +10,7 @@ from uuid import UUID
 import pytest
 from sudarshan_twin.clone import Checkout, CloneFailed, CloneTooLarge
 from sudarshan_twin.stores import (
+    InMemoryCallSiteStore,
     InMemoryDependencyStore,
     InMemoryRepoStore,
     InMemorySnapshotQueueStore,
@@ -58,6 +59,7 @@ def build(
     worker = SnapshotWorker(
         repos=repos,
         dependencies=dependencies,
+        call_sites=InMemoryCallSiteStore(),
         queue=queue,
         cloner=cloner or FakeCloner(),
         syft=FakeSyft(),

@@ -29,6 +29,7 @@ from pydantic import BaseModel, Field
 
 from sudarshan_twin.names import ECOSYSTEMS, normalise_package
 from sudarshan_twin.stores import (
+    CallSiteStore,
     DependencyStore,
     RepoAlreadyRegistered,
     RepoStore,
@@ -81,12 +82,22 @@ class RepoList(BaseModel):
     repo_ids: list[UUID] = Field(default_factory=list)
 
 
+class CallSiteOut(BaseModel):
+    """One `call_site` row, as `docs/ARCHITECTURE.md` declares its columns."""
+
+    package: str
+    symbol: str
+    file: str
+    line: int
+
+
 @dataclass
 class TwinServices:
     """What the routes need. One object so `app.py` wires it once and tests can too."""
 
     repos: RepoStore
     dependencies: DependencyStore
+    call_sites: CallSiteStore
     queue: SnapshotQueueStore
     webhook_secret: str
 
@@ -190,6 +201,25 @@ def build_router(services: TwinServices) -> APIRouter:
                 vendored=row.vendored,
             )
             for row in services.dependencies.for_repo(repo_id, direct=direct)
+        ]
+
+    @router.get("/repos/{repo_id}/call-sites")
+    async def repo_call_sites(
+        repo_id: UUID, package: str | None = None, symbol: str | None = None
+    ) -> list[CallSiteOut]:
+        """DT-5's read side: `?package=&symbol=` are the filters spec 02 §Interfaces
+        names."""
+        if services.repos.get(repo_id) is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail=f"no repo {repo_id}"
+            )
+        return [
+            CallSiteOut(
+                package=row.package, symbol=row.symbol, file=row.file, line=row.line
+            )
+            for row in services.call_sites.for_repo(
+                repo_id, package=package, symbol=symbol
+            )
         ]
 
     @router.get("/packages/{ecosystem}/{name:path}/repos")
