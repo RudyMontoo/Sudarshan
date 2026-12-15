@@ -198,3 +198,35 @@ Format: `YYYY-MM-DD · TASK-ID · decision · reason`
 2026-12-15 · P1-7 · a failed snapshot is left in state `running` and recovered by `requeue_stale()` at the *start* of the next pass, rather than being requeued in the failure handler · found by test: requeuing inside the pass let the same pass re-claim the row and spend all of its `attempts` in one burst, leaving no gap for a transient upstream failure to clear. The same step also recovers rows stranded by a crashed worker
 2026-12-15 · P1-7 · `/readyz` probes Postgres only when `SUDARSHAN_POSTGRES_DSN` is set · without it there is nothing but a laptop default to connect to, and a unit-test process answering 503 would claim "not ready" about a service with no database to be ready for. `create_app` gained an optional `readiness` callable so the other eight services keep the Phase 0 answer unchanged
 2026-12-15 · P1-7 · webhook secret env var `SUDARSHAN_GITHUB_WEBHOOK_SECRET`; the clone token reuses the Sensor Mesh's `SUDARSHAN_GITHUB_TOKEN` · no spec names either; one GitHub credential for the product is easier to rotate than two names for one token
+
+## 2026-12-15 · P1-10 (Filters)
+- Rank reads the raw `epss` probability, not a percentile · `CanonicalEvent` has no
+  `epss_percentile` field and SM-7/ADR-004/EVENT_MODEL §Lanes already route on the raw
+  value (PROP-010 approved).
+- `match` gains `item jsonb` · FI-8 makes the row the answer to a replay, and DT-2
+  rewrites the twin on every push, so re-deriving the payload could publish a different
+  item for the same key (PROP-013; PROP-009 amendment-1 precedent).
+- "Possibly affected" = `pinned=false` on the item + forced route `judge` · neither
+  FI-4's reachability enum nor FI-6's route enum has a member for it and both are frozen.
+- Rank = Σ(wᵢ·sᵢ)/Σwᵢ over six 0..1 signals, weights `SUDARSHAN_FILTER_WEIGHT_*`,
+  defaults kev 3.0 / epss 2.0 / severity 2.0 / reachability 1.5 / scope 1.0 / trust 0.5 ·
+  normalising keeps `rank real` comparable across events; a KEV short-circuit to 1.0
+  would tie every exploited item and destroy ordering where it matters most.
+- Reachability weights: proven 1.0, unknown 0.5, not_reachable 0.1 · the gap at `unknown`
+  is what stops an unanalysable repo being ranked as though it had been checked.
+- FI-3 is a safe over-approximation, not a range intersection · `semver` 3.2.0 has no
+  range satisfaction (checked), so an npm manifest range cannot be intersected without a
+  new dependency; applied to `pypi` too, uniformly, even though `SpecifierSet` could be
+  precise there, because splitting the ecosystems' semantics is how they drift apart.
+  Costs some precision against PRD §6's ≥ 80% target; revisit in P1-11.
+- `not_reachable` requires call-site evidence for the package; zero call sites is
+  `unknown` · an unsupported language and a P1-9c name mismatch are indistinguishable
+  from genuine non-use, and only one of the three is actually "not reachable".
+- v1 refuses a non-package `Subject` to `review.queue` rather than routing it to
+  `work.notice` · no v1 consumer reads a notice, and a silently-unread topic is worse
+  than a loud refusal.
+- Dependency pins `packaging==26.4`, `semver==3.2.0`, `hypothesis==6.170.0` · chosen to
+  clear a two-week freshness window after checking PyPI release dates (Rudra's condition).
+- Filters defines its own `Dependency` row and `TwinLookup`/`DependencyLookup` Protocols
+  rather than importing `sudarshan_twin` · ARCHITECTURE §Services says the parts talk
+  through the database and event log, never by direct call.

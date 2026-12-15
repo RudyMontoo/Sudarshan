@@ -707,7 +707,16 @@ probability for a CVE alias and the lane flips to critical at the configured thr
 `tests/test_models.py`'s existing schema-parity tests keep passing unchanged, which is
 the proof the frozen schema was not touched.
 
-Rudra's answer: pending
+Rudra's answer: **approved** — confirmed 2026-12-15, in the P1-10 session. P1-10 is the
+first task that has to obey both sentences at once (FI-5 ranks on "EPSS percentile"), and
+it cannot; the rank reads the raw `epss` probability, as SM-7, ADR-004 and
+`docs/EVENT_MODEL.md` §Lanes already do.
+
+Status note, for accuracy: the **SM-2 wording was already applied during P1-5**
+(`specs/01-sensor-mesh.md:57` cites "PROP-010, approved 2026-12-14") while this entry
+still read "pending" — the approval was given in that session and never written back
+here. P1-10 closes the gap: this status line, and the matching **FI-5** edit in
+`specs/03-filters.md`, which P1-5 had no reason to touch.
 
 ---
 
@@ -864,3 +873,149 @@ whose `committed_at` is older than the repo's `last_snapshot_at` commit is not e
 Rudra's answer: **approved** — 2026-12-14, in the P1-7 session: both `dependency` columns
 and `snapshot_queue` with `PRIMARY KEY (repo_id, commit)`; edit spec 02 and add migrations
 006–008 in this task, so the spec matches the code (the PROP-005 precedent).
+
+---
+
+## PROP-013 · `match` as declared cannot hold the work item FI-8 makes it responsible for
+Status: approved — 2026-12-15, in the P1-10 session
+Raised: 2026-12-15 by session 308868ef-86ed-4324-8628-d07265e1d10c during P1-10
+
+Problem:
+`specs/03-filters.md` §Interfaces declares the table and, three lines below it, the work
+item payload — and the two do not fit each other:
+
+```
+match(event_id, event_version, repo_id, manifests text[], installed text[],
+      reachability text, rank real, route text, PRIMARY KEY(event_id, event_version, repo_id))
+
+{"event_id":"…","event_version":2,"repo_id":"…","lane":"critical","rank":0.93,
+ "route":"bump","manifests":["requirements.txt"],"installed":["5.3"],"fixed":"6.0.1",
+ "bump_kind":"major","reachability":"proven","call_sites":[{…}]}
+```
+
+Five payload facts have no column: `lane`, `fixed`, `bump_kind`, `call_sites[]`, and
+FI-3's `pinned` (which the example omits but FI-3 requires: "mark `pinned=false`").
+
+That is only a problem because of FI-8: "Idempotent on `(event_id, event_version,
+repo_id)`; a newer event version supersedes older items." `match` is therefore the
+record a replay is answered *from*. With no payload stored, a replay would have to
+re-derive the item by reading the Digital Twin again — and the twin is rewritten on
+every push (DT-2's delete-then-insert). So the same `(event_id, event_version,
+repo_id)` could legitimately produce a *different* work item on a replay than it did
+the first time. That is worse than a missing column: it is idempotency that passes its
+own test and is not idempotent against a moving twin.
+
+Evidence (test, metric, doc link):
+- `specs/03-filters.md:11` (the table) and `:15-17` (the payload) — the five fields.
+- `specs/03-filters.md:28` (FI-8) — what makes the table load-bearing.
+- `specs/03-filters.md:24` (FI-3) — `pinned`, which the example payload omits.
+- `specs/02-digital-twin.md` DT-2 — "delete-then-insert per repo", i.e. the twin a
+  re-derivation would read is not the twin the first answer was computed from.
+- The identical gap was found and resolved one phase earlier: PROP-009 amendment 1 added
+  `canonical_event.event jsonb` because the declared column set could not hold two frozen
+  `CanonicalEvent` fields (`epss`, `first_seen_at`).
+
+Proposed change:
+One column, in `specs/03-filters.md` §Interfaces:
+
+```sql
+match(event_id, event_version, repo_id, manifests text[], installed text[],
+      reachability text, rank real, route text,
+      item jsonb NOT NULL,              -- the work item exactly as published (PROP-013)
+      PRIMARY KEY(event_id, event_version, repo_id))
+```
+
+Every declared column stays exactly as frozen — those are what FI-8 keys on and what the
+review page and P1-11 query. `item` holds the published payload verbatim. Rejected
+alternative: five more flat columns, which is precisely what PROP-009 amendment 1 called
+"how a table and a model drift apart", one frozen payload field at a time.
+
+Files / docs affected:
+`specs/03-filters.md` §Interfaces (frozen, RULEBOOK §2/§3b) — one line in the table.
+Code: `libs/sudarshan_common/sql/012_match.sql` (new) and
+`services/filters/src/sudarshan_filters/stores.py` (new in P1-10).
+
+Impact on other parts:
+None. `item` is Filters' own bookkeeping; no other part reads `match`. The work topics'
+payloads are unchanged, so Context, Reasoner, Forge, Shield and Delivery see no
+difference. Two ordinary indexes ship with it (`match_by_event` for FI-8's
+highest-version lookup, `match_by_route_rank` for the review page's ordering); neither is
+a schema change.
+
+How it would be tested:
+`tests/services/filters/test_worker.py`: a replay of the same `(event_id, event_version,
+repo_id)` publishes nothing twice and leaves one row; a newer version supersedes the
+older item; an older version arriving late is ignored; and the P1-4 §8a late-KEV upgrade
+re-ranks and re-publishes at the bumped version. `tests/test_db_schema.py` asserts the
+migration applies once and is recorded.
+
+Rudra's answer: **approved** — 2026-12-15, in the P1-10 session, together with the
+migration and the `specs/03-filters.md` §Interfaces edit, on the PROP-009 precedent.
+
+---
+
+## PROP-014 · Spec 03's example work-item payload contradicts FI-6 on major bumps
+Status: open
+Raised: 2026-12-15 by session 308868ef-86ed-4324-8628-d07265e1d10c during P1-10
+
+Problem:
+`specs/03-filters.md` §Interfaces shows a work item that routes a **major** bump to
+`work.bump`:
+
+```json
+{"event_id":"…","event_version":2,"repo_id":"…","lane":"critical","rank":0.93,
+ "route":"bump","manifests":["requirements.txt"],"installed":["5.3"],"fixed":"6.0.1",
+ "bump_kind":"major","reachability":"proven", …}
+```
+
+FI-6, eleven lines below it, says the opposite: "fixed version exists and bump is
+**patch/minor** and reachability ≠ needs-code-change → `work.bump`. **Major bump**, no
+fix, or advisory needs a code change → `work.judge`." And the example's own numbers are
+a major bump by both ecosystems' rules: `5.3 → 6.0.1` changes the major component.
+
+So the two cannot both be implemented. A reader building from the example alone ships a
+filter that sends breaking upgrades down the no-LLM template path — exactly the silent
+wrong answer ADR-006's economics assume Filters does not produce.
+
+Evidence (test, metric, doc link):
+- `specs/03-filters.md:15-17` (the payload) against `specs/03-filters.md:26` (FI-6).
+- P1-10 hit it as a failing test, not as a reading: `test_fi7_a_matching_event_produces_
+  one_work_item` was written from the example and failed with
+  `assert <Topic.work_judge> is <Topic.work_bump>`, because the implementation follows
+  FI-6. Both readings are now pinned by tests — the FI-6 one by
+  `test_fi6_the_default_major_fix_routes_to_judge_not_bump`, which uses the example's
+  own `5.3 → 6.0.1`.
+- `bump_kind("pypi", "5.3", "6.0.1")` → `BumpKind.major` (`versions.py`, PEP 440 release
+  components).
+
+Proposed change:
+Correct the **example**, not the requirement — FI-6 is the normative sentence, it is
+consistent with ADR-006, and it is what P1-10 implements. One field, one value:
+
+> `"route":"judge"` (was `"bump"`), with `"bump_kind":"major"` unchanged
+
+Alternatively, if the example is meant to illustrate the *bump* path specifically, the
+smaller edit is to change the versions instead — `"installed":["5.3"]`,
+`"fixed":"5.3.1"`, `"bump_kind":"patch"`, `"route":"bump"` — which keeps the example
+showing the cheap path while agreeing with FI-6. Rudra picks; P1-10 has a test for each
+shape either way.
+
+Files / docs affected:
+`specs/03-filters.md` §Interfaces (frozen, RULEBOOK §2/§3b) — one JSON field, or three.
+No code change: `services/filters/` already implements FI-6, so this makes the spec
+self-consistent rather than changing behaviour.
+
+Impact on other parts:
+None behavioural. The Fix Forge (FF-1) consumes `work.bump` and would be the part harmed
+by the example's reading — it templates a version bump with no judgment step — so this
+removes a trap from the task that builds it (P3-3) rather than changing anything that
+exists.
+
+How it would be tested:
+Already tested, both ways, in `tests/services/filters/test_worker.py`:
+`test_fi6_the_default_major_fix_routes_to_judge_not_bump` (the example's own versions,
+routed per FI-6) and `test_fi7_a_matching_event_produces_one_work_item` (a patch-sized
+fix, routed to `bump`). Whichever wording is approved, one of those two already asserts
+it; no new test is needed.
+
+Rudra's answer: pending

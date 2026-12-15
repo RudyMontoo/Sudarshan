@@ -288,6 +288,7 @@ def test_the_repo_schema_directory_is_valid() -> None:
         "009_call_site.sql",
         "010_test_command_overridden.sql",
         "011_owner_rank.sql",
+        "012_match.sql",
     ]
 
 
