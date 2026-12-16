@@ -13,9 +13,19 @@ contradict the obvious reading of DT-3, and each is the reason for a function be
 2. **The dependency graph has no root edge** ("we only capture package-to-package
    relationships for now"), so `direct` cannot be "what the root dependsOn". It is read
    from the other end: a component in nobody's `dependsOn` list is top-level.
-3. **The location property is `syft:location:0:realPath`**, not `:path` — `Coordinates`
-   is embedded in `LocationData` with an empty `cyclonedx:""` tag, so its fields are
-   promoted without an intermediate name.
+3. **The location property is `syft:location:0:path`** (P1-7b, corrected). P1-7 read
+   `:realPath` off `location.go` and wrote it down as fact; v1.57.2 emits `:path` and
+   nothing else, so the suffix never matched, every row was written with
+   `manifest_path='<unknown>'`, and `pinned` was false for every dependency of every
+   repo — found by the first real snapshot (`logs/work/2026-12-16_P1-9d.md` §8b defect
+   2) and now recorded in `tests/fixtures/sbom/*.cdx.json`, which are **real `syft`
+   output** rather than documents written from the format. `:realPath` is kept as a
+   fallback, not as a belief: it costs one tuple entry and covers a rename in either
+   direction.
+
+`manifest_path` is also not inert: it becomes part of `dependency`'s primary key and is
+matched against CODEOWNERS globs (DT-7), and it arrives from a repo Sudarshan does not
+trust, so `manifest_path_of` refuses anything that is not a clean repo-relative path.
 
 CycloneDX's own `scope` enum is `required|optional|excluded`, which is not DT-3's
 `runtime|dev` — another reason the scope has to come from the two-run difference rather
@@ -25,6 +35,7 @@ than from a field that looks like it should hold it.
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import unquote
@@ -50,7 +61,11 @@ PURL_TYPE_TO_ECOSYSTEM = {
     "golang": "go",
 }
 
-LOCATION_PATH_PROPERTY_SUFFIX = ":realPath"
+# In precedence order. `:path` is what Syft v1.57.2 actually emits — verified by
+# recording the pinned image over every fixture repo (P1-7b §3a), not read off the
+# source a second time. `:realPath` never matched anything and is kept only so a rename
+# in either direction still finds a location.
+LOCATION_PATH_PROPERTY_SUFFIXES = (":path", ":realPath")
 LOCATION_PROPERTY_PREFIX = "syft:location:"
 
 # §Edge cases: "vendored code (`vendor/`, `third_party/` marked `vendored=true`)".
@@ -131,24 +146,30 @@ def _components(sbom: object) -> list[dict[str, Any]]:
     return out
 
 
-def _property(component: dict[str, Any], suffix: str) -> str | None:
-    """The value of the first `syft:location:N:<suffix>` property, if the SBOM has
-    one."""
+def _location_property(
+    component: dict[str, Any], suffixes: Sequence[str]
+) -> str | None:
+    """The first `syft:location:N:<suffix>` value, trying `suffixes` in order.
+
+    Order is by suffix and not by position in the list: a document carrying both forms
+    must resolve to the one Syft is known to emit, whichever it happens to print first.
+    """
     properties = component.get("properties")
     if not isinstance(properties, list):
         return None
-    for entry in properties:
-        if not isinstance(entry, dict):
-            continue
-        name = entry.get("name")
-        if (
-            isinstance(name, str)
-            and name.startswith(LOCATION_PROPERTY_PREFIX)
-            and name.endswith(suffix)
-        ):
-            value = entry.get("value")
-            if isinstance(value, str) and value:
-                return value
+    for suffix in suffixes:
+        for entry in properties:
+            if not isinstance(entry, dict):
+                continue
+            name = entry.get("name")
+            if (
+                isinstance(name, str)
+                and name.startswith(LOCATION_PROPERTY_PREFIX)
+                and name.endswith(suffix)
+            ):
+                value = entry.get("value")
+                if isinstance(value, str) and value:
+                    return value
     return None
 
 
@@ -158,14 +179,29 @@ def manifest_path_of(component: dict[str, Any]) -> str:
     Syft scans a directory and reports absolute paths inside it (`/requirements.txt`),
     so the leading slash is stripped: the row is meant to be shown to a human and, in
     P1-9, matched against CODEOWNERS globs, and both want the repo-relative form.
+
+    Anything that is not a clean repo-relative path — empty, or carrying a `..` segment
+    that would name a file outside the checkout — is refused in favour of
+    `UNKNOWN_MANIFEST` and logged. The dependency is still recorded; only its claimed
+    location is dropped, because this path goes into a primary key and into DT-7's glob
+    matching and the repo it came from is untrusted.
     """
-    path = _property(component, LOCATION_PATH_PROPERTY_SUFFIX)
-    if path is None:
+    raw = _location_property(component, LOCATION_PATH_PROPERTY_SUFFIXES)
+    if raw is None:
         # Not an error: a binary or installed-package cataloger legitimately reports
         # components with no file location. `manifest_path` is part of the primary key
         # and so needs *a* value, and an explicit unknown beats losing the dependency.
         return UNKNOWN_MANIFEST
-    return path.lstrip("/")
+
+    path = raw.lstrip("/")
+    if not path or ".." in path.split("/"):
+        logger.warning(
+            "ignoring location %r for component %r: not a repo-relative path",
+            raw,
+            component.get("name", "<unnamed>"),
+        )
+        return UNKNOWN_MANIFEST
+    return path
 
 
 def is_vendored(manifest_path: str) -> bool:

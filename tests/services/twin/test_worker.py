@@ -207,7 +207,9 @@ def test_the_results_carry_each_snapshots_numbers(tmp_path: Path) -> None:
     result = worker.run_once()
 
     assert len(result.results) == 1
-    assert result.results[0].dependencies == 5
+    # python-basic records as three pypi libraries plus one `type: "file"` component
+    # (P1-7b); the file component is not a dependency and is not counted.
+    assert result.results[0].dependencies == 3
     assert result.results[0].repo_id == repo_id
 
 
