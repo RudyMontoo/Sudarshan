@@ -53,6 +53,27 @@ site = sysconfig.get_paths()['purelib']; \
  && rm -f /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.13 \
  && ! python -c "import pip" 2>/dev/null
 
+# DT-2 shells out to two binaries this base image does not have, so until P1-9d the
+# snapshot worker would have failed every job at the first `git init`.
+#
+# `git`: `clone.py` is `git init` + `git fetch <sha>`, hardened (no hooks, no submodules,
+# `protocol.ext.allow=never`) because a cloned repo is untrusted content. It stays
+# untrusted here: everything below `USER sudarshan` runs as uid 10001, never root.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git \
+ && apt-get clean \
+ && rm -rf /var/lib/apt/lists/*
+
+# `syft`: DT-2's `syft dir:. -o cyclonedx-json`. Copied from Anchore's own image, pinned
+# by version *and* digest — the container runtime verifies those bytes, which is a real
+# integrity check rather than a `curl | sh` that trusts whatever the URL serves today.
+# The same pattern the builder stage uses for uv. Resolved 2026-12-16:
+#   docker manifest inspect ghcr.io/anchore/syft:v1.57.2
+#     → sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a
+#     (identical to `:latest`, so v1.57.2 is the current release)
+#   image config Entrypoint → ["/syft"], which is where the binary lives.
+COPY --from=ghcr.io/anchore/syft:v1.57.2@sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a /syft /usr/local/bin/syft
+
 ENV PATH="/app/.venv/bin:$PATH"
 
 RUN useradd --create-home --uid 10001 sudarshan

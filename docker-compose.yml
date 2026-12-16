@@ -67,7 +67,14 @@ services:
 
   postgres:
     image: pgvector/pgvector:0.8.7-pg16
-    environment:
+    # Anchored (P1-9d) so the containers that talk to this database merge the block
+    # instead of repeating the credential: `db.py` reads `POSTGRES_PASSWORD`, the name
+    # the server already uses, so the three lines below need no renaming to be reused.
+    # The anchor sits on the `environment:` key rather than on the password's value,
+    # which keeps those value lines byte-for-byte as they shipped: a diff that re-adds
+    # a `PASSWORD: <value>` line is a fresh finding for a secret scanner even when the
+    # value itself is years old (GitGuardian flagged exactly that on this branch).
+    environment: &postgres-credentials
       POSTGRES_USER: ${POSTGRES_USER:-sudarshan}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sudarshan}
       POSTGRES_DB: sudarshan
@@ -278,6 +285,31 @@ services:
     ports:
       - "8001:8000"
 
+  # One-shot (P1-9d): applies `libs/sudarshan_common/src/sudarshan_common/sql/*.sql` and
+  # exits 0. Nothing created the tables in compose before this, so `POST /repos` met a
+  # missing relation. It runs from the twin image because that image already carries
+  # `sudarshan_common` and psycopg; any service image would do. Migrations are a one-shot
+  # step, not a worker's: a worker that migrated on boot would re-run DDL on every
+  # restart and race a second replica for the same `schema_version` row.
+  db-schema:
+    build:
+      context: .
+      dockerfile: services/twin/Dockerfile
+    image: sudarshan/twin:dev
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # The host arrives as its own variable instead of a whole `SUDARSHAN_POSTGRES_DSN`
+    # because a literal `postgresql://user:password@host/db` is the credential shape
+    # scanners match on sight (`db.py` says so in its own comment, and P1-1 lost time to
+    # two false Gitleaks findings). `db.py` assembles the DSN from the host plus the
+    # merged `POSTGRES_PASSWORD`, so nothing here has the shape of a connection string.
+    environment:
+      <<: *postgres-credentials
+      SUDARSHAN_POSTGRES_HOST: postgres
+    command: ["python", "-m", "sudarshan_common.db"]
+    restart: "no"
+
   twin:
     <<: *sudarshan-service
     build:
@@ -286,6 +318,69 @@ services:
     image: sudarshan/twin:dev
     ports:
       - "8002:8000"
+    # Spelled out rather than merged: a `depends_on` key in a service *replaces* the
+    # anchor's, so the two infrastructure conditions have to be repeated to add a third.
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      db-schema:
+        condition: service_completed_successfully
+    environment:
+      # Without this, `app.py` mounts no DT-1 routes at all and `db.py`'s laptop default
+      # DSN resolves to `localhost`, which inside a container is the container.
+      <<: *postgres-credentials
+      SUDARSHAN_POSTGRES_HOST: postgres
+      # DT-1's HMAC check fails closed on an empty secret, so compose's default is a
+      # value that rejects every unsigned delivery rather than accepting one.
+      SUDARSHAN_GITHUB_WEBHOOK_SECRET: ${SUDARSHAN_GITHUB_WEBHOOK_SECRET:-}
+
+  # DT-2's snapshot job as a process (P1-9d): claims `snapshot_queue` rows, clones,
+  # runs Syft, writes the twin. Same image as the API with another command, so there is
+  # one image to build, scan and patch. It publishes no host port — its HTTP server
+  # exists for the healthcheck, which runs inside the container — and it deliberately
+  # does **not** get `SUDARSHAN_GITHUB_WEBHOOK_SECRET`: only the API verifies deliveries.
+  twin-worker:
+    <<: *sudarshan-service
+    build:
+      context: .
+      dockerfile: services/twin/Dockerfile
+    image: sudarshan/twin:dev
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      db-schema:
+        condition: service_completed_successfully
+      objectstore-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *postgres-credentials
+      SUDARSHAN_POSTGRES_HOST: postgres
+      # A private repo cannot be cloned without it; empty means public repos only.
+      SUDARSHAN_GITHUB_TOKEN: ${SUDARSHAN_GITHUB_TOKEN:-}
+      # SBOMs land at `sbom/{repo_id}/{commit}.cdx.json` (spec 02 §Interfaces).
+      SUDARSHAN_S3_ENDPOINT: http://objectstore:9000
+      SUDARSHAN_S3_BUCKET: sudarshan
+      # `:?` rather than the `:-<dev default>` the three existing objectstore blocks use
+      # (Rudra's call, 2026-12-16): those defaults stay where they are, but repeating
+      # either of them here would add two more credential literals to the diff, and
+      # GitGuardian flags *added* lines. The merge that fixed `POSTGRES_PASSWORD` cannot
+      # work for these — a YAML merge copies keys under their own names, and no existing
+      # block holds them under the names `blobstore.py` reads; renaming needs an alias in
+      # the value position, whose anchor can only be defined by rewriting the literal's
+      # own line. So compose now *requires* both variables: `docker compose up -d` stops
+      # with "required variable is not set" instead of a container that fails its first
+      # SBOM upload inside `s3_client`. See README "Dev setup" and log §13i.
+      SUDARSHAN_S3_ACCESS_KEY: ${OBJECTSTORE_ACCESS_KEY:?set OBJECTSTORE_ACCESS_KEY in .env}
+      SUDARSHAN_S3_SECRET_KEY: ${OBJECTSTORE_SECRET_KEY:?set OBJECTSTORE_SECRET_KEY in .env}
+    command: ["python", "-m", "sudarshan_twin.worker_main"]
+    # Compose's default grace is 10 s; one snapshot may legitimately run for the whole
+    # 10-minute clone timeout (spec 02 §Edge cases), and SIGKILL in the middle of it
+    # leaves the row `running` and costs it one of its three attempts.
+    stop_grace_period: 11m
 
   filters:
     <<: *sudarshan-service

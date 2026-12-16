@@ -16,6 +16,7 @@ of being retried forever at the front of the queue.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -66,6 +67,7 @@ class SnapshotWorker:
         blobs: SbomBlobStore,
         workspace: Path | None = None,
         max_attempts: int = DEFAULT_MAX_ATTEMPTS,
+        on_progress: Callable[[], None] | None = None,
     ) -> None:
         self._repos = repos
         self._dependencies = dependencies
@@ -77,6 +79,11 @@ class SnapshotWorker:
         self._blobs = blobs
         self._workspace = workspace
         self._max_attempts = max_attempts
+        # P1-9d: called as each row is claimed, so the process around this worker can
+        # say "still alive" *during* a pass. One pass can be an hour of slow repos, and
+        # a liveness signal that only fires between passes cannot tell that apart from
+        # a wedged loop. Optional, because nothing but `worker_main` has an opinion.
+        self._on_progress = on_progress
 
     def run_once(self) -> DrainResult:
         """Drain every queued row. Returns the counts.
@@ -100,6 +107,9 @@ class SnapshotWorker:
             )
 
         while (claimed := self._queue.claim()) is not None:
+            if self._on_progress is not None:
+                self._on_progress()
+
             if claimed.attempts > self._max_attempts:
                 # Poison row: it has been tried enough. `failed` is terminal, so it will
                 # not be claimed again, and the next push for the repo starts fresh.

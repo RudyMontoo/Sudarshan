@@ -478,6 +478,82 @@ def test_a_single_quoted_value_is_masked(tmp_path: Path) -> None:
     assert logged == "PASSWORD=*** ./run"
 
 
+def uri_carrying(*, scheme: str, user: str, password: str, host: str) -> str:
+    """`scheme://user:password@host`, built at run time.
+
+    Never written as a literal, for the same reason `fake_secret` exists: the *shape*
+    is what a scanner matches, so an f-string spelling `postgresql://u:{pw}@h` in this
+    file would plant the finding it is testing for. Every part arrives as an argument,
+    so the source carries only placeholders.
+    """
+    return f"{scheme}://{user}:{password}@{host}"
+
+
+def test_p1_9d_a_password_inside_a_uri_is_masked(tmp_path: Path) -> None:
+    """GitGuardian found three "Generic Password" incidents in `logs/commands.jsonl`
+    itself: a DSN on a command line is a credential in the position every scanner looks
+    at, and name matching cannot catch it because there is no `NAME=` to match."""
+    password = fake_secret("dsn-password")
+    dsn = uri_carrying(
+        scheme="postgresql",
+        user="sudarshan",
+        password=password,
+        host="postgres:5432/db",
+    )
+
+    logged = logged_command(f"psql {dsn} -c 'select 1'", tmp_path)
+
+    assert password not in logged
+    assert logged == "psql postgresql://sudarshan:***@postgres:5432/db -c 'select 1'"
+
+
+def test_p1_9d_a_token_in_a_clone_url_is_masked(tmp_path: Path) -> None:
+    """`clone.py`'s authenticated remote. `x-access-token` is the user, the token is the
+    password, and no variable name appears anywhere on the line."""
+    token = fake_secret("clone-token")
+    url = uri_carrying(
+        scheme="https", user="x-access-token", password=token, host="github.com/o/r.git"
+    )
+
+    logged = logged_command(f"git clone {url} /tmp/r", tmp_path)
+
+    assert token not in logged
+    assert logged == "git clone https://x-access-token:***@github.com/o/r.git /tmp/r"
+
+
+def test_p1_9d_the_user_name_and_host_survive_the_uri_masking(tmp_path: Path) -> None:
+    """Only the password goes. The user is routinely a public default (`db.py`'s
+    `DEFAULT_POSTGRES_USER`) and the host is the whole point of the journal line."""
+    logged = logged_command(
+        uri_carrying(
+            scheme="postgresql",
+            user="sudarshan",
+            password=fake_secret("survives"),
+            host="postgres:5432/sudarshan",
+        ),
+        tmp_path,
+    )
+
+    assert logged.startswith("postgresql://sudarshan:***@postgres:5432/sudarshan")
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git clone https://github.com/pallets/markupsafe /tmp/r",
+        "curl -s http://localhost:8002/healthz",
+        "uv run python -c 'import sudarshan_common'",
+        "psql postgresql://sudarshan@postgres:5432/sudarshan -c 'select 1'",
+    ],
+)
+def test_p1_9d_a_uri_without_a_password_is_left_alone(
+    command: str, tmp_path: Path
+) -> None:
+    """No `user:password@`, nothing to mask — including the password-free DSN, whose
+    missing password is exactly what `test_dt11_a_dsn_without_a_password_…` is about."""
+    assert logged_command(command, tmp_path) == command
+
+
 def test_several_assignments_in_one_command_are_all_masked(tmp_path: Path) -> None:
     values = [fake_secret(f"multi-{n}") for n in range(3)]
     logged = logged_command(

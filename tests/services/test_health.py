@@ -138,3 +138,36 @@ def test_f0_6_every_service_pins_the_same_base_digest() -> None:
             if line.startswith("FROM ") and "@sha256:" in line:
                 digests.add(line.split("@sha256:")[1].split()[0])
     assert len(digests) == 1, f"services disagree on the base digest: {digests}"
+
+
+# ------------------------------------------------- P1-9d · the optional liveness hook
+# The twin's drain loop needs a `/healthz` that answers for the loop (P1-9d). It arrives
+# as an optional argument so the other eight services keep Phase 0's meaning exactly:
+# "a service whose database is down is not ready, but it is alive".
+
+
+def test_f0_2_healthz_ignores_liveness_by_default() -> None:
+    from sudarshan_common.service import create_app
+
+    with TestClient(create_app("example")) as client:
+        assert client.get("/healthz").status_code == 200
+
+
+def test_p1_9d_healthz_consults_liveness_when_one_is_given() -> None:
+    from sudarshan_common.service import create_app
+
+    app = create_app("example", liveness=lambda: False)
+    with TestClient(app) as client:
+        response = client.get("/healthz")
+
+    assert response.status_code == 503
+    assert response.json() == {"status": "stalled", "service": "example"}
+
+
+def test_p1_9d_liveness_and_readiness_are_independent() -> None:
+    from sudarshan_common.service import create_app
+
+    app = create_app("example", readiness=lambda: False, liveness=lambda: True)
+    with TestClient(app) as client:
+        assert client.get("/healthz").status_code == 200
+        assert client.get("/readyz").status_code == 503

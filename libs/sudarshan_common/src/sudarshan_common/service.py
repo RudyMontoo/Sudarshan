@@ -19,7 +19,11 @@ from collections.abc import Callable
 from fastapi import FastAPI, Response, status
 
 
-def create_app(service: str, readiness: Callable[[], bool] | None = None) -> FastAPI:
+def create_app(
+    service: str,
+    readiness: Callable[[], bool] | None = None,
+    liveness: Callable[[], bool] | None = None,
+) -> FastAPI:
     """Build the Sudarshan service app for `service`, with `/healthz` and `/readyz`.
 
     `readiness` returns False when a dependency this service cannot work without is
@@ -27,11 +31,20 @@ def create_app(service: str, readiness: Callable[[], bool] | None = None) -> Fas
     from sending it traffic. `/healthz` deliberately does **not** consult it: a
     service whose database is down is not ready, but it is alive, and restarting it
     would not bring the database back.
+
+    `liveness` is the opposite case, and P1-9d is the first part to have one: a worker
+    process whose own work loop has stopped ticking. There the HTTP server answering at
+    all proves nothing — it runs in a different thread from the loop — and a restart
+    *is* the right response, which is exactly what `/healthz` means to an orchestrator.
+    Eight of the nine services pass nothing here and keep the paragraph above verbatim.
     """
     app = FastAPI(title=f"Sudarshan {service}")
 
     @app.get("/healthz")
-    async def healthz() -> dict[str, str]:
+    async def healthz(response: Response) -> dict[str, str]:
+        if liveness is not None and not liveness():
+            response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+            return {"status": "stalled", "service": service}
         return {"status": "ok", "service": service}
 
     @app.get("/readyz")

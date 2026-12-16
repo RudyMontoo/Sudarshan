@@ -24,11 +24,17 @@ than from a field that looks like it should hold it.
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import unquote
 
 from sudarshan_twin.names import normalise_package
+
+logger = logging.getLogger(__name__)
+
+# CycloneDX component type for a file Syft read rather than a package it found.
+FILE_COMPONENT = "file"
 
 # `pkg:<type>/...` → `PackageSubject.ecosystem`'s frozen six. purl's type for Go is
 # `golang` and for Debian `deb`; anything not in this map (RubyGems, NuGet, Conan, …) is
@@ -244,6 +250,15 @@ def parse_components(sbom: object, *, scope: str = "runtime") -> list[Dependency
         purl = component.get("purl")
         if not isinstance(purl, str) or not purl:
             name = component.get("name", "<unnamed>")
+            if component.get("type") == FILE_COMPONENT:
+                # Not a package: CycloneDX `type: "file"` is a file Syft *read*. The
+                # first real snapshot (P1-9d, pallets/itsdangerous with Syft v1.57.2)
+                # returned five of them — `uv.lock` and four workflow YAMLs — beside 85
+                # purl-carrying libraries. Skipping them drops no dependency; the
+                # refusal below is for a *package* whose ecosystem is unknowable, which
+                # is a different thing and still fails loudly.
+                logger.debug("skipping file component %r (not a package)", name)
+                continue
             raise SbomParseError(
                 f"component {name!r} has no purl; without one there is no ecosystem, "
                 "and guessing one writes a row no advisory can match"

@@ -40,6 +40,12 @@ POSTGRES_DSN_ENV_VAR = "SUDARSHAN_POSTGRES_DSN"
 # is a credential shape that secret scanners flag on sight — and usually they are
 # right to. These are `docker-compose.yml`'s own dev defaults, and
 # `SUDARSHAN_POSTGRES_DSN` replaces the whole thing in any real deployment.
+# P1-9d: compose needs the host to be `postgres`, not `localhost`, and writing the whole
+# DSN into `docker-compose.yml` would commit a `postgresql://user:password@host/db`
+# literal — the exact shape the note above exists to avoid, and the shape that cost P1-1
+# two false Gitleaks findings. One variable for the host keeps compose credential-free:
+# the password still comes from `POSTGRES_PASSWORD`, which both sides already share.
+POSTGRES_HOST_ENV_VAR = "SUDARSHAN_POSTGRES_HOST"
 DEFAULT_POSTGRES_HOST = "localhost"
 DEFAULT_POSTGRES_PORT = "5432"
 DEFAULT_POSTGRES_DB = "sudarshan"
@@ -95,13 +101,27 @@ def default_postgres_dsn(env: Mapping[str, str] | None = None) -> str:
     environ = os.environ if env is None else env
     # compose defaults the password to the user name; so does this.
     password = environ.get(POSTGRES_PASSWORD_ENV_VAR) or DEFAULT_POSTGRES_USER
-    authority = f"{DEFAULT_POSTGRES_USER}:{password}@{DEFAULT_POSTGRES_HOST}"
+    host = environ.get(POSTGRES_HOST_ENV_VAR) or DEFAULT_POSTGRES_HOST
+    authority = f"{DEFAULT_POSTGRES_USER}:{password}@{host}"
     return f"postgresql://{authority}:{DEFAULT_POSTGRES_PORT}/{DEFAULT_POSTGRES_DB}"
 
 
 def postgres_dsn(env: Mapping[str, str] | None = None) -> str:
     environ = os.environ if env is None else env
     return environ.get(POSTGRES_DSN_ENV_VAR) or default_postgres_dsn(environ)
+
+
+def postgres_is_configured(env: Mapping[str, str] | None = None) -> bool:
+    """Whether this process was *told* where a database is.
+
+    Services use it to decide whether to open a connection at all: with neither variable
+    set there is only a laptop default to talk to, and a unit-test process must not try.
+    It exists because asking "is `SUDARSHAN_POSTGRES_DSN` set?" is a different question
+    that stopped being the same one when `SUDARSHAN_POSTGRES_HOST` arrived (P1-9d) — the
+    twin API then came up in compose with its DT-1 routes silently unmounted.
+    """
+    environ = os.environ if env is None else env
+    return bool(environ.get(POSTGRES_DSN_ENV_VAR) or environ.get(POSTGRES_HOST_ENV_VAR))
 
 
 def connect(dsn: str | None = None) -> Any:

@@ -8,11 +8,20 @@
 # compose dev credentials. Masking belongs here rather than in a reviewer's attention,
 # because the journal is written unattended.
 #
-# Two shapes are masked, in both cases only when the NAME mentions KEY, SECRET, TOKEN,
-# PASSWORD, PASSWD or CREDENTIAL (case-insensitive, hyphens or underscores):
+# Three shapes are masked. The first two only when the NAME mentions KEY, SECRET, TOKEN,
+# PASSWORD, PASSWD or CREDENTIAL (case-insensitive, hyphens or underscores); the third
+# needs no name, because the position *is* the name:
 #
 #   NAME=value        FOO_TOKEN=<value> ./run      →  FOO_TOKEN=*** ./run
 #   --name value      --password <value> ./run     →  --password *** ./run
+#   scheme://user:password@host                    →  scheme://user:***@host
+#
+# The URI form was added in P1-9d, after GitGuardian found three "Generic Password"
+# incidents in `logs/commands.jsonl` itself: a `postgresql://user:pw@host/db` on a command
+# line is a credential in the one position every scanner checks, and no amount of name
+# matching catches it, because there is no `NAME=` to match. The user name is kept — it is
+# routinely a public default (`db.py`'s `DEFAULT_POSTGRES_USER`) and it is what makes the
+# journal line still readable — and only the password is replaced.
 #
 # Over-masking is deliberate: `--key config.json` loses a filename, and that costs the
 # journal almost nothing, while under-masking costs a leaked credential. What is *not*
@@ -39,9 +48,17 @@ FLAG = re.compile(
     r"(--" + SECRET_NAME + r")(\s+)(?!-)(?:" + QUOTED + r"|\S+)", re.IGNORECASE
 )
 
+# scheme://user:password@host. The password class excludes the quote and backslash a
+# shell or a JSON string would use to end it, so the match cannot run past the URI; `@`
+# is excluded so the *last* `@` before the host wins when a password contains one.
+URI_CREDENTIALS = re.compile(
+    r"([a-zA-Z][a-zA-Z0-9+.\-]*://[^/\s:@\x22\x27\\]+:)[^/\s@\x22\x27\\]+@"
+)
+
 def mask(text):
     text = ASSIGNMENT.sub(lambda m: m.group(1) + "=***", text)
-    return FLAG.sub(lambda m: m.group(1) + m.group(2) + "***", text)
+    text = FLAG.sub(lambda m: m.group(1) + m.group(2) + "***", text)
+    return URI_CREDENTIALS.sub(lambda m: m.group(1) + "***@", text)
 
 d = json.load(sys.stdin)
 root = os.environ.get("CLAUDE_PROJECT_DIR", ".")

@@ -39,6 +39,17 @@ Give this folder to Claude Code as the start of the Sudarshan repo. Start with `
 | `evals/` | Golden-set format |
 | `sim/` | The 1,000,000-case design simulations (`./sim/run_all.sh`) |
 
+## Dev setup: two variables `.env` must set
+
+`docker compose up -d` needs these two in `.env`, with no defaults in the compose file (P1-9d):
+
+```
+OBJECTSTORE_ACCESS_KEY=
+OBJECTSTORE_SECRET_KEY=
+```
+
+Pick any values you like for a laptop — `docker-compose.yml` deliberately holds none. The object store and its bucket one-shot still fall back to their own dev defaults, but `twin-worker` requires both (`${…:?}`), so compose stops with "required variable is not set" rather than starting a worker that fails its first SBOM upload. A second copy of a credential in the compose file is what GitGuardian flags, even when the value is already elsewhere in the repo. Every other credential keeps a laptop default, so nothing else needs `.env`.
+
 Note: the Stop hook runs `make check` only once a `Makefile` exists (task P0-3), so the first tasks aren't blocked.
 
 Note: if you move or rename the repo directory, `make install` (plain `uv sync`) will not repair `.venv` — it compares the installed package set against `uv.lock`, finds it correct, and rewrites nothing. Run `uv sync --reinstall` instead; it reinstalls every package and regenerates each entry-point script's shebang for the new path.
