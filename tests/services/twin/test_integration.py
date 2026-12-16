@@ -5,12 +5,20 @@ do — each one checks for the binary and calls `pytest.skip`, which is also why
 log reports DT-2's real end-to-end behaviour as *not proven in that session*.
 
 These are the tests that settle the three things the P1-7 session could only read from
-the documentation (task log §3a and `tests/fixtures/sbom/README.md`):
+the documentation (task log §3a). **All three were answered in P1-7b** by recording the
+pinned Syft image over the fixture repos — see `tests/fixtures/sbom/README.md` and
+`logs/work/2026-12-16_P1-7b.md` §3a — so what remains here is a check against whatever
+`syft` is on the *host*, which may not be v1.57.2:
 
-1. that the location property really is `syft:location:0:realPath`,
-2. that a default scan really does omit dev dependencies, and the `--config` form really
-   does turn them back on (the one unverified flag in `syft.py`),
-3. that `dependencies[]` really carries no root edge.
+1. the location property is `syft:location:0:path`, not `:realPath` (P1-7 recorded the
+   wrong name, and the hand-written fixtures then agreed with it for two tasks),
+2. a default scan omits dev dependencies and the `--config` form turns them back on —
+   `syft.py`'s one unverified flag, now verified,
+3. `dependencies[]` carries no root edge.
+
+`tests/services/twin/test_sbom.py` asserts all three against the recordings and runs in
+`make check`; this file is the same claim against a live binary. A failure here with
+these passing means the host's syft differs from the pinned one.
 
 Run with `make test-integration` once syft is on PATH.
 """
@@ -65,25 +73,35 @@ def test_dt2_syft_produces_a_cyclonedx_document(python_basic: Path) -> None:
 
 
 def test_dt2_the_parser_understands_real_syft_output(python_basic: Path) -> None:
-    """The one that matters: the hand-written fixtures claim a format, and this proves
-    the parser reads the real thing. A failure here is a fixture that lied."""
+    """The one that matters: the fixtures claim a format, and this proves the parser
+    reads the real thing.
+
+    It was already written this way in P1-7 and would have caught P1-9d's defect 2 — but
+    it is `integration`-marked and skips without syft on the host, so `make check` never
+    ran it. P1-7b moved the same assertion onto recordings
+    (`test_sbom.py::test_p1_7b_no_recorded_sbom_leaves_a_manifest_path_unknown`); this
+    one now guards against the *host's* syft differing from the pinned v1.57.2.
+    """
     runner = SubprocessSyftRunner(syft_path=syft_or_skip())
     rows = parse_components(runner.run(python_basic))
 
     assert rows, "syft found no components in the fixture repo"
     assert all(row.manifest_path != "<unknown>" for row in rows), (
-        "every component should carry a location; if this fails, the property name is "
-        "not `syft:location:0:realPath` (task log §3a)"
+        "every component should carry a location; if this fails, this syft does not "
+        "emit `syft:location:0:path` and `LOCATION_PATH_PROPERTY_SUFFIXES` needs the "
+        "name it does emit (P1-7b)"
     )
     assert {row.ecosystem for row in rows} == {"pypi"}
 
 
 def test_dt3_the_include_dev_config_form_is_correct(python_basic: Path) -> None:
-    """Settles `syft.py`'s one unverified detail — whether `--config <file>` is how the
-    verified key `javascript.include-dev-dependencies` reaches the binary.
+    """`syft.py`'s one unverified detail — whether `--config <file>` is how the verified
+    key `javascript.include-dev-dependencies` reaches the binary.
 
-    If this fails with a syft usage error, the flag is wrong, not the key: change
-    `SubprocessSyftRunner(config_arguments=...)` and this test proves the new form.
+    **Answered in P1-7b: it is.** The two `npm-locked` recordings were taken with this
+    exact form and differ by exactly `eslint`, the lockfile's one `dev: true` entry. If
+    this fails with a syft usage error, the flag is wrong for the *host's* version, not
+    the key: change `SubprocessSyftRunner(config_arguments=...)`.
     """
     runner = SubprocessSyftRunner(syft_path=syft_or_skip())
     full = runner.run(python_basic, include_dev=True)
@@ -92,9 +110,11 @@ def test_dt3_the_include_dev_config_form_is_correct(python_basic: Path) -> None:
 
 
 def test_dt3_a_dev_dependency_is_labelled_dev() -> None:
-    """The npm fixture repo is the only one that can show this, since Syft's dev filter
-    is a JavaScript cataloger feature."""
-    directory = REPOS / "npm-monorepo"
+    """`npm-locked` is the only fixture repo that can show this: Syft's dev filter is a
+    JavaScript cataloger feature, and a directory scan only catalogues JavaScript from a
+    **lockfile** — `npm-monorepo`'s bare `package.json` files yield nothing at all
+    (P1-7b §3a.2)."""
+    directory = REPOS / "npm-locked"
     if not directory.is_dir():
         pytest.skip(f"fixture repo {directory} does not exist")
     runner = SubprocessSyftRunner(syft_path=syft_or_skip())

@@ -753,7 +753,8 @@ def test_f0_7_session_start_surfaces_recent_tasks_and_open_proposals() -> None:
     # The hook shows the 5 newest CHANGELOG entries; which task id that is shifts every
     # time a task finishes, so this names whichever one is currently 5th from the top
     # rather than a task that will eventually scroll out of the window.
-    assert "P1-3" in result.stdout
+    # Was `P1-3` until P1-7b, whose CHANGELOG entry pushed it out of the 5-row window.
+    assert "P1-8" in result.stdout
     assert "Open proposals waiting for Rudra:" in result.stdout
     # An *open* proposal, because that is what this half of the hook promises. The id
     # here was `PROP-003` until P1-6, which only ever passed because a CHANGELOG entry

@@ -253,3 +253,7 @@ Format: `YYYY-MM-DD · TASK-ID · decision · reason`
   sight; `db.py` already assembles the DSN from parts for that exact reason.
 - The worker publishes no host port · its HTTP server exists for the in-container
   healthcheck, and spec 00's map allots 8001–8009 to the nine parts, not a tenth.
+- P1-7b accepts **both** `syft:location:0:path` and `:realPath`, `:path` first · the digest is pinned so the version cannot drift silently, and the fallback costs one tuple entry; the loop is per-suffix-then-per-property so a document carrying both resolves to the name Syft is known to emit, whichever it prints first.
+- A `manifest_path` that is empty or carries a `..` segment becomes `<unknown>` and is logged, not raised · refusing would abandon a whole snapshot over one component's location, while the dependency itself is still good evidence; it is logged because `<unknown>` is indistinguishable from a renamed property, and that silence is what hid P1-9d's defect 2 for a task.
+- `npm-locked`'s hand-written lockfile carries `version` and `dev` only, no `resolved`/`integrity` · those are facts about published tarballs an offline session cannot obtain, and inventing them would repeat P1-7's mistake in a new place; Syft parses the file regardless, which the recording proves.
+- No synthetic `*.cdx.json` fixture survives P1-7b · cases a recording cannot express live as literal dicts inside the test, where no filename can imply they are tool output.

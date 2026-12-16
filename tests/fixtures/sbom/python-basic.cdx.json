@@ -1,89 +1,300 @@
 {
-  "_comment": "HAND-WRITTEN from the docs, NOT recorded syft output. See README.md in this directory. P1-7, 2026-12-14. Shape: a repo with requirements.txt and NO lockfile (so every row is pinned=false), one transitive edge, one vendored copy, and a name that PEP 503 has to fix.",
+  "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
   "bomFormat": "CycloneDX",
-  "specVersion": "1.6",
-  "serialNumber": "urn:uuid:5f7a1b3c-0000-4000-8000-00000000f1a7",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:00000000-0000-0000-0000-000000000000",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-14T09:00:00Z",
+    "timestamp": "1970-01-01T00:00:00Z",
     "tools": {
       "components": [
-        { "type": "application", "author": "anchore", "name": "syft", "version": "1.0.0" }
+        {
+          "type": "application",
+          "author": "anchore",
+          "name": "syft",
+          "version": "1.57.2"
+        }
       ]
     },
     "component": {
-      "bom-ref": "f0000000000000ff",
+      "bom-ref": "dfcd457ff0b35452",
       "type": "file",
-      "name": "tests/fixtures/repos/python-basic"
+      "name": "python-basic"
     }
   },
   "components": [
     {
-      "bom-ref": "pkg:pypi/pyyaml@5.3.1?package-id=aaaa000000000001",
+      "bom-ref": "pkg:pypi/pyyaml@5.3.1?package-id=134b010929e18315",
       "type": "library",
-      "name": "PyYAML",
+      "name": "pyyaml",
       "version": "5.3.1",
+      "cpe": "cpe:2.3:a:python-pyyaml:python-pyyaml:5.3.1:*:*:*:*:*:*:*",
       "purl": "pkg:pypi/pyyaml@5.3.1",
       "properties": [
-        { "name": "syft:package:foundBy", "value": "python-installed-package-cataloger" },
-        { "name": "syft:package:type", "value": "python" },
-        { "name": "syft:package:language", "value": "python" },
-        { "name": "syft:location:0:realPath", "value": "/requirements.txt" }
+        {
+          "name": "syft:package:foundBy",
+          "value": "python-package-cataloger"
+        },
+        {
+          "name": "syft:package:language",
+          "value": "python"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "python"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "python-pip-requirements-entry"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python-pyyaml:python_pyyaml:5.3.1:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python_pyyaml:python-pyyaml:5.3.1:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python_pyyaml:python_pyyaml:5.3.1:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python-pyyaml:pyyaml:5.3.1:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python:python-pyyaml:5.3.1:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python:python_pyyaml:5.3.1:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python_pyyaml:pyyaml:5.3.1:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:pyyaml:python-pyyaml:5.3.1:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:pyyaml:python_pyyaml:5.3.1:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python:pyyaml:5.3.1:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:pyyaml:pyyaml:5.3.1:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/requirements.txt"
+        }
       ]
     },
     {
-      "bom-ref": "pkg:pypi/requests@2.25.0?package-id=aaaa000000000002",
+      "bom-ref": "pkg:pypi/requests@2.25.0?package-id=4490ba0ca521985d",
       "type": "library",
       "name": "requests",
       "version": "2.25.0",
+      "cpe": "cpe:2.3:a:python:requests:2.25.0:*:*:*:*:*:*:*",
       "purl": "pkg:pypi/requests@2.25.0",
       "properties": [
-        { "name": "syft:package:type", "value": "python" },
-        { "name": "syft:location:0:realPath", "value": "/requirements.txt" }
+        {
+          "name": "syft:package:foundBy",
+          "value": "python-package-cataloger"
+        },
+        {
+          "name": "syft:package:language",
+          "value": "python"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "python"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "python-pip-requirements-entry"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/requirements.txt"
+        }
       ]
     },
     {
-      "bom-ref": "pkg:pypi/urllib3@1.26.2?package-id=aaaa000000000003",
+      "bom-ref": "pkg:pypi/zope-interface@5.1.0?package-id=dfb996f9ee692b89",
       "type": "library",
-      "name": "urllib3",
-      "version": "1.26.2",
-      "purl": "pkg:pypi/urllib3@1.26.2",
-      "properties": [
-        { "name": "syft:package:type", "value": "python" },
-        { "name": "syft:location:0:realPath", "value": "/requirements.txt" }
-      ]
-    },
-    {
-      "bom-ref": "pkg:pypi/six@1.10.0?package-id=aaaa000000000004",
-      "type": "library",
-      "name": "six",
-      "version": "1.10.0",
-      "purl": "pkg:pypi/six@1.10.0",
-      "properties": [
-        { "name": "syft:package:type", "value": "python" },
-        { "name": "syft:location:0:realPath", "value": "/vendor/six/setup.py" }
-      ]
-    },
-    {
-      "bom-ref": "pkg:pypi/zope.interface@5.1.0?package-id=aaaa000000000005",
-      "type": "library",
-      "name": "zope.interface",
+      "name": "zope-interface",
       "version": "5.1.0",
-      "purl": "pkg:pypi/zope.interface@5.1.0",
+      "cpe": "cpe:2.3:a:python-zope-interface:python-zope-interface:5.1.0:*:*:*:*:*:*:*",
+      "purl": "pkg:pypi/zope-interface@5.1.0",
       "properties": [
-        { "name": "syft:package:type", "value": "python" },
-        { "name": "syft:location:0:realPath", "value": "/requirements.txt" }
+        {
+          "name": "syft:package:foundBy",
+          "value": "python-package-cataloger"
+        },
+        {
+          "name": "syft:package:language",
+          "value": "python"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "python"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "python-pip-requirements-entry"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python-zope-interface:python_zope_interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python_zope_interface:python-zope-interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python_zope_interface:python_zope_interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python-zope-interface:zope-interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python-zope-interface:zope_interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python_zope_interface:zope-interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python_zope_interface:zope_interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:zope-interface:python-zope-interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:zope-interface:python_zope_interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:zope_interface:python-zope-interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:zope_interface:python_zope_interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python-zope:python-zope-interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python-zope:python_zope_interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python_zope:python-zope-interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python_zope:python_zope_interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:zope-interface:zope-interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:zope-interface:zope_interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:zope_interface:zope-interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:zope_interface:zope_interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python:python-zope-interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python:python_zope_interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python-zope:zope-interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python-zope:zope_interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python_zope:zope-interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python_zope:zope_interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:zope:python-zope-interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:zope:python_zope_interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python:zope-interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python:zope_interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:zope:zope-interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:zope:zope_interface:5.1.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/requirements.txt"
+        }
       ]
-    }
-  ],
-  "dependencies": [
-    {
-      "ref": "pkg:pypi/requests@2.25.0?package-id=aaaa000000000002",
-      "dependsOn": ["pkg:pypi/urllib3@1.26.2?package-id=aaaa000000000003"]
     },
     {
-      "ref": "pkg:pypi/urllib3@1.26.2?package-id=aaaa000000000003",
-      "dependsOn": []
+      "bom-ref": "26ca2b7dc025d550",
+      "type": "file",
+      "name": "/requirements.txt",
+      "hashes": [
+        {
+          "alg": "SHA-1",
+          "content": "de8d63af69edef47b44a9b7ede75cdc80b92a33e"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "eaf720ff06044d72f39432f94c3abbcbc985a89e7d221aad63786a11ef4fc7e9"
+        }
+      ]
     }
   ]
 }

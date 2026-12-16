@@ -147,13 +147,9 @@ def test_dt2_a_snapshot_stores_a_row_per_dependency(
     )
 
     rows = dependency_store.for_repo(repo_id)
-    assert {r.package for r in rows} == {
-        "pyyaml",
-        "requests",
-        "urllib3",
-        "six",
-        "zope-interface",
-    }
+    # Exactly what `syft` v1.57.2 catalogues in `tests/fixtures/repos/python-basic`
+    # (P1-7b replaced the hand-written fixture, which also claimed `urllib3` and `six`).
+    assert {r.package for r in rows} == {"pyyaml", "requests", "zope-interface"}
     assert result.dependencies == len(rows)
 
 
@@ -215,9 +211,13 @@ def test_dt3_syft_is_run_twice_so_scope_can_be_known(
 ) -> None:
     """Task log §3a.1: Syft never labels dev dependencies, so the scope is the
     difference
-    between a default scan and an `include-dev-dependencies` scan."""
+    between a default scan and an `include-dev-dependencies` scan.
+
+    Both SBOMs are recordings of `tests/fixtures/repos/npm-locked` (P1-7b): the default
+    run and the `--config` run, which is also what verified that flag form.
+    """
     repo_id = register(repo_store)
-    syft = FakeSyft(sbom("npm-monorepo.cdx.json"), sbom("npm-monorepo.dev.cdx.json"))
+    syft = FakeSyft(sbom("npm-locked.cdx.json"), sbom("npm-locked.dev.cdx.json"))
 
     run_snapshot(
         repo_store=repo_store,
@@ -229,7 +229,7 @@ def test_dt3_syft_is_run_twice_so_scope_can_be_known(
     assert syft.calls == [False, True]
     rows = {r.package: r for r in dependency_store.for_repo(repo_id)}
     assert rows["eslint"].scope == "dev"
-    assert rows["JSONStream"].scope == "runtime"
+    assert rows["@babel/core"].scope == "runtime"
 
 
 # ------------------------------------------------------------------------ DT-8
@@ -388,7 +388,8 @@ def test_the_result_carries_the_counts_the_metrics_need(
         repo_store=repo_store, dependency_store=dependency_store, repo_id=repo_id
     )
 
-    assert result.dependencies == 5
+    assert result.dependencies == len(dependency_store.for_repo(repo_id))
+    assert result.dependencies == 3  # the recorded python-basic SBOM (P1-7b)
     assert result.seconds >= 0.0
     assert result.commit == "a" * 40
     assert result.sbom_uri.endswith(".cdx.json")

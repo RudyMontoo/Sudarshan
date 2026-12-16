@@ -1,0 +1,262 @@
+{
+  "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:00000000-0000-0000-0000-000000000000",
+  "version": 1,
+  "metadata": {
+    "timestamp": "1970-01-01T00:00:00Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "author": "anchore",
+          "name": "syft",
+          "version": "1.57.2"
+        }
+      ]
+    },
+    "component": {
+      "bom-ref": "dfcd457ff0b35452",
+      "type": "file",
+      "name": "npm-locked"
+    }
+  },
+  "components": [
+    {
+      "bom-ref": "pkg:npm/%40babel/core@7.23.0?package-id=dea8a0db3eaa1926",
+      "type": "library",
+      "name": "@babel/core",
+      "version": "7.23.0",
+      "cpe": "cpe:2.3:a:\\@babel\\/core:\\@babel\\/core:7.23.0:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/%40babel/core@7.23.0",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "javascript-lock-cataloger"
+        },
+        {
+          "name": "syft:package:language",
+          "value": "javascript"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "npm"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "javascript-npm-package-lock-entry"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/package-lock.json"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:npm/left-pad@1.3.0?package-id=eda3ff8b67a1564f",
+      "type": "library",
+      "name": "left-pad",
+      "version": "1.3.0",
+      "cpe": "cpe:2.3:a:left-pad:left-pad:1.3.0:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/left-pad@1.3.0",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "javascript-lock-cataloger"
+        },
+        {
+          "name": "syft:package:language",
+          "value": "javascript"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "npm"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "javascript-npm-package-lock-entry"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:left-pad:left_pad:1.3.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:left_pad:left-pad:1.3.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:left_pad:left_pad:1.3.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:left:left-pad:1.3.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:left:left_pad:1.3.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/vendor/left-pad/package-lock.json"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:npm/npm-locked@1.0.0?package-id=b7b9c0486b509543",
+      "type": "library",
+      "name": "npm-locked",
+      "version": "1.0.0",
+      "cpe": "cpe:2.3:a:npm-locked:npm-locked:1.0.0:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/npm-locked@1.0.0",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "javascript-lock-cataloger"
+        },
+        {
+          "name": "syft:package:language",
+          "value": "javascript"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "npm"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "javascript-npm-package-lock-entry"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:npm-locked:npm_locked:1.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:npm_locked:npm-locked:1.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:npm_locked:npm_locked:1.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:npm:npm-locked:1.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:npm:npm_locked:1.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/package-lock.json"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:npm/semver@6.3.0?package-id=ac511d47cf3cf24c",
+      "type": "library",
+      "name": "semver",
+      "version": "6.3.0",
+      "cpe": "cpe:2.3:a:npmjs:semver:6.3.0:*:*:*:*:node.js:*:*",
+      "purl": "pkg:npm/semver@6.3.0",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "javascript-lock-cataloger"
+        },
+        {
+          "name": "syft:package:language",
+          "value": "javascript"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "npm"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "javascript-npm-package-lock-entry"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/vendor/left-pad/package-lock.json"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:npm/semver@7.5.4?package-id=c2c71a455d6dd2c2",
+      "type": "library",
+      "name": "semver",
+      "version": "7.5.4",
+      "cpe": "cpe:2.3:a:npmjs:semver:7.5.4:*:*:*:*:node.js:*:*",
+      "purl": "pkg:npm/semver@7.5.4",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "javascript-lock-cataloger"
+        },
+        {
+          "name": "syft:package:language",
+          "value": "javascript"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "npm"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "javascript-npm-package-lock-entry"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/package-lock.json"
+        }
+      ]
+    },
+    {
+      "bom-ref": "fd71c2238fc07657",
+      "type": "file",
+      "name": "/package-lock.json",
+      "hashes": [
+        {
+          "alg": "SHA-1",
+          "content": "c165ed18bb2ec0061709573abd7e3fd03424cbba"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "ba654e95963fdea70da6836d4cc61deca396a3a3309e8eb1c8dc8520ac03e2a1"
+        }
+      ]
+    },
+    {
+      "bom-ref": "a528aa95a457e78d",
+      "type": "file",
+      "name": "/vendor/left-pad/package-lock.json",
+      "hashes": [
+        {
+          "alg": "SHA-1",
+          "content": "fe926229fd947d8ff0818d40509b6e33e34bc865"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "d6635c1a0d99db6f6437e633aa4b403ef73f5ff2589403a39b308fbe64072586"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "pkg:npm/left-pad@1.3.0?package-id=eda3ff8b67a1564f",
+      "dependsOn": [
+        "pkg:npm/semver@6.3.0?package-id=ac511d47cf3cf24c"
+      ]
+    },
+    {
+      "ref": "pkg:npm/npm-locked@1.0.0?package-id=b7b9c0486b509543",
+      "dependsOn": [
+        "pkg:npm/%40babel/core@7.23.0?package-id=dea8a0db3eaa1926",
+        "pkg:npm/semver@7.5.4?package-id=c2c71a455d6dd2c2"
+      ]
+    }
+  ]
+}

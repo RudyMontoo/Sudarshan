@@ -1,0 +1,7 @@
+{
+  "name": "npm-locked",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": { "semver": "^7.5.4", "@babel/core": "^7.23.0" },
+  "devDependencies": { "eslint": "^8.57.0" }
+}
