@@ -398,3 +398,69 @@ def test_two_components_identical_on_the_primary_key_collapse_to_one() -> None:
     rows = parse_components(sbom)
     assert len(rows) == 1
     assert rows[0].version == "6.3.0"
+
+
+# ---------------------------------------------- P1-9d · `type: "file"` is not a package
+# Found by the first real end-to-end snapshot (pallets/itsdangerous, Syft v1.57.2): of
+# 90 components, 5 had no purl and all 5 were `"type": "file"` — `uv.lock` and four
+# GitHub Actions workflow YAMLs, i.e. the files Syft *read*, not packages it found.
+# The refusal above is about a package whose ecosystem is unknowable; a file component
+# never was a dependency, so skipping it drops nothing.
+
+
+def test_p1_9d_a_file_component_without_a_purl_is_skipped_not_refused() -> None:
+    sbom = {
+        "components": [
+            {"bom-ref": "f", "type": "file", "name": "/uv.lock"},
+            {
+                "bom-ref": "r",
+                "type": "library",
+                "name": "click",
+                "version": "8.1.7",
+                "purl": "pkg:pypi/click@8.1.7",
+            },
+        ]
+    }
+
+    rows = parse_components(sbom)
+
+    assert [row.package for row in rows] == ["click"]
+
+
+def test_p1_9d_a_library_without_a_purl_is_still_refused() -> None:
+    """The guardrail stays exactly where it was: a *package* with no ecosystem is a
+    malformed SBOM, and writing it under a guessed key would hide a real dependency."""
+    sbom = {"components": [{"bom-ref": "r", "type": "library", "name": "x"}]}
+
+    with pytest.raises(SbomParseError, match="purl"):
+        parse_components(sbom)
+
+
+def test_p1_9d_the_real_itsdangerous_sbom_shape_parses() -> None:
+    """The five purl-less file components beside one real library, as recorded from the
+    failing snapshot."""
+    sbom = {
+        "components": [
+            {"bom-ref": f"f{index}", "type": "file", "name": name}
+            for index, name in enumerate(
+                [
+                    "/.github/workflows/lock.yaml",
+                    "/.github/workflows/pre-commit.yaml",
+                    "/.github/workflows/publish.yaml",
+                    "/.github/workflows/tests.yaml",
+                    "/uv.lock",
+                ]
+            )
+        ]
+        + [
+            {
+                "bom-ref": "lib",
+                "type": "library",
+                "name": "markupsafe",
+                "version": "3.0.2",
+                "purl": "pkg:pypi/markupsafe@3.0.2",
+            }
+        ]
+    }
+
+    assert [row.package for row in parse_components(sbom)] == ["markupsafe"]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -52,7 +53,11 @@ class FakeBlobStore:
 
 
 def build(
-    *, cloner: Any = None, max_attempts: int = 3, workspace: Path | None = None
+    *,
+    cloner: Any = None,
+    max_attempts: int = 3,
+    workspace: Path | None = None,
+    on_progress: Callable[[], None] | None = None,
 ) -> tuple[SnapshotWorker, InMemoryRepoStore, InMemorySnapshotQueueStore, Any]:
     repos = InMemoryRepoStore()
     queue = InMemorySnapshotQueueStore()
@@ -68,6 +73,7 @@ def build(
         blobs=FakeBlobStore(),
         workspace=workspace,
         max_attempts=max_attempts,
+        on_progress=on_progress,
     )
     return worker, repos, queue, dependencies
 
@@ -228,3 +234,33 @@ def test_a_finished_row_is_never_claimed_again(state: str, tmp_path: Path) -> No
     queue.finish(repo_id, commit="a" * 40, state=state)  # type: ignore[arg-type]
 
     assert worker.run_once().succeeded == 0
+
+
+# ------------------------------------------- P1-9d · the liveness hook the loop needs
+
+
+def test_p1_9d_on_progress_fires_per_claimed_row(tmp_path: Path) -> None:
+    """`worker_main`'s heartbeat hangs off this: one pass can be many slow snapshots,
+    so liveness cannot be reported only between passes."""
+    beats: list[None] = []
+    worker, repos, queue, _ = build(
+        workspace=tmp_path, on_progress=lambda: beats.append(None)
+    )
+    repo_id = register(repos)
+    queue.enqueue(repo_id, commit="a" * 40, committed_at=None)
+    queue.enqueue(repo_id, commit="b" * 40, committed_at=None)
+
+    worker.run_once()
+
+    assert len(beats) >= 2
+
+
+def test_p1_9d_a_worker_without_on_progress_behaves_exactly_as_before(
+    tmp_path: Path,
+) -> None:
+    """P1-7's constructor call sites (api.py, the 14 tests above) pass no hook."""
+    worker, repos, queue, _ = build(workspace=tmp_path)
+    repo_id = register(repos)
+    queue.enqueue(repo_id, commit="a" * 40, committed_at=None)
+
+    assert worker.run_once().succeeded == 1

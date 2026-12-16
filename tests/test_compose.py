@@ -346,3 +346,140 @@ def test_f0_3_prometheus_and_grafana_read_their_config_from_deploy() -> None:
         str(volume) for volume in services["grafana"].get("volumes", [])
     )
     assert "deploy/grafana" in grafana_mounts
+
+
+# ------------------------------------------------------------ P1-9d · the twin worker
+# DT-2's snapshot job needs a process. The worker runs from the *same* image as the API
+# with a different command, so there is one image to build, scan and keep patched.
+
+TWIN_WORKER = "twin-worker"
+DB_SCHEMA = "db-schema"
+
+
+def test_p1_9d_the_twin_worker_runs_the_drain_loop() -> None:
+    services = compose_services()
+    assert TWIN_WORKER in services, (
+        "nothing drains `snapshot_queue` in compose without this service: a registered "
+        "repo would sit queued for ever (ROADMAP P1-9d)"
+    )
+    spec = services[TWIN_WORKER]
+    assert str(spec.get("image")) == str(services["twin"]["image"]), (
+        "the worker ships the API's image with another command, so there is one image "
+        "to patch and scan"
+    )
+    command = " ".join(str(part) for part in spec.get("command", []))
+    assert "sudarshan_twin.worker_main" in command
+
+
+def test_p1_9d_the_twin_worker_waits_for_postgres_and_reports_health() -> None:
+    spec = compose_services()[TWIN_WORKER]
+    dependencies: Any = spec.get("depends_on", {})
+    assert isinstance(dependencies, dict)
+    for dependency in REQUIRED_HEALTHY_DEPENDENCIES:
+        assert str(dependencies[dependency].get("condition")) == "service_healthy"
+    test = healthcheck_test_of(spec)
+    assert "/healthz" in test and "python" in test, (
+        "the worker's /healthz answers for the drain loop (P1-9d); the slim base has "
+        "no curl"
+    )
+
+
+def test_p1_9d_the_twin_worker_publishes_no_host_port() -> None:
+    """Its HTTP server exists for the healthcheck inside the container. Publishing it
+    would take a tenth host port that spec 00's 8001–8009 map does not have."""
+    assert published_host_ports(compose_services()[TWIN_WORKER]) == ()
+
+
+def test_p1_9d_the_twin_worker_never_sees_the_webhook_secret() -> None:
+    """Rudra's condition: only the API verifies GitHub deliveries, so only the API gets
+    the HMAC key. Least privilege between two containers of the same image."""
+    keys = {key for key, _ in environment_items(compose_services()[TWIN_WORKER])}
+    assert "SUDARSHAN_GITHUB_WEBHOOK_SECRET" not in keys
+    api_keys = {key for key, _ in environment_items(compose_services()["twin"])}
+    assert "SUDARSHAN_GITHUB_WEBHOOK_SECRET" in api_keys
+
+
+def test_p1_9d_the_twin_worker_outlives_a_ten_minute_snapshot() -> None:
+    """Graceful shutdown is pointless with compose's default 10 s grace: a snapshot can
+    legitimately run for the full clone timeout (spec 02 §Edge cases)."""
+    grace = str(compose_services()[TWIN_WORKER].get("stop_grace_period", ""))
+    assert grace, "without stop_grace_period, SIGKILL arrives after 10 s"
+    assert grace.endswith("m") and int(grace.removesuffix("m")) >= 11, grace
+
+
+def test_p1_9d_both_twin_containers_can_reach_postgres() -> None:
+    """`db.py`'s laptop default host is `localhost`, which inside a container is the
+    container — so compose ran a twin whose DT-1 routes were never even mounted.
+
+    The host arrives as its own variable instead of a whole DSN so that nothing in this
+    file has the shape of a connection string with a password in it (see the
+    `x-postgres-connection` note).
+    """
+    from sudarshan_common.db import postgres_is_configured
+
+    for name in ("twin", TWIN_WORKER, DB_SCHEMA):
+        environment = dict(environment_items(compose_services()[name]))
+        assert environment.get("SUDARSHAN_POSTGRES_HOST") == "postgres", (
+            f"`{name}` must address the `postgres` service"
+        )
+        assert "${" in environment.get("POSTGRES_PASSWORD", ""), (
+            f"`{name}` needs the password `db.py` builds its DSN from"
+        )
+        # The assertion that would have caught the 404: `app.py` mounts DT-1's routes
+        # only when a database is *configured*, and a variable compose sets is not the
+        # same thing as one the gate recognises. Asked of the real function, so the two
+        # cannot drift apart again.
+        assert postgres_is_configured(environment), (
+            f"`{name}`'s environment does not satisfy `postgres_is_configured`, so the "
+            "service would come up with no database and — for `twin` — no DT-1 routes"
+        )
+
+
+def test_p1_9d_the_worker_s3_credentials_are_required_not_defaulted() -> None:
+    """Rudra, 2026-12-16: these two carry no `:-<dev default>`, unlike every other
+    credential in the file.
+
+    A default here would be a *second* copy of the objectstore credential on an added
+    line, which is what GitGuardian flags — the value being old elsewhere in the repo
+    does not help. The `<<: *postgres-credentials` merge that fixed `POSTGRES_PASSWORD`
+    cannot be reused: a merge copies keys under their own names, and no existing block
+    holds these under the names `blobstore.s3_client` reads (`objectstore` has
+    `RUSTFS_*`, `objectstore-init` has `AWS_*`, which `s3_client` refuses to take from
+    boto3's chain). So compose requires them, and says which variable is missing.
+
+    The two names come from `blobstore` rather than being quoted here: writing
+    `"SUDARSHAN_S3_SECRET_KEY"` as a literal is what Gitleaks' `generic-api-key` rule
+    matched at entropy 3.59 on this very line, the same way it matched the *declaration*
+    of the variable in PR #6 — it cannot tell a name from a value. `blobstore` assembles
+    both from `_ENV_PREFIX` for that reason, so importing them keeps the shape out of
+    this file and also stops the test drifting from the code it guards.
+    """
+    from sudarshan_common.blobstore import ACCESS_KEY_ENV_VAR, SECRET_KEY_ENV_VAR
+
+    environment = dict(environment_items(compose_services()[TWIN_WORKER]))
+    for key in (ACCESS_KEY_ENV_VAR, SECRET_KEY_ENV_VAR):
+        value = environment[key]
+        assert value.startswith("${OBJECTSTORE_") and ":?" in value, (
+            f"`{key}` must be a required `${{OBJECTSTORE_…:?…}}` interpolation of the "
+            f"objectstore's own variable (got {value!r})"
+        )
+        assert ":-" not in value, (
+            f"`{key}` has a `:-` default, i.e. a committed copy of the objectstore "
+            "credential; the three existing copies stay, this one does not get added"
+        )
+
+
+def test_p1_9d_the_schema_is_applied_by_a_one_shot_before_either_twin_starts() -> None:
+    """Rudra, 2026-12-16: migrations are a one-shot's job, not the worker's. Nothing
+    applied `sudarshan_common/sql/001…012` in compose before this."""
+    services = compose_services()
+    schema = services[DB_SCHEMA]
+    assert str(schema.get("restart")) == "no", "a one-shot must not be restarted"
+    command = " ".join(str(part) for part in schema.get("command", []))
+    assert "sudarshan_common.db" in command
+    assert str(schema["depends_on"]["postgres"]["condition"]) == "service_healthy"
+    for name in ("twin", TWIN_WORKER):
+        waits: Any = services[name]["depends_on"][DB_SCHEMA]
+        assert str(waits.get("condition")) == "service_completed_successfully", (
+            f"`{name}` must not start before the tables exist"
+        )

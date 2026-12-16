@@ -230,3 +230,26 @@ Format: `YYYY-MM-DD · TASK-ID · decision · reason`
 - Filters defines its own `Dependency` row and `TwinLookup`/`DependencyLookup` Protocols
   rather than importing `sudarshan_twin` · ARCHITECTURE §Services says the parts talk
   through the database and event log, never by direct call.
+
+## P1-9d (2026-12-16)
+- Idle poll interval 5 s, no second backoff layer · `run_once` already defers a failed
+  row to the next pass's `requeue_stale` and abandons it past `max_attempts`; the loop's
+  only addition is a wait, plus the same wait on a *store* failure, which is the one
+  error `run_once` does not catch (confirmed by Rudra).
+- Liveness budget = clone timeout + call-site timeout + 60 s, not "a few poll intervals"
+  · one legitimate snapshot can take the whole 600 s clone timeout (spec 02 §Edge cases),
+  and reporting a working twin as stalled is worse than noticing a wedged loop late. The
+  per-claimed-row `on_progress` beat is what keeps a *backlog* of slow repos green.
+- The heartbeat beats only after a pass that did not raise · so an unreachable Postgres
+  shows up as a stale heartbeat, instead of `/healthz` needing a database probe of its
+  own (Rudra's condition covered by one mechanism, not two).
+- `run_loop` formats the traceback itself and scrubs it, rather than `logger.exception`
+  · `exception()` renders inside the logging machinery, after the last point at which
+  the DSN password could be redacted (DT-11).
+- `redact` is a required argument with no default · a default of "do not redact" is the
+  silent fallback the rulebook forbids, and it would hold until the first incident.
+- `SUDARSHAN_POSTGRES_HOST` instead of putting `SUDARSHAN_POSTGRES_DSN` in compose · a
+  literal `postgresql://user:***@host/db` is the shape secret scanners match on
+  sight; `db.py` already assembles the DSN from parts for that exact reason.
+- The worker publishes no host port · its HTTP server exists for the in-container
+  healthcheck, and spec 00's map allots 8001–8009 to the nine parts, not a tenth.

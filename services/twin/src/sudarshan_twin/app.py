@@ -3,7 +3,9 @@
 `/readyz` is the first readiness in Sudarshan with a real dependency behind it, which
 `libs/sudarshan_common/service.py` has promised since P0-1 ("Postgres in P1-7").
 
-It is gated on `SUDARSHAN_POSTGRES_DSN` being *set* rather than probing unconditionally:
+It is gated on a database being *configured* (`SUDARSHAN_POSTGRES_DSN`, or the
+`SUDARSHAN_POSTGRES_HOST` compose uses — `db.postgres_is_configured`) rather than
+probing unconditionally:
 without the variable there is nothing but a laptop default to connect to, and a
 unit-test
 process answering 503 would be saying "not ready" about a service that has no database
@@ -21,10 +23,9 @@ Postgres anywhere.
 from __future__ import annotations
 
 import logging
-import os
 
 from fastapi import FastAPI
-from sudarshan_common.db import POSTGRES_DSN_ENV_VAR, connect
+from sudarshan_common.db import connect, postgres_is_configured
 from sudarshan_common.service import create_app
 
 from sudarshan_twin.api import TwinServices, mount
@@ -42,7 +43,7 @@ logger = logging.getLogger(__name__)
 def postgres_is_reachable() -> bool:
     """One short-lived probe. Returns False rather than raising, so `/readyz` can
     answer."""
-    if not os.environ.get(POSTGRES_DSN_ENV_VAR):
+    if not postgres_is_configured():
         return True  # nothing configured to probe; see the module docstring
     try:
         connection = connect()
@@ -63,7 +64,7 @@ def build_app() -> FastAPI:
     """The twin's app: health, readiness, and — when a database is configured — DT-1."""
     app = create_app("twin", readiness=postgres_is_reachable)
 
-    if not os.environ.get(POSTGRES_DSN_ENV_VAR):
+    if not postgres_is_configured():
         return app
 
     config = TwinConfig.from_env()

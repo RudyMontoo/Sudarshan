@@ -17,10 +17,15 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from sudarshan_common.db import (
+    POSTGRES_DSN_ENV_VAR,
+    POSTGRES_HOST_ENV_VAR,
     SCHEMA_DIR,
     SchemaError,
     SchemaFile,
     apply_schema,
+    default_postgres_dsn,
+    postgres_dsn,
+    postgres_is_configured,
     schema_files,
 )
 
@@ -407,3 +412,49 @@ def test_prop_009_canonical_event_can_hold_every_frozen_field() -> None:
         f.path.read_text(encoding="utf-8").lower() for f in schema_files(SCHEMA_DIR)
     )
     assert "event jsonb not null" in " ".join(text.split())
+
+
+# ------------------------------------------------- P1-9d · reaching Postgres in compose
+# The laptop default host is `localhost`, which inside a container is the container. One
+# variable fixes that without committing a `postgresql://user:password@host/db` literal
+# to `docker-compose.yml` (see the note on the constants in `db.py`).
+
+
+def test_p1_9d_the_postgres_host_can_come_from_the_environment() -> None:
+    dsn = default_postgres_dsn({POSTGRES_HOST_ENV_VAR: "postgres"})
+
+    assert "@postgres:5432/sudarshan" in dsn
+
+
+def test_p1_9d_the_laptop_default_host_is_unchanged() -> None:
+    """Nine services and every existing test rely on it."""
+    assert "@localhost:5432/sudarshan" in default_postgres_dsn({})
+
+
+def test_p1_9d_an_explicit_dsn_still_wins_over_the_host_variable() -> None:
+    """A managed Postgres with its own port, database and sslmode sets the whole DSN;
+    the host variable must not quietly override it."""
+    explicit = "postgresql://someone@db.example:6432/other"
+
+    assert (
+        postgres_dsn(
+            {POSTGRES_DSN_ENV_VAR: explicit, POSTGRES_HOST_ENV_VAR: "postgres"}
+        )
+        == explicit
+    )
+
+
+def test_p1_9d_a_host_only_environment_counts_as_configured() -> None:
+    """The end-to-end run caught this: compose set `SUDARSHAN_POSTGRES_HOST` and the
+    twin API still came up with no DT-1 routes, because `app.py` gated them on
+    `SUDARSHAN_POSTGRES_DSN` alone. "Is a database configured" is one question and
+    belongs in one place."""
+    assert postgres_is_configured({POSTGRES_HOST_ENV_VAR: "postgres"})
+    assert postgres_is_configured({POSTGRES_DSN_ENV_VAR: "postgresql://x@y/z"})
+
+
+def test_p1_9d_an_empty_environment_is_not_configured() -> None:
+    """A unit-test process has only a laptop default to talk to, and answering 503 or
+    mounting routes that cannot write is worse than staying quiet (see `app.py`)."""
+    assert not postgres_is_configured({})
+    assert not postgres_is_configured({POSTGRES_HOST_ENV_VAR: ""})
