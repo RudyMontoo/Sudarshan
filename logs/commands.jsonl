@@ -1527,3 +1527,83 @@
 {"ts": "2026-12-17T13:58:21+05:30", "session": "585ddec3-467a-49c4-8f42-d3d6174f3b94", "tool": "Bash", "command": "make check 2>&1 | tail -15"}
 {"ts": "2026-12-17T13:59:01+05:30", "session": "585ddec3-467a-49c4-8f42-d3d6174f3b94", "tool": "Bash", "command": "git status --short"}
 {"ts": "2026-12-17T14:04:15+05:30", "session": "585ddec3-467a-49c4-8f42-d3d6174f3b94", "tool": "Bash", "command": "cd ~/dev/sudarshan && git branch --show-current && echo \"---status---\" && git status --short"}
+{"ts": "2026-12-17T14:12:16+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "grep -n \"PROP-011\" -A 40 /home/rudra/dev/sudarshan/logs/PROPOSALS.md | sed -n '1,60p'"}
+{"ts": "2026-12-17T14:12:17+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "grep -n \"P1-9b\" /home/rudra/dev/sudarshan/docs/ROADMAP.md"}
+{"ts": "2026-12-17T14:12:22+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "awk '/^## PROP-011/{flag=1} flag{print} flag && /^---$/ && NR>1 && found{exit} flag && /^---$/{found=1}' /home/rudra/dev/sudarshan/logs/PROPOSALS.md | head -200"}
+{"ts": "2026-12-17T14:13:28+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '1,400p' docs/RULEBOOK.md | head -400"}
+{"ts": "2026-12-17T14:13:29+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "cat logs/TEMPLATE.md"}
+{"ts": "2026-12-17T14:13:35+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '1,250p' docs/EVENT_MODEL.md"}
+{"ts": "2026-12-17T14:13:37+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '1,400p' libs/sudarshan_common/src/sudarshan_common/models.py"}
+{"ts": "2026-12-17T14:13:38+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "ls libs/sudarshan_common/schemas/"}
+{"ts": "2026-12-17T14:13:53+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '1,400p' services/sensor_mesh/src/sudarshan_sensor_mesh/worker.py"}
+{"ts": "2026-12-17T14:13:54+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '1,200p' services/sensor_mesh/src/sudarshan_sensor_mesh/collectors/osv.py"}
+{"ts": "2026-12-17T14:13:57+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "grep -n \"withdrawn\" services/sensor_mesh/src/sudarshan_sensor_mesh/collectors/osv.py services/sensor_mesh/src/sudarshan_sensor_mesh/collectors/ghsa.py"}
+{"ts": "2026-12-17T14:13:57+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '340,420p' services/sensor_mesh/src/sudarshan_sensor_mesh/collectors/osv.py"}
+{"ts": "2026-12-17T14:14:00+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '420,470p' services/sensor_mesh/src/sudarshan_sensor_mesh/collectors/osv.py"}
+{"ts": "2026-12-17T14:14:00+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "grep -n \"RawReport(\" services/sensor_mesh/src/sudarshan_sensor_mesh/collectors/osv.py services/sensor_mesh/src/sudarshan_sensor_mesh/collectors/ghsa.py"}
+{"ts": "2026-12-17T14:14:03+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '1,40p' services/sensor_mesh/src/sudarshan_sensor_mesh/collectors/ghsa.py; echo ---; sed -n '280,370p' services/sensor_mesh/src/sudarshan_sensor_mesh/collectors/ghsa.py"}
+{"ts": "2026-12-17T14:14:04+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '1,250p' services/sensor_mesh/src/sudarshan_sensor_mesh/canonical.py 2>/dev/null || find . -path ./.venv -prune -o -name \"canonical.py\" -print"}
+{"ts": "2026-12-17T14:14:21+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '1,250p' services/sensor_mesh/src/sudarshan_sensor_mesh/dedup.py 2>/dev/null | head -250"}
+{"ts": "2026-12-17T14:14:22+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '1,250p' services/sensor_mesh/src/sudarshan_sensor_mesh/stores.py 2>/dev/null | head -250"}
+{"ts": "2026-12-17T14:14:41+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "grep -n \"def merge_events\\|def survivor_of\\|def facts_changed\" -A 40 services/sensor_mesh/src/sudarshan_sensor_mesh/canonical.py"}
+{"ts": "2026-12-17T14:14:51+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "grep -n \"class CanonicalEventStore\\|class InMemoryCanonicalEventStore\\|class PostgresCanonicalEventStore\" -A 60 services/sensor_mesh/src/sudarshan_sensor_mesh/stores.py"}
+{"ts": "2026-12-17T14:14:55+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '585,640p' services/sensor_mesh/src/sudarshan_sensor_mesh/stores.py"}
+{"ts": "2026-12-17T14:15:01+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "grep -n \"withdrawn\\|def handle\\|class.*Worker\" services/filters/src/sudarshan_filters/worker.py | head -50"}
+{"ts": "2026-12-17T14:15:02+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '1,60p' services/filters/src/sudarshan_filters/worker.py"}
+{"ts": "2026-12-17T14:15:07+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '95,240p' services/filters/src/sudarshan_filters/worker.py"}
+{"ts": "2026-12-17T14:15:07+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "cat services/filters/src/sudarshan_filters/items.py"}
+{"ts": "2026-12-17T14:15:17+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "grep -n \"withdrawn\\|superseded_by\\|def test_sm5\\|merged_clusters\\|_announce_merge\" tests/services/sensor_mesh/test_dedup_worker.py | head -80"}
+{"ts": "2026-12-17T14:15:19+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '1,100p' tests/services/sensor_mesh/test_dedup_worker.py"}
+{"ts": "2026-12-17T14:15:20+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '520,660p' tests/services/sensor_mesh/test_dedup_worker.py"}
+{"ts": "2026-12-17T14:16:35+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "uv run python -m sudarshan_common.models && git diff --stat libs/sudarshan_common/schemas/"}
+{"ts": "2026-12-17T14:16:55+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "grep -n \"\" services/sensor_mesh/src/sudarshan_sensor_mesh/canonical.py | sed -n '195,245p'"}
+{"ts": "2026-12-17T14:16:58+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '245,275p' services/sensor_mesh/src/sudarshan_sensor_mesh/canonical.py"}
+{"ts": "2026-12-17T14:17:05+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '278,330p' services/sensor_mesh/src/sudarshan_sensor_mesh/canonical.py"}
+{"ts": "2026-12-17T14:17:07+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '330,340p' services/sensor_mesh/src/sudarshan_sensor_mesh/canonical.py"}
+{"ts": "2026-12-17T14:17:14+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "grep -n \"\" services/sensor_mesh/src/sudarshan_sensor_mesh/worker.py | sed -n '195,260p'"}
+{"ts": "2026-12-17T14:17:21+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "grep -n \"_announce_merge\" -A 30 services/sensor_mesh/src/sudarshan_sensor_mesh/worker.py | head -40"}
+{"ts": "2026-12-17T14:17:24+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '291,325p' services/sensor_mesh/src/sudarshan_sensor_mesh/worker.py"}
+{"ts": "2026-12-17T14:17:44+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '375,395p' services/sensor_mesh/src/sudarshan_sensor_mesh/collectors/osv.py"}
+{"ts": "2026-12-17T14:17:55+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "grep -n \"withdrawn\" services/sensor_mesh/src/sudarshan_sensor_mesh/collectors/ghsa.py tests/services/sensor_mesh/test_ghsa_collector.py"}
+{"ts": "2026-12-17T14:17:58+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '160,195p' tests/services/sensor_mesh/test_ghsa_collector.py"}
+{"ts": "2026-12-17T14:17:58+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '170,200p' tests/services/sensor_mesh/test_osv_collector.py"}
+{"ts": "2026-12-17T14:18:02+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '295,315p' services/sensor_mesh/src/sudarshan_sensor_mesh/collectors/ghsa.py"}
+{"ts": "2026-12-17T14:18:10+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "grep -n \"_parse_timestamp\" services/sensor_mesh/src/sudarshan_sensor_mesh/collectors/ghsa.py"}
+{"ts": "2026-12-17T14:18:13+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '336,358p' services/sensor_mesh/src/sudarshan_sensor_mesh/collectors/ghsa.py"}
+{"ts": "2026-12-17T14:18:16+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '358,364p' services/sensor_mesh/src/sudarshan_sensor_mesh/collectors/ghsa.py"}
+{"ts": "2026-12-17T14:18:24+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '20,26p' services/sensor_mesh/src/sudarshan_sensor_mesh/collectors/osv.py"}
+{"ts": "2026-12-17T14:18:42+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "grep -n \"withdraw\\|handle_withdrawal\" tests/services/filters/test_worker.py"}
+{"ts": "2026-12-17T14:18:45+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '1,60p' tests/services/filters/test_worker.py | head -60"}
+{"ts": "2026-12-17T14:18:46+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '230,280p' tests/services/filters/test_worker.py"}
+{"ts": "2026-12-17T14:18:49+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "grep -n \"def event\" -A 30 tests/services/filters/_fakes.py"}
+{"ts": "2026-12-17T14:18:52+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '84,120p' tests/services/filters/_fakes.py"}
+{"ts": "2026-12-17T14:19:15+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "grep -n \"def count\\|class InMemoryMatchStore\" services/filters/src/sudarshan_filters/stores.py"}
+{"ts": "2026-12-17T14:19:15+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '1,20p' tests/services/filters/test_worker.py"}
+{"ts": "2026-12-17T14:19:18+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '60,110p' services/filters/src/sudarshan_filters/stores.py"}
+{"ts": "2026-12-17T14:19:32+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "uv run pytest tests/services/filters/test_worker.py -q 2>&1 | tail -40"}
+{"ts": "2026-12-17T14:19:35+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '178,196p' tests/services/sensor_mesh/test_osv_collector.py"}
+{"ts": "2026-12-17T14:19:35+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '1,20p' tests/services/sensor_mesh/test_osv_collector.py"}
+{"ts": "2026-12-17T14:19:55+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "grep -n \"^from datetime\\|^import datetime\" tests/services/sensor_mesh/test_ghsa_collector.py"}
+{"ts": "2026-12-17T14:19:59+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "uv run pytest tests/services/sensor_mesh/test_osv_collector.py tests/services/sensor_mesh/test_ghsa_collector.py -q 2>&1 | tail -40"}
+{"ts": "2026-12-17T14:20:02+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "uv run pytest tests/test_models.py -q 2>&1 | tail -40"}
+{"ts": "2026-12-17T14:20:05+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '1,80p' tests/services/sensor_mesh/_fakes.py"}
+{"ts": "2026-12-17T14:20:07+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "grep -n \"^def report\" -A 40 tests/services/sensor_mesh/_fakes.py"}
+{"ts": "2026-12-17T14:20:10+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '456,470p' tests/services/sensor_mesh/_fakes.py"}
+{"ts": "2026-12-17T14:20:22+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '100,180p' tests/services/sensor_mesh/test_dedup_worker.py"}
+{"ts": "2026-12-17T14:20:41+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '470,540p' tests/services/sensor_mesh/test_dedup_worker.py"}
+{"ts": "2026-12-17T14:20:45+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "tail -40 tests/services/sensor_mesh/test_dedup_worker.py; echo ---; wc -l tests/services/sensor_mesh/test_dedup_worker.py"}
+{"ts": "2026-12-17T14:21:25+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "uv run pytest tests/services/sensor_mesh/test_dedup_worker.py -q 2>&1 | tail -60"}
+{"ts": "2026-12-17T14:21:29+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "find tests -iname \"*canonical*\""}
+{"ts": "2026-12-17T14:21:34+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "uv run pytest tests/services/sensor_mesh/test_canonical.py -q 2>&1 | tail -30"}
+{"ts": "2026-12-17T14:21:57+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "uv run pytest tests/ -q 2>&1 | tail -60"}
+{"ts": "2026-12-17T14:22:24+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "make check 2>&1 | tail -100"}
+{"ts": "2026-12-17T14:22:29+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '1,90p' specs/01-sensor-mesh.md | grep -n \"withdraw\" "}
+{"ts": "2026-12-17T14:22:32+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '70,90p' specs/01-sensor-mesh.md"}
+{"ts": "2026-12-17T14:23:34+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "grep -n \"SourceRef\\|sources: list\" docs/EVENT_MODEL.md"}
+{"ts": "2026-12-17T14:23:44+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '83,96p' docs/EVENT_MODEL.md"}
+{"ts": "2026-12-17T14:24:06+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '30,40p' docs/ROADMAP.md"}
+{"ts": "2026-12-17T14:26:29+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "tail -20 logs/DECISIONS_LOG.md"}
+{"ts": "2026-12-17T14:27:14+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "sed -n '635,665p' logs/PROPOSALS.md"}
+{"ts": "2026-12-17T14:27:30+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "tail -5 logs/CHANGELOG.md; echo ---; ls logs/work | tail -5"}
+{"ts": "2026-12-17T14:28:50+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "make check 2>&1 | tail -20"}
+{"ts": "2026-12-17T14:28:53+05:30", "session": "89f857ec-0a2d-49bf-a2cb-ab3214b255ba", "tool": "Bash", "command": "git status --short && echo --- && git diff --stat"}

@@ -171,11 +171,9 @@ def test_sm1_one_report_per_modelled_package() -> None:
 
 
 def test_sm1_withdrawn_record_is_still_published() -> None:
-    """Spec 01 edge case, as far as this task reaches (mirrors `osv.py`'s D5).
-
-    `RawReport` has no `withdrawn` field and the model is frozen, so the flag survives
-    only in the stored payload; marking the **canonical** event withdrawn is P1-5. What
-    this collector must not do is drop the record on `withdrawn_at` being set.
+    """Spec 01 edge case. `RawReport.withdrawn` carries GHSA's `withdrawn_at` (PROP-011,
+    ROADMAP P1-9b) in addition to it surviving in the stored payload; the record is
+    never dropped on `withdrawn_at` being set.
     """
     blobs = FakeBlobStore()
     record = {**ghsa_record("GHSA-clean.json"), "withdrawn_at": "2026-12-07T08:00:00Z"}
@@ -185,6 +183,7 @@ def test_sm1_withdrawn_record_is_still_published() -> None:
     )
 
     assert len(reports) == 1
+    assert reports[0].withdrawn == datetime(2026, 12, 7, 8, 0, tzinfo=UTC)
     stored = blobs.objects["raw/ghsa/2026/12/09/GHSA-j8r2-6x86-q33q.json"]
     assert stored["withdrawn_at"] == "2026-12-07T08:00:00Z"
 

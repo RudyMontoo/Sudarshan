@@ -178,12 +178,10 @@ def test_sm1_mal_record_is_a_malicious_package() -> None:
 
 
 def test_sm1_withdrawn_record_is_still_published() -> None:
-    """Spec 01 edge case, as far as P1-2 reaches (task log §7 D5).
-
-    `RawReport` has no `withdrawn` field and the model is frozen, so the flag survives
-    in the stored payload; marking the **canonical** event withdrawn is P1-5. What P1-2
-    must not do is drop the record, because then nothing downstream could ever close an
-    open suggestion as "withdrawn".
+    """Spec 01 edge case. `RawReport.withdrawn` carries OSV's own timestamp (PROP-011,
+    ROADMAP P1-9b) in addition to it surviving in the stored payload; the record is
+    never dropped, because then nothing downstream could ever close an open suggestion
+    as "withdrawn".
     """
     blobs = FakeBlobStore()
     source = _zip_source("MAL-withdrawn.json")
@@ -191,6 +189,7 @@ def test_sm1_withdrawn_record_is_still_published() -> None:
     reports = list(_collector(source=source, blobs=blobs).fetch({}))
 
     assert len(reports) == 1
+    assert reports[0].withdrawn == datetime(2026, 12, 7, 8, 0, tzinfo=UTC)
     stored = blobs.objects["raw/osv/2026/12/09/MAL-2026-1234.json"]
     assert stored["withdrawn"] == "2026-12-07T08:00:00Z"
 

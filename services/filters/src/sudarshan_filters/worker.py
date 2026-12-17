@@ -111,8 +111,11 @@ class FilterWorker:
             self.handle(event)
 
     def handle(self, event: CanonicalEvent) -> None:
-        """FI-1 … FI-8 for one canonical event."""
+        """FI-1 … FI-9 for one canonical event."""
         self.counts["events_in"] += 1
+
+        if event.withdrawn:
+            return self.handle_withdrawal(event)
 
         try:
             repo_ids = affected_repos(event.subject, self._twin)
@@ -210,11 +213,11 @@ class FilterWorker:
         """FI-9: "Withdrawn event → emit `work.withdraw` so Delivery closes/updates
         open suggestions."
 
-        **Open seam — ROADMAP P1-9b / PROP-011.** `CanonicalEvent` has no `withdrawn`
-        field yet, so nothing in this service can *detect* a withdrawal; the caller
-        says so. When P1-9b lands, `handle` gains one branch —
-        `if event.withdrawn: return self.handle_withdrawal(event)` — and nothing
-        here, not the topic, not the payload, not its test, changes.
+        `handle` routes here once `event.withdrawn` is set (PROP-011, ROADMAP P1-9b:
+        unanimous across the cluster's sources, not sticky — see
+        `sudarshan_sensor_mesh.canonical`'s module docstring). An un-withdraw clears
+        the flag and republishes with a bumped version, so it simply falls through to
+        `handle`'s ordinary path again next time — no separate branch needed for it.
         """
         token = (event.event_id, event.version)
         if token in self._withdrawn:

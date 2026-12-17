@@ -17,6 +17,13 @@ nothing about what wins when two sources disagree:
   exploited, a quieter source saying nothing does not un-say it.
 * `epss`: the **daily snapshot** wins over anything an advisory embedded, because SM-2
   makes EPSS an enrichment keyed by CVE rather than a fact a source reports.
+* `withdrawn`: **unanimous, not sticky** (Rudra's PROP-011 amendment 1). The cluster is
+  withdrawn only once every row in `sources` carries a withdrawn timestamp — one source
+  still standing behind the advisory means the event stays live. The cluster's
+  `withdrawn` is then the latest of those timestamps. A later, non-withdrawn report
+  from a source that previously withdrew clears that source's row back to `None`,
+  which un-withdraws the cluster the same way (amendment 2) — `facts_changed` already
+  bumps `version` and republishes on either flip, with no special case needed.
 """
 
 from __future__ import annotations
@@ -164,10 +171,17 @@ def _merge_subjects(existing: Subject, incoming: Subject) -> Subject:
 def _with_source(
     sources: Sequence[SourceRef], report: RawReport, trust: float
 ) -> list[SourceRef]:
-    """`sources` plus this report's source, unless that exact row is already there."""
+    """`sources` plus this report's source, or that row's `withdrawn` refreshed.
+
+    `withdrawn` is the one fact on a `SourceRef` a later report from the *same* source
+    can still change — it is this report's own latest signal, not an accumulation — so
+    an existing row is replaced rather than left alone, which is what makes an
+    un-withdraw (a later report with `withdrawn=None`) actually clear it.
+    """
     merged = list(sources)
-    for ref in merged:
+    for index, ref in enumerate(merged):
         if ref.source == report.source and ref.source_id == report.source_id:
+            merged[index] = ref.model_copy(update={"withdrawn": report.withdrawn})
             return merged
     merged.append(
         SourceRef(
@@ -175,9 +189,17 @@ def _with_source(
             source_id=report.source_id,
             url=report.source_url,
             trust=trust,
+            withdrawn=report.withdrawn,
         )
     )
     return merged
+
+
+def _cluster_withdrawn(sources: Sequence[SourceRef]) -> datetime | None:
+    """PROP-011 amendment 1: withdrawn only when every source row is, latest wins."""
+    if not sources or any(ref.withdrawn is None for ref in sources):
+        return None
+    return max(ref.withdrawn for ref in sources if ref.withdrawn is not None)
 
 
 def merge_report(
@@ -245,6 +267,7 @@ def merge_report(
         ),
         first_seen_at=first_seen_at,
         updated_at=now,
+        withdrawn=_cluster_withdrawn(sources),
     )
 
 
@@ -307,6 +330,7 @@ def merge_events(
             ),
             "first_seen_at": min(primary.first_seen_at, other.first_seen_at),
             "updated_at": now,
+            "withdrawn": _cluster_withdrawn(sources),
         }
     )
 

@@ -430,6 +430,7 @@ def report(
     injection_flags: Sequence[str] = (),
     published_at: datetime | None = None,
     fetched_at: datetime = FETCHED_AT,
+    withdrawn: datetime | None = None,
 ) -> RawReport:
     """A `RawReport` whose every dedup-relevant field a test can set.
 
@@ -464,6 +465,7 @@ def report(
         summary=summary,
         raw_uri=f"s3://sudarshan/raw/{source}/2026/12/14/{chosen_id}.json",
         injection_flags=list(injection_flags),
+        withdrawn=withdrawn,
     )
 
 

@@ -241,6 +241,19 @@
             }
           ],
           "title": "Url"
+        },
+        "withdrawn": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Withdrawn"
         }
       },
       "required": [
@@ -426,6 +439,19 @@
       ],
       "title": "Subject"
     },
+    "superseded_by": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Superseded By"
+    },
     "trust": {
       "maximum": 1.0,
       "minimum": 0.0,
@@ -440,6 +466,19 @@
     "version": {
       "title": "Version",
       "type": "integer"
+    },
+    "withdrawn": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Withdrawn"
     }
   },
   "required": [
