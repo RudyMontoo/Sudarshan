@@ -15,6 +15,7 @@ import re
 from tests._support import REPO_ROOT
 
 DOCKERFILE = REPO_ROOT / "services" / "twin" / "Dockerfile"
+TRIVYIGNORE = REPO_ROOT / "services" / "twin" / ".trivyignore"
 
 # `COPY --from=<image>@sha256:<64 hex>` — a version tag *and* the exact bytes.
 DIGEST_PINNED_COPY = re.compile(
@@ -89,3 +90,18 @@ def test_p1_9d_git_runs_as_the_unprivileged_user() -> None:
     user_lines = [line for line in runtime.splitlines() if line.startswith("USER ")]
     assert user_lines and user_lines[-1].split()[1] == "sudarshan", user_lines
     assert "--uid 10001" in runtime
+
+
+def test_prop_015_trivyignore_holds_only_the_two_timeboxed_cves() -> None:
+    """PROP-015: a named, time-boxed exception for the two upstream-unfixed
+    `golang.org/x/net` CVEs, never a blanket or severity-wide ignore."""
+    lines = [
+        line
+        for line in TRIVYIGNORE.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    assert len(lines) == 2, lines
+    entries = dict(line.split() for line in lines)
+    assert set(entries) == {"CVE-2026-97044", "CVE-2026-97047"}
+    for exp in entries.values():
+        assert exp == "exp:2027-01-01"

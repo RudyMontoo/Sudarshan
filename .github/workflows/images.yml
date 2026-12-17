@@ -56,6 +56,11 @@ jobs:
           image-ref: sudarshan/${{ matrix.service }}:${{ github.sha }}
           severity: CRITICAL,HIGH
           format: table
+          # Time-boxed per PROP-015: the pinned syft binary in the twin image carries
+          # two golang.org/x/net CVEs syft hasn't bumped past yet. Scoped to the twin
+          # leg only — every other service gets no ignore file and still fails on any
+          # fixable CRITICAL/HIGH. Review by 2027-01-01 (services/twin/.trivyignore).
+          trivyignores: ${{ matrix.service == 'twin' && 'services/twin/.trivyignore' || '' }}
           # Fail the build on a fixable CRITICAL or HIGH, but not on one with no fix
           # available upstream. Without this, a single unfixable CVE in python:3.13-slim
           # wedges every merge in the repo until the base image catches up, which turns a
