@@ -7,7 +7,10 @@ event. Emitting a work item per row would open several draft PRs against one rep
 one advisory — the thing a human reviewer would least forgive.
 
 This module is also the one place that knows about the **P1-9c** name problem, so the
-workaround lives once rather than being re-derived by every caller.
+workaround lives once rather than being re-derived by every caller. ROADMAP P1-9c
+closed the gap for the two import roots in `import_map.py`'s checked-in table
+(`yaml`/`bs4`); an import root outside that table still has no mapping, so the
+narrowing below falls back to the plain distribution-name equality it always had.
 """
 
 from __future__ import annotations
@@ -18,6 +21,7 @@ from uuid import UUID
 
 from sudarshan_common.models import EventType, PackageSubject, Severity
 
+from sudarshan_filters import import_map
 from sudarshan_filters.rank import RankedScore, Weights, rank
 from sudarshan_filters.reachability import (
     CallSite,
@@ -153,11 +157,20 @@ def match_repo(
     ordered = sorted(hits, key=lambda row: row.manifest_path)
 
     # P1-9c: `call_site.package` holds the raw import root (`yaml`) while
-    # `dependency.package` holds the normalised distribution name (`pyyaml`). Until
-    # P1-9c lands there is no mapping between them, so the narrowing is by distribution
-    # name and a mismatch yields *no* call sites — which `reachability_of` turns into
-    # `unknown`, never `not_reachable` (Rudra's condition 2).
-    for_package = [site for site in call_sites if site.package == subject.name]
+    # `dependency.package` holds the normalised distribution name (`pyyaml`).
+    # `import_map` closes that gap for its small, verified table (PyPI only — DT-4
+    # keeps npm names as published, so there is nothing to map there); any import
+    # root outside the table still has no mapping, so a mismatch there still yields
+    # *no* call sites — which `reachability_of` turns into `unknown`, never
+    # `not_reachable` (Rudra's condition 2).
+    def _site_matches(site: CallSite) -> bool:
+        if site.package == subject.name:
+            return True
+        if subject.ecosystem != "pypi":
+            return False
+        return subject.name in import_map.distributions_for_import_root(site.package)
+
+    for_package = [site for site in call_sites if _site_matches(site)]
     reachability = reachability_of(subject.symbols, for_package)
 
     fixed = _fix_target(subject, subject.ecosystem)

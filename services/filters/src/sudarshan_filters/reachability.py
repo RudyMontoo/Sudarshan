@@ -13,9 +13,11 @@ this function cannot tell apart:
 
 1. the repo genuinely does not use the symbol;
 2. the language has no extractor — P1-8 ships Python and JS only;
-3. **the package name did not match** — ROADMAP **P1-9c** is open: P1-8 stores the raw
-   import root in `call_site.package` (`yaml`) while `dependency.package` holds the
-   normalised distribution name (`pyyaml`).
+3. **the package name did not match** — P1-8 stores the raw import root in
+   `call_site.package` (`yaml`) while `dependency.package` holds the normalised
+   distribution name (`pyyaml`). ROADMAP **P1-9c** closed this for its small, verified
+   table of known mismatches (`import_map.py`, consulted in `matching.py`); an import
+   root outside that table still has no mapping.
 
 Only (1) is `not_reachable`. Since (2) and (3) are indistinguishable from it here, and
 since `not_reachable` reads downstream as "we checked and this repo is fine" — lowering
