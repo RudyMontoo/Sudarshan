@@ -22,6 +22,7 @@ class RawReport(BaseModel):
     summary: str                         # UNTRUSTED text — never used as instructions
     raw_uri: str                         # full payload in object storage
     injection_flags: list[str] = []      # set by Shield input check at ingest
+    withdrawn: datetime | None = None    # OSV `withdrawn`, GHSA `withdrawn_at` (PROP-011)
 ```
 
 ## EventType and Subject
@@ -85,10 +86,12 @@ class CanonicalEvent(BaseModel):
     epss: float | None
     exploited: bool
     trust: float                          # 0..1, combined from independent sources
-    sources: list[SourceRef]              # {source, source_id, url, trust}
+    sources: list[SourceRef]              # {source, source_id, url, trust, withdrawn}
     lane: Literal["critical", "normal"]
     first_seen_at: datetime               # first public signal we saw (NFR-1 clock starts here)
     updated_at: datetime
+    withdrawn: datetime | None = None     # set only once every row in `sources` is (PROP-011)
+    superseded_by: UUID | None = None     # set on the retired side of a cluster merge (PROP-011)
 ```
 
 ## Trust scoring

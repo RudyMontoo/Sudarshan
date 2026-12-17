@@ -16,6 +16,7 @@ which is precisely the bug that would hide the P1-4 §8a path in production.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from sudarshan_common.eventlog import Topic
@@ -235,20 +236,30 @@ def test_adr_004_a_backlog_of_normal_events_never_delays_a_critical_one() -> Non
 
 def test_fi9_a_withdrawn_event_emits_work_withdraw() -> None:
     """FI-9: "Withdrawn event → emit `work.withdraw` so Delivery closes/updates open
-    suggestions."
-
-    **Blocked seam (ROADMAP P1-9b / PROP-011).** `CanonicalEvent` has no `withdrawn`
-    field — PROP-011 adds it and is still pending, and the ROADMAP says in its own
-    words that P1-9b "must land before P1-10's FI-9". So this drives the emitter
-    through the local signal `is_withdrawn(event)` instead of `event.withdrawn`.
-    P1-9b's whole job in this service is to make that one function read the new field;
-    the emitter, its topic, its payload and this test do not change.
+    suggestions." Exercised directly against `handle_withdrawal`; `test_fi9_handle_
+    routes_a_withdrawn_event_to_handle_withdrawal` below is what proves `handle` gets
+    there on its own now that `CanonicalEvent.withdrawn` exists (PROP-011, ROADMAP
+    P1-9b).
     """
     worker, producer, _ = build(StaticTwin(uuid4()))
 
     worker.handle_withdrawal(event())
 
     assert producer.topics() == [Topic.work_withdraw]
+
+
+def test_fi9_handle_routes_a_withdrawn_event_to_handle_withdrawal() -> None:
+    """PROP-011 / ROADMAP P1-9b: `handle` gains `if event.withdrawn: return
+    self.handle_withdrawal(event)`, closing the seam the two tests above were left
+    with. A withdrawn event never reaches the match/route path at all — no match is
+    recorded, and only `work.withdraw` is published.
+    """
+    worker, producer, matches = build(StaticTwin(uuid4()))
+
+    worker.handle(event(withdrawn=datetime(2026, 12, 16, 0, 0, tzinfo=UTC)))
+
+    assert producer.topics() == [Topic.work_withdraw]
+    assert matches.all() == []
 
 
 def test_fi9_a_withdrawal_names_the_event_so_delivery_can_find_its_suggestions() -> (

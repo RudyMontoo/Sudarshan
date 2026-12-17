@@ -385,8 +385,10 @@ class OsvCollector:
 
         raw_uri: str | None = None
         fetched_at = self._now()
-        # The `withdrawn` timestamp has no field on `RawReport` (frozen), and survives
-        # here: marking the canonical event withdrawn is P1-5 (task log §7 D5).
+        # PROP-011 (ROADMAP P1-9b): OSV's own `withdrawn` timestamp, now a field on
+        # `RawReport`. `None` here also means "not withdrawn any more" for a record
+        # OSV has un-withdrawn since the last poll.
+        withdrawn = _parse_timestamp(record.get("withdrawn"))
         event_type = (
             EventType.malicious_package
             if source_id.startswith("MAL-")
@@ -448,4 +450,5 @@ class OsvCollector:
                 exploited=False,  # CISA KEV is P1-4.
                 summary=str(summary),  # UNTRUSTED: stored, never interpreted here.
                 raw_uri=raw_uri,
+                withdrawn=withdrawn,
             )

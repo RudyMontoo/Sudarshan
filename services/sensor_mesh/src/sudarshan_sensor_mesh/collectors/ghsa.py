@@ -313,6 +313,8 @@ class GhsaCollector:
         severity, score = _severity_and_score(record)
         fetched_at = self._now()
         raw_uri: str | None = None
+        # PROP-011 (ROADMAP P1-9b): GHSA's `withdrawn_at`, now a field on `RawReport`.
+        withdrawn = _parse_timestamp(record.get("withdrawn_at"))
 
         for vulnerability in vulnerabilities:
             if not isinstance(vulnerability, dict):
@@ -356,4 +358,5 @@ class GhsaCollector:
                 exploited=False,  # CISA KEV is P1-4.
                 summary=str(summary),  # UNTRUSTED: stored, never interpreted here.
                 raw_uri=raw_uri,
+                withdrawn=withdrawn,
             )

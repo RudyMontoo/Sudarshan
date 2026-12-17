@@ -250,6 +250,7 @@ class DedupWorker:
                         now=self._now(),
                     )
             self._announce_merge(base, [event for _, event in absorbed])
+            self._supersede(base, [event for _, event in absorbed])
 
         previous = base
         aliases = sorted({*(base.aliases if base else []), *report.aliases})
@@ -292,11 +293,10 @@ class DedupWorker:
     ) -> None:
         """Tell a human which `event_id`s were retired by a cluster merge.
 
-        It has to be a human: `CanonicalEvent` has no `superseded_by` field, so nothing
-        on the lane topics can tell Delivery to close the retired id's open suggestions.
-        That is the same missing-field problem as the withdrawn edge case (PROP-011,
-        ROADMAP P1-9b), and until it lands this at least makes the merge visible instead
-        of silent.
+        `_supersede` below is what tells Delivery automatically now that
+        `CanonicalEvent.superseded_by` exists (PROP-011, ROADMAP P1-9b); this stays
+        alongside it because a merge is a rarer, higher-consequence event than a
+        version bump, and the review queue is where Rudra actually looks for those.
         """
         retired = sorted(
             str(event.event_id)
@@ -311,12 +311,36 @@ class DedupWorker:
                 reason=(
                     "two dedup clusters were joined by a later report; "
                     f"{len(retired)} canonical event(s) were superseded by "
-                    f"{survivor.event_id} and their open suggestions need closing "
-                    "by hand until PROP-011 adds a field for it"
+                    f"{survivor.event_id}"
                 ),
                 refs=[str(survivor.event_id), *retired],
             )
         )
+
+    def _supersede(
+        self, survivor: CanonicalEvent, absorbed: Sequence[CanonicalEvent]
+    ) -> None:
+        """PROP-011 amendment 3: tell Delivery which id to stop tracking.
+
+        Each retired event is republished once, to its own lane topic, with
+        `superseded_by` set to the survivor's id and its version bumped — the same
+        "lane topic is the truth, the store is bookkeeping" rule `_publish`/`save`
+        already follow for an ordinary version bump. The row itself is then deleted
+        (`handle`'s caller), not kept superseded: nothing ever looks it up by root
+        again, so there is nothing to gain from storing the retired state.
+        """
+        for event in absorbed:
+            if event.event_id == survivor.event_id:
+                continue
+            self._publish(
+                event.model_copy(
+                    update={
+                        "superseded_by": survivor.event_id,
+                        "version": event.version + 1,
+                        "updated_at": self._now(),
+                    }
+                )
+            )
 
     def _epss_for(self, aliases: Sequence[str]) -> float | None:
         """The highest daily EPSS score among the event's CVE ids (SM-2).

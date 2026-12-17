@@ -648,17 +648,18 @@ Fixed in the worker, within this proposal's schema and without a model change:
   catch that collision on its own;
 - the retired `event_id`s are announced on `review.queue` as `kind="merged_clusters"`.
 
-**A human has to close those suggestions by hand**, because `CanonicalEvent` has no
-`superseded_by` field and nothing on the lane topics can say so — the identical
-missing-field problem as PROP-011's withdrawn case. If PROP-011 is approved, a
-`superseded_by: UUID | None` belongs in the same change.
+**Closed by PROP-011 amendment 3 (2026-12-17, P1-9b session):** `CanonicalEvent` now has
+`superseded_by: UUID | None`, set on the retired side of a merge, and the retired event
+is republished once under its own id so Delivery can close its suggestions
+automatically; the `review.queue` announcement stays alongside it as well.
 
 Tested by `test_sm8_a_merged_cluster_keeps_the_older_events_id`,
 `test_sm5_a_later_merge_leaves_exactly_one_event_for_the_joined_cluster`,
 `test_sm5_a_retired_event_id_is_announced_on_review_queue`,
 `test_sm5_merging_is_idempotent_when_the_bridging_report_is_replayed`,
-`test_sm5_a_refused_union_never_reports_the_other_cluster_as_merged` and, against real
-Postgres, `test_sm5_a_merge_survivor_can_move_root_without_a_primary_key_collision`.
+`test_sm5_a_refused_union_never_reports_the_other_cluster_as_merged`,
+`test_sm5_a_cluster_merge_sets_superseded_by_and_republishes_the_retired_event` and,
+against real Postgres, `test_sm5_a_merge_survivor_can_move_root_without_a_primary_key_collision`.
 
 ---
 
@@ -721,7 +722,7 @@ here. P1-10 closes the gap: this status line, and the matching **FI-5** edit in
 ---
 
 ## PROP-011 · A withdrawn advisory cannot be marked withdrawn: no field on either model
-Status: open
+Status: approved with amendments — 2026-12-17, in the P1-9b session
 Raised: 2026-12-14 by session b0dbc811-5021-4123-9fd0-581bd9ef3c69 during P1-5
 
 Problem:
@@ -744,45 +745,71 @@ Evidence (test, metric, doc link):
   `test_ghsa_collector.py:173-189` — both assert the flag survives only in the stored
   payload, and both say in their docstrings that marking the canonical event is P1-5.
 
-Proposed change:
-Add the same nullable timestamp to both models, and fill it in the two collectors that
-have it upstream:
+Proposed change (as approved, with Rudra's 4 amendments, 2026-12-17):
+Add the nullable timestamp to `RawReport`, `SourceRef` and `CanonicalEvent`, plus
+`superseded_by` to `CanonicalEvent` (PROP-009 amendment 2, same change), and fill it in
+the two collectors that have it upstream:
 
 ```python
+class SourceRef(BaseModel):
+    withdrawn: datetime | None = None   # this source's own latest withdrawn signal
+
 class RawReport(BaseModel):
     withdrawn: datetime | None = None   # OSV `withdrawn`, GHSA `withdrawn_at`
 
 class CanonicalEvent(BaseModel):
-    withdrawn: datetime | None = None   # earliest non-null across the cluster's sources
+    withdrawn: datetime | None = None   # set only once every row in `sources` is
+    superseded_by: UUID | None = None   # set on the retired side of a cluster merge
 ```
 
-A default of `None` keeps both fields optional, so the `required` list of the exported
-schemas does not change and every existing producer stays valid. Regenerate
-`libs/sudarshan_common/schemas/{raw_report,canonical_event}.json`. The dedup worker
-merges it like any other fact: first non-null wins, and a newly withdrawn advisory bumps
-`version` and re-publishes (SM-8), which is exactly what the edge case asks for.
+Amendment 1 (unanimous, not "earliest non-null wins"): `CanonicalEvent.withdrawn` is
+set only when **every** `SourceRef` in the cluster carries a withdrawn timestamp; a
+partially withdrawn cluster is left unchanged, with each source's own state kept on its
+`SourceRef` row. When all agree, the cluster's `withdrawn` is the **latest** of their
+timestamps.
+
+Amendment 2 (un-withdraw): a later, non-withdrawn report from a source that previously
+withdrew clears that source's `SourceRef.withdrawn` back to `None`, which (per
+amendment 1) un-withdraws the cluster the same way — `facts_changed` already detects
+either flip and bumps `version` / re-publishes (SM-8) with no special case needed.
+
+Amendment 3 (`superseded_by` wired, not just declared): on a cluster merge (SM-5), the
+retired event is republished once, to its own lane topic, with `superseded_by` set to
+the survivor's `event_id` and its own `version` bumped, in addition to the existing
+`review.queue` announcement.
+
+A default of `None` on every new field keeps the `required` list of the exported
+schemas unchanged, so every existing producer stays valid. Regenerated
+`libs/sudarshan_common/schemas/{raw_report,canonical_event}.json`.
 
 Impact on other parts:
-Filters gains the field FI-9 needs; Delivery's DH-8 withdraw path gains its trigger.
-Every other part validates the same payload with one more optional field, so nothing
-breaks. The two collectors (`osv.py`, `ghsa.py`) need one line each to fill it, and their
-two "survives in the stored payload" tests become "survives on the report".
+Filters gains the field FI-9 needs — `worker.handle` now has
+`if event.withdrawn: return self.handle_withdrawal(event)`; the topic, the payload and
+the existing FI-9 tests did not change. Delivery's DH-8 withdraw path gains its trigger.
+Every other part validates the same payload with a few more optional fields, so nothing
+else breaks. The two collectors (`osv.py`, `ghsa.py`) each gained one line to fill
+`RawReport.withdrawn`, and their "survives in the stored payload" tests now also assert
+it reaches the model.
 
-How it would be tested:
+How it was tested:
 `tests/services/sensor_mesh/test_osv_collector.py` / `test_ghsa_collector.py`: the
-withdrawn timestamp reaches `RawReport.withdrawn`. `test_dedup_worker.py`: a later
-withdrawn report for an existing event sets `withdrawn`, bumps `version` and
-re-publishes; a non-withdrawn later report leaves it `None`. `tests/test_models.py`:
+withdrawn timestamp reaches `RawReport.withdrawn`, as well as the stored payload.
+`test_dedup_worker.py`: `test_sm8_a_partially_withdrawn_cluster_stays_not_withdrawn`
+(amendment 1), `test_sm8_a_fully_withdrawn_cluster_is_withdrawn_and_republished`
+(amendment 1, latest-wins), `test_sm8_an_un_withdrawn_source_reverses_and_republishes_
+the_cluster` (amendment 2),
+`test_sm5_a_cluster_merge_sets_superseded_by_and_republishes_the_retired_event`
+(amendment 3). `tests/services/filters/test_worker.py`:
+`test_fi9_handle_routes_a_withdrawn_event_to_handle_withdrawal`. `tests/test_models.py`:
 the exported schemas match the models and the `required` lists are unchanged.
+`make check`: 1590 passed (see `logs/work/2026-12-17_P1-9b.md`).
 
-Rudra's answer: pending — deferred out of P1-5 by Rudra (2026-12-14, this session), with
-a `docs/ROADMAP.md` item (P1-9b) so it must land before FI-9 (P1-10) is built.
-
-**Related, found later in the same session (PROP-009 amendment 2):** a cluster merge
-retires a `CanonicalEvent` id and has the same problem — nothing on the lane topics can
-tell Delivery that an id was superseded, so the merge is announced on `review.queue` and
-closed by hand. If this proposal is approved, add `superseded_by: UUID | None` alongside
-`withdrawn` in the same change and both cases are covered.
+Rudra's answer: **approved with amendments** — 2026-12-17: (1) canonical `withdrawn`
+only when every source report in the cluster is withdrawn, latest time wins; a
+partially withdrawn cluster is left unchanged; (2) un-withdraw reverses and
+re-publishes with a version bump; (3) `superseded_by: UUID | None` lands in this same
+change, set on cluster merge; (4) tests for the partial/full-withdrawn and merge cases.
+Implemented in the P1-9b session (`docs/ROADMAP.md`).
 
 ---
 

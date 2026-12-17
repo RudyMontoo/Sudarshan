@@ -78,7 +78,9 @@ CREATE TABLE kev_entry (cve_id text PRIMARY KEY, vendor_project text, product te
 - ID-less report matching one cluster's fingerprint → attached; matching two clusters → `review.queue`.
 - Two different CVE IDs, same fingerprint → two events, one refused union.
 - Duplicate delivery of the same raw report → no change.
-- Withdrawn advisory (OSV `withdrawn`) → canonical event marked withdrawn, re-published so downstream closes open suggestions as "withdrawn".
+- Withdrawn advisory (OSV `withdrawn`, GHSA `withdrawn_at`) → canonical event marked withdrawn only once **every** source report in its cluster is withdrawn (PROP-011 amendment 1; a partially withdrawn cluster is unchanged), re-published so downstream closes open suggestions as "withdrawn". The timestamp is the latest among the withdrawn sources.
+- A later, non-withdrawn report from a source that previously withdrew → that source's row un-withdraws, and the cluster reverses (back to not-withdrawn) and re-publishes with `version` bumped the same way any other fact change does (PROP-011 amendment 2).
+- Two clusters merge into one (SM-5/SM-8) → the retired event is republished once, under its own id, with `superseded_by` set to the survivor's id and `version` bumped, so Delivery can close its open suggestions without a human (PROP-009 amendment 2, PROP-011 amendment 3); the merge is still announced on `review.queue` too.
 - Version strings with `rc`, `post`, epochs (`1!2.0`) survive round-trip unchanged.
 - Source returns 5xx / rate-limit → exponential backoff with jitter; cursor not advanced; lag metric rises.
 - Malformed payload → dead-letter with reason, collector continues.

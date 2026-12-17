@@ -95,6 +95,7 @@ def event(
     exploited: bool = False,
     trust: float = 0.9,
     lane: str = "normal",
+    withdrawn: datetime | None = None,
 ) -> CanonicalEvent:
     """A `CanonicalEvent` as the dedup worker publishes it (spec 01, SM-5 … SM-8)."""
     now = datetime(2026, 12, 15, 9, 0, tzinfo=UTC)
@@ -114,6 +115,7 @@ def event(
         lane=lane,  # type: ignore[arg-type]
         first_seen_at=now,
         updated_at=now,
+        withdrawn=withdrawn,
     )
 
 

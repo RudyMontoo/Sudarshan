@@ -589,12 +589,10 @@ def test_sm8_the_merged_event_is_republished_under_the_surviving_id() -> None:
 
 
 def test_sm5_a_retired_event_id_is_announced_on_review_queue() -> None:
-    """The retired id needs a human, because no frozen field can carry "superseded".
-
-    `CanonicalEvent` has no `superseded_by`, so nothing on the lane topics can tell
-    Delivery to close the retired id's open suggestions — the same missing-field problem
-    as the withdrawn edge case (PROP-011). Until that lands, the merge is at least
-    visible rather than silent.
+    """A merge is still announced to a human, alongside `_supersede`'s automatic
+    republish (`test_sm5_a_cluster_merge_sets_superseded_by_and_republishes_the_
+    retired_event` below), because it is rarer and higher-consequence than an
+    ordinary version bump (PROP-009 amendment 2, PROP-011).
     """
     worker, producer, _events = _worker()
     _two_clusters(worker)
@@ -622,3 +620,94 @@ def test_sm5_merging_is_idempotent_when_the_bridging_report_is_replayed() -> Non
     worker.handle(bridge)
 
     assert (len(producer.values_on(NORMAL)), events.count()) == after_first
+
+
+def test_sm5_a_cluster_merge_sets_superseded_by_and_republishes_the_retired_event() -> (
+    None
+):
+    """PROP-011 amendment 3 / PROP-009 amendment 2: the retired event is republished
+    once, to its own lane topic, with `superseded_by` pointing at the survivor and its
+    version bumped — not just announced on `review.queue`.
+    """
+    worker, producer, _events = _worker()
+    _two_clusters(worker)
+    published = _events_on(producer, NORMAL)
+    older, younger = published[0].event_id, published[1].event_id
+    younger_version = next(e.version for e in published if e.event_id == younger)
+
+    worker.handle(_bridging_report())
+
+    retired = [
+        event for event in _events_on(producer, NORMAL) if event.event_id == younger
+    ]
+    assert retired[-1].superseded_by == older
+    assert retired[-1].version == younger_version + 1
+
+
+# -------------------------------------------------------- withdrawn / un-withdraw
+#
+# PROP-011, ROADMAP P1-9b: a withdrawal is per-source (`SourceRef.withdrawn`), and the
+# cluster's own `CanonicalEvent.withdrawn` is only set once every source in it agrees.
+
+WITHDRAWN_ALIAS = "CVE-2026-9"
+EARLIER_WITHDRAWN = datetime(2026, 12, 10, 9, 0, tzinfo=UTC)
+LATER_WITHDRAWN = datetime(2026, 12, 12, 9, 0, tzinfo=UTC)
+
+
+def _two_source_cluster(worker: DedupWorker) -> None:
+    """One cluster, two independent sources agreeing on the same CVE."""
+    worker.handle(report(source="osv", aliases=[WITHDRAWN_ALIAS]))
+    worker.handle(report(source="ghsa", aliases=[WITHDRAWN_ALIAS]))
+
+
+def test_sm8_a_partially_withdrawn_cluster_stays_not_withdrawn() -> None:
+    """Amendment 1: one source withdrawing is not enough while another still stands
+    behind the advisory."""
+    worker, producer, _events = _worker()
+    _two_source_cluster(worker)
+
+    worker.handle(
+        report(source="osv", aliases=[WITHDRAWN_ALIAS], withdrawn=EARLIER_WITHDRAWN)
+    )
+
+    assert _events_on(producer, NORMAL)[-1].withdrawn is None
+
+
+def test_sm8_a_fully_withdrawn_cluster_is_withdrawn_and_republished() -> None:
+    """Amendment 1: once every source agrees, the cluster is withdrawn, the latest of
+    their timestamps wins, and the event is republished with a bumped version."""
+    worker, producer, _events = _worker()
+    _two_source_cluster(worker)
+    worker.handle(
+        report(source="osv", aliases=[WITHDRAWN_ALIAS], withdrawn=EARLIER_WITHDRAWN)
+    )
+    before = _events_on(producer, NORMAL)[-1]
+
+    worker.handle(
+        report(source="ghsa", aliases=[WITHDRAWN_ALIAS], withdrawn=LATER_WITHDRAWN)
+    )
+
+    after = _events_on(producer, NORMAL)[-1]
+    assert after.withdrawn == LATER_WITHDRAWN
+    assert after.version == before.version + 1
+
+
+def test_sm8_an_un_withdrawn_source_reverses_and_republishes_the_cluster() -> None:
+    """Amendment 2: a later, non-withdrawn report from a source that previously
+    withdrew clears the cluster's `withdrawn` back to `None` and republishes."""
+    worker, producer, _events = _worker()
+    _two_source_cluster(worker)
+    worker.handle(
+        report(source="osv", aliases=[WITHDRAWN_ALIAS], withdrawn=EARLIER_WITHDRAWN)
+    )
+    worker.handle(
+        report(source="ghsa", aliases=[WITHDRAWN_ALIAS], withdrawn=LATER_WITHDRAWN)
+    )
+    withdrawn_event = _events_on(producer, NORMAL)[-1]
+    assert withdrawn_event.withdrawn is not None
+
+    worker.handle(report(source="osv", aliases=[WITHDRAWN_ALIAS], withdrawn=None))
+
+    after = _events_on(producer, NORMAL)[-1]
+    assert after.withdrawn is None
+    assert after.version == withdrawn_event.version + 1

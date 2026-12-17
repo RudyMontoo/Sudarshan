@@ -163,6 +163,11 @@ class SourceRef(BaseModel):
     source_id: str
     url: HttpUrl | None
     trust: float = Field(ge=0.0, le=1.0)
+    # This source's own latest withdrawn signal (PROP-011, ROADMAP P1-9b). Per-source,
+    # not per-cluster: the cluster-level `CanonicalEvent.withdrawn` is only set once
+    # every row here is withdrawn, and a later, non-withdrawn report from this same
+    # source clears it back to `None` (un-withdraw).
+    withdrawn: datetime | None = None
 
 
 class RawReport(BaseModel):
@@ -190,6 +195,9 @@ class RawReport(BaseModel):
     summary: str  # UNTRUSTED
     raw_uri: str  # full payload in object storage
     injection_flags: list[str] = []
+    # OSV `withdrawn`, GHSA `withdrawn_at` (PROP-011, ROADMAP P1-9b). `None` here also
+    # carries "not withdrawn (any more)" for a source that previously reported it.
+    withdrawn: datetime | None = None
 
 
 class CanonicalEvent(BaseModel):
@@ -213,6 +221,17 @@ class CanonicalEvent(BaseModel):
     lane: Literal["critical", "normal"]
     first_seen_at: datetime  # first public signal we saw; NFR-1's clock starts here
     updated_at: datetime
+    # Set only when every row in `sources` is withdrawn (latest timestamp wins); a
+    # partially-withdrawn cluster leaves this `None` (PROP-011, ROADMAP P1-9b). Reversed
+    # (back to `None`) and re-published, with `version` bumped, the moment any one
+    # source's later report un-withdraws it — `facts_changed` already detects the flip.
+    withdrawn: datetime | None = None
+    # Set on the *retired* side of a cluster merge (PROP-009 amendment 2, PROP-011):
+    # the id the merge folded this event into. `None` for a survivor; never read back
+    # off a stored row, because a retired row is deleted, not kept (SM-5) — this is
+    # carried only on the one republished message that tells downstream parts to stop
+    # tracking the old id.
+    superseded_by: UUID | None = None
 
 
 # ------------------------------------------------------------------- schema export
