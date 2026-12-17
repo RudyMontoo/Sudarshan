@@ -67,12 +67,13 @@ RUN apt-get update \
 # `syft`: DT-2's `syft dir:. -o cyclonedx-json`. Copied from Anchore's own image, pinned
 # by version *and* digest — the container runtime verifies those bytes, which is a real
 # integrity check rather than a `curl | sh` that trusts whatever the URL serves today.
-# The same pattern the builder stage uses for uv. Resolved 2026-12-16:
-#   docker manifest inspect ghcr.io/anchore/syft:v1.57.2
-#     → sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a
-#     (identical to `:latest`, so v1.57.2 is the current release)
-#   image config Entrypoint → ["/syft"], which is where the binary lives.
-COPY --from=ghcr.io/anchore/syft:v1.57.2@sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a /syft /usr/local/bin/syft
+# The same pattern the builder stage uses for uv. Resolved 2026-12-17 (PROP-015):
+#   docker buildx imagetools inspect ghcr.io/anchore/syft:v1.58.0
+#     → sha256:1be4f32a53fdf0e20751603b88a26853044648089a017cc5cad7f5778a9fda03
+#   v1.58.0 clears the 6 Go-stdlib CVEs v1.57.2 carried; the remaining
+#   golang.org/x/net CVE-2026-97044/97047 are upstream-unfixed as of this bump
+#   (see `.trivyignore`, time-boxed to 2027-01-01 — logs/PROPOSALS.md PROP-015).
+COPY --from=ghcr.io/anchore/syft:v1.58.0@sha256:1be4f32a53fdf0e20751603b88a26853044648089a017cc5cad7f5778a9fda03 /syft /usr/local/bin/syft
 
 ENV PATH="/app/.venv/bin:$PATH"
 

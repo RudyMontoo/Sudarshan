@@ -193,6 +193,21 @@ def test_f0_6_trivy_fails_the_build_on_a_fixable_high_or_critical() -> None:
     assert str(scan["with"]["scan-type"]) == "image"
 
 
+def test_f0_6_trivy_ignore_file_is_scoped_to_the_twin_leg_only() -> None:
+    """PROP-015: the twin image's two upstream-unfixed x/net CVEs get a time-boxed
+    ignore file; every other service still fails on any fixable CRITICAL/HIGH.
+    """
+    scan = next(
+        step
+        for step in all_steps(IMAGES)
+        if "trivy-action" in str(step.get("uses", ""))
+    )
+    trivyignores = str(scan["with"]["trivyignores"])
+    assert trivyignores == (
+        "${{ matrix.service == 'twin' && 'services/twin/.trivyignore' || '' }}"
+    )
+
+
 # ---------------------------------------------------------------------- security review
 
 

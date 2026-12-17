@@ -1,0 +1,7 @@
+# Time-boxed per PROP-015 (logs/PROPOSALS.md) — golang.org/x/net in the pinned syft
+# v1.58.0 binary is fixed upstream in x/net v0.64.0, but syft has not bumped it yet
+# (checked on syft's `main` branch 2026-12-17). Re-check before this date; if syft
+# still hasn't bumped x/net, renew only after confirming no newer fix exists.
+# Investigation: logs/work/2026-12-17_CHORE-syft-bump.md
+CVE-2026-97044 exp:2027-01-01
+CVE-2026-97047 exp:2027-01-01

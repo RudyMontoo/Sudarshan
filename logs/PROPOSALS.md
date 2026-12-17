@@ -1019,3 +1019,124 @@ fix, routed to `bump`). Whichever wording is approved, one of those two already 
 it; no new test is needed.
 
 Rudra's answer: pending
+
+---
+
+## PROP-015 · Time-boxed `.trivyignore` for the two `golang.org/x/net` CVEs syft hasn't bumped past yet
+Status: approved
+Raised: 2026-12-17 by session 516b1da7-8d4c-4e32-ba22-a41ef55330e4 during CHORE-syft-bump
+
+Problem:
+`images.yml`'s Trivy gate (`severity: CRITICAL,HIGH`, `ignore-unfixed: true`, `exit-code: 1`)
+fails on the `twin` image because the pinned `ghcr.io/anchore/syft:v1.57.2` binary vendors
+`golang.org/x/net` v0.62.0, which carries two fixable HIGH CVEs (CVE-2026-97044,
+CVE-2026-97047; fixed upstream in x/net v0.64.0), plus six Go-stdlib CVEs fixed in
+Go 1.26.12/1.27.5. Full investigation in `logs/work/2026-12-17_CHORE-syft-bump.md`.
+
+Evidence (test, metric, doc link):
+- `docker run --rm aquasec/trivy:latest image --severity CRITICAL,HIGH --ignore-unfixed
+  --format table ghcr.io/anchore/syft:v1.57.2` (CI's exact flags) → 8 fixable HIGH findings
+  (2 `golang.org/x/net`, 6 `stdlib`), 0 CRITICAL.
+- The newest syft release, `v1.58.0` (2026-12-16), compiles against a patched Go toolchain
+  that clears all 6 stdlib findings — `docker run … ghcr.io/anchore/syft:v1.58.0` → 2
+  fixable HIGH findings, both `golang.org/x/net` v0.63.0, fixed 0.64.0:
+  ```
+  golang.org/x/net  CVE-2026-97044  HIGH  fixed  v0.63.0  0.64.0
+  golang.org/x/net  CVE-2026-97047  HIGH  fixed  v0.63.0  0.64.0
+  ```
+- `curl https://raw.githubusercontent.com/anchore/syft/main/go.mod` (syft's own `main`
+  branch, checked 2026-12-17): still `golang.org/x/net v0.63.0` — upstream has not bumped
+  it anywhere yet, so no syft build, released or not, currently clears the gate.
+- `GO-2026-7051` (`https://api.osv.dev/v1/vulns/GO-2026-7051`, aliased by both CVEs above)
+  confirms the fix versions: `golang.org/x/net` fixed 0.64.0; `stdlib` fixed 1.26.12 / 1.27.5.
+
+Proposed change:
+1. **Bump the pin** in `services/twin/Dockerfile` to `v1.58.0` (clears the 6 stdlib
+   findings outright; keeps the same digest-pin pattern already in the file):
+   ```diff
+   -# The same pattern the builder stage uses for uv. Resolved 2026-12-16:
+   -#   docker manifest inspect ghcr.io/anchore/syft:v1.57.2
+   -#     → sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a
+   -#     (identical to `:latest`, so v1.57.2 is the current release)
+   -#   image config Entrypoint → ["/syft"], which is where the binary lives.
+   -COPY --from=ghcr.io/anchore/syft:v1.57.2@sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a /syft /usr/local/bin/syft
+   +# The same pattern the builder stage uses for uv. Resolved 2026-12-17 (PROP-015):
+   +#   docker buildx imagetools inspect ghcr.io/anchore/syft:v1.58.0
+   +#     → sha256:1be4f32a53fdf0e20751603b88a26853044648089a017cc5cad7f5778a9fda03
+   +#   v1.58.0 clears the 6 Go-stdlib CVEs v1.57.2 carried; the remaining
+   +#   golang.org/x/net CVE-2026-97044/97047 are upstream-unfixed as of this bump
+   +#   (see `.trivyignore`, time-boxed to 2027-01-01 — logs/PROPOSALS.md PROP-015).
+   +COPY --from=ghcr.io/anchore/syft:v1.58.0@sha256:1be4f32a53fdf0e20751603b88a26853044648089a017cc5cad7f5778a9fda03 /syft /usr/local/bin/syft
+   ```
+2. **New file** `services/twin/.trivyignore` — only the two named CVEs, each with its own
+   `exp:` and a comment pointing at this proposal and the investigation log. No blanket or
+   severity-wide ignore:
+   ```
+   # Time-boxed per PROP-015 (logs/PROPOSALS.md) — golang.org/x/net in the pinned syft
+   # v1.58.0 binary is fixed upstream in x/net v0.64.0, but syft has not bumped it yet
+   # (checked on syft's `main` branch 2026-12-17). Re-check before this date; if syft
+   # still hasn't bumped x/net, renew only after confirming no newer fix exists.
+   # Investigation: logs/work/2026-12-17_CHORE-syft-bump.md
+   CVE-2026-97044 exp:2027-01-01
+   CVE-2026-97047 exp:2027-01-01
+   ```
+3. **`images.yml` diff** (frozen workflow — this step needs separate written approval even
+   after the PROP as a whole is approved, per RULEBOOK §3b). The `trivyignores` input on
+   `aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25` (confirmed in the
+   action's own `action.yaml` at that pinned SHA: "comma-separated list of relative paths
+   within the repository to one or more `.trivyignore` files") is how the action picks the
+   file up — it is matrix-scoped, so only the `twin` leg gets it:
+   ```diff
+        - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+          with:
+            scan-type: image
+            image-ref: sudarshan/${{ matrix.service }}:${{ github.sha }}
+            severity: CRITICAL,HIGH
+            format: table
+   +       # Time-boxed per PROP-015: the pinned syft binary in the twin image carries
+   +       # two golang.org/x/net CVEs syft hasn't bumped past yet. Scoped to the twin
+   +       # leg only — every other service gets no ignore file and still fails on any
+   +       # fixable CRITICAL/HIGH. Review by 2027-01-01 (services/twin/.trivyignore).
+   +       trivyignores: ${{ matrix.service == 'twin' && 'services/twin/.trivyignore' || '' }}
+            ignore-unfixed: "true"
+            exit-code: "1"
+   ```
+
+4. **`docs/ROADMAP.md` reminder** (also frozen, also needs its own approval) — one new
+   unchecked line under Phase 1, so it surfaces in the normal `/start-task` reading before
+   2027-01-01 rather than relying on anyone remembering a date in a Dockerfile comment:
+   ```diff
+    - [ ] P1-11 Measure real funnel rates on your sample repos; …
+   +- [ ] P1-11b Before 2027-01-01: re-check for a syft release with `golang.org/x/net`
+   +  ≥ 0.64.0; if one exists, bump the pin and delete both entries in
+   +  `services/twin/.trivyignore` (and the `trivyignores` line in `images.yml` if no
+   +  other service has since added one) (PROP-015).
+   ```
+
+Files / docs affected:
+`services/twin/Dockerfile` (pin + digest), `services/twin/.trivyignore` (new),
+`.github/workflows/images.yml` (frozen — separate approval), `docs/ROADMAP.md` (frozen —
+separate approval).
+
+Impact on other parts:
+None behavioural — `syft`'s output format and CLI are unchanged between v1.57.2 and
+v1.58.0 (checked against the already-recorded SBOM fixtures' assumptions in
+`logs/work/2026-12-16_P1-7b.md`; no cataloger or location-property change is listed in
+v1.58.0's release notes). The `trivyignores` input is scoped to the `twin` matrix leg by
+a `matrix.service == 'twin'` condition, so no other service's scan gains an ignore file by
+accident.
+
+How it would be tested:
+- `make check` (existing `tests/services/twin/test_image.py` or equivalent still green —
+  no application code changes, only the base layer `COPY` source).
+- Re-run `docker build --no-cache` on the twin image (ASK first, per RULEBOOK §3b) and
+  Trivy with CI's exact flags plus `--ignorefile services/twin/.trivyignore`: expect 0
+  fixable CRITICAL/HIGH.
+- `tests/test_workflows.py` (already asserts the matrix service list and pinned action
+  SHAs) extended with one case: the `twin` leg's step carries `trivyignores:
+  services/twin/.trivyignore` and no other leg's step carries a `trivyignores` key at all.
+- A new test on `.trivyignore` itself: both lines parse as `exp:2027-01-01`, and the file
+  contains exactly two entries (guards against a later edit turning this into a blanket or
+  severity-wide ignore without a reviewer noticing).
+
+Rudra's answer: approved — all four parts exactly as written (2026-12-17).
