@@ -12,9 +12,11 @@ to the repo's own `logs/edits.jsonl` while the suite runs.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import subprocess
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -685,6 +687,146 @@ def test_a_bare_secret_argument_is_a_known_gap(tmp_path: Path) -> None:
     )
 
 
+# --------------------------------------------------------------------------------------
+# PROP-017 — the Python/JSON/YAML shapes `uv run python -c "…"` puts on a command line
+#
+# `logs/commands.jsonl` line 1781 carried a value Gitleaks flagged as `generic-api-key`:
+# a dict entry inside a `uv run python -c "…"` snippet, whose key string ended in the
+# letters `api` and whose value was a 36-char high-entropy identifier. Every shape the
+# hook masked until then was a *shell* shape, and the hook's keyword list was narrower
+# than the one the scan that gates the push actually uses.
+# --------------------------------------------------------------------------------------
+
+
+def identifier(label: str) -> str:
+    """A 36-char opaque identifier, built at run time, in the shape that leaked.
+
+    Same reason as `fake_secret`: a UUID-shaped literal next to a key named `…api` is
+    precisely the finding under test, so the source file must not contain one.
+    """
+    digest = fake_secret(f"identifier-{label}")
+    return "-".join(
+        [
+            digest[:8],
+            digest[8:12],
+            digest[12:16],
+            digest[16:20],
+            digest[20:24] + "abcdef",
+        ]
+    )
+
+
+def test_f0_7_a_quoted_colon_assignment_is_masked(tmp_path: Path) -> None:
+    """The PROP-017 regression case: `'<name ending in a keyword>': '<value>'`.
+
+    The key name survives — the journal still says which repo was being queried — and
+    only the value goes.
+    """
+    value = identifier("dict-entry")
+    logged = logged_command(
+        "uv run python -c \"\nrepo_ids = {\n  'fastapi': '" + value + "',\n}\n\"",
+        tmp_path,
+    )
+    assert value not in logged
+    assert "'fastapi': ***," in logged
+
+
+@pytest.mark.parametrize(
+    ("template", "expected"),
+    [
+        ('API_KEY = "<value>"', "API_KEY = ***"),
+        ("API_KEY = <value>", "API_KEY = ***"),
+        ('"api_key": "<value>"', '"api_key": ***'),
+        ("api_key: <value>", "api_key: ***"),
+        ("'secret': '<value>'", "'secret': ***"),
+        ("ANTHROPIC_API_KEY  =  <value>", "ANTHROPIC_API_KEY  =  ***"),
+    ],
+)
+def test_f0_7_a_spaced_or_colon_assignment_is_masked(
+    template: str, expected: str, tmp_path: Path
+) -> None:
+    """Python, JSON and YAML all separate a name from its value differently from sh.
+
+    The old rule needed `=` touching an unquoted name, so every one of these leaked.
+    """
+    value = fake_secret("separator")
+    logged = logged_command(template.replace("<value>", value), tmp_path)
+    assert value not in logged
+    assert logged == expected
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["access", "api", "auth", "credential", "creds", "passwd", "secret", "token"],
+)
+@pytest.mark.parametrize("separator", ["=", " = ", ": "])
+def test_f0_7_the_gate_s_keyword_vocabulary_is_masked(
+    name: str, separator: str, tmp_path: Path
+) -> None:
+    """Every keyword Gitleaks' `generic-api-key` rule looks for, in every separator.
+
+    Read from the rule itself on 2026-12-18 (`logs/work/2026-12-18_CHORE-log-masking.md`
+    §3): a name the gate treats as secret-ish and the hook does not is a leak waiting
+    for the right punctuation.
+    """
+    value = fake_secret("vocabulary")
+    logged = logged_command(f"MY_{name}_VALUE{separator}{value} ./run", tmp_path)
+    assert value not in logged
+
+
+def test_f0_7_author_is_not_masked(tmp_path: Path) -> None:
+    """`auth` is a keyword; `author` is not (PROP-017 amendment 1).
+
+    Requiring a non-letter after `auth` keeps `git log --author=<name>` readable, which
+    is a journal line that answers "who asked for this", while `auth`, `auth_token` and
+    `authorization` still mask.
+    """
+    assert logged_command("git log --author=Rudra --oneline -5", tmp_path) == (
+        "git log --author=Rudra --oneline -5"
+    )
+
+
+@pytest.mark.parametrize("name", ["auth", "auth_value", "authorization", "AUTH-HEADER"])
+def test_f0_7_the_auth_keyword_still_masks(name: str, tmp_path: Path) -> None:
+    """The other half of amendment 1: the exception is `author`, not `auth`."""
+    value = fake_secret("auth-name")
+    assert value not in logged_command(f"{name}={value} ./run", tmp_path)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "curl -s https://api.github.com/repos/psf/requests",
+        "pg_isready -h localhost:5432",
+        "gh api /rate_limit --jq .rate",
+        "uv run python -c 'from sudarshan_common.db import connect'",
+        "git log --author=Rudra --format=%H",
+    ],
+)
+def test_f0_7_hosts_ports_and_paths_survive_the_new_separators(
+    command: str, tmp_path: Path
+) -> None:
+    """A colon is a separator in YAML and a port in a URL; over-masking gutted nothing
+    before PROP-017 and must not start now (RULEBOOK §5: the journal says what ran)."""
+    assert logged_command(command, tmp_path) == command
+
+
+def test_f0_7_a_colon_rule_does_not_eat_a_uri_host(tmp_path: Path) -> None:
+    """`x-access-token:<token>@github.com/o/r.git` is both shapes at once.
+
+    `x-access-token` matches the widened name vocabulary and is followed by a colon, so
+    a careless colon rule masks the value *and* the host and path behind it. The bare
+    value stops at `@`, leaving the URI rule's output intact.
+    """
+    token = fake_secret("clone-token-prop-017")
+    url = uri_carrying(
+        scheme="https", user="x-access-token", password=token, host="github.com/o/r.git"
+    )
+    logged = logged_command(f"git clone {url} /tmp/r", tmp_path)
+    assert token not in logged
+    assert logged == "git clone https://x-access-token:***@github.com/o/r.git /tmp/r"
+
+
 def test_masking_does_not_touch_the_edits_journal(tmp_path: Path) -> None:
     """Edits record a path, not a command; the masking must not corrupt one."""
     edited = tmp_path / "services" / "shield" / "secret_keys.py"
@@ -693,34 +835,70 @@ def test_masking_does_not_touch_the_edits_journal(tmp_path: Path) -> None:
     assert records[0]["file"] == "services/shield/secret_keys.py"
 
 
-def test_the_repos_own_command_journal_carries_no_unmasked_secret() -> None:
-    """The committed journals, checked the way Gitleaks would.
+# Gitleaks' own `generic-api-key` rule, read from
+# https://raw.githubusercontent.com/gitleaks/gitleaks/master/config/gitleaks.toml on
+# 2026-12-18 (release v8.30.1) and transcribed here, minus the trailing boundary group
+# so the value can be inspected on its own. The gate decides what counts as a leak, so
+# the journal guard asks the gate's question, not the hook's.
+GITLEAKS_GENERIC_API_KEY = re.compile(
+    r"(?i)[\w.-]{0,50}?"
+    r"(?:access|auth|(?-i:[Aa]pi|API)|credential|creds|key|passw(?:or)?d|secret|token)"
+    r"(?:[ \t\w.-]{0,20})[\s'\"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'\"\s=]{0,5}"
+    r"([\w.=-]{10,150}|[a-z0-9][a-z0-9+/]{11,}={0,3})"
+)
+GITLEAKS_ENTROPY_FLOOR = 3.5
+# An all-caps identifier is a *name*, not a credential: `SECRET_KEY_ENV_VAR =
+# "SUDARSHAN_S3_SECRET_KEY"` is the entropy-3.59 `generic-api-key` hit P1-1 took, and
+# three of those lines are already committed (`commands.jsonl` 464, 467, 506). Skipping
+# the shape rather than the line numbers keeps the guard honest about new lines while
+# accepting that a credential spelled in upper snake case would slip past *this test* —
+# the hook still masks it by name, which is the actual control.
+ENV_VAR_NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")
 
-    This is the test that would have caught the P1-1 leak at `make check` time, before
-    the commit rather than after it.
+
+def shannon_entropy(value: str) -> float:
+    """Gitleaks' entropy measure: Shannon entropy over the matched value, base 2."""
+    counts = Counter(value)
+    length = len(value)
+    return -sum(
+        (count / length) * math.log2(count / length) for count in counts.values()
+    )
+
+
+def test_the_repos_own_command_journal_carries_no_unmasked_secret() -> None:
+    """The committed journals, checked with the gate's own rule (PROP-017 amendment 3).
+
+    This is the test that would have caught the P1-1 leak at `make check` time, and the
+    one that would have caught `commands.jsonl` line 1781 before the push instead of
+    after it: it now asks what Gitleaks asks — keyword, separator, 10–150 word
+    characters, entropy over 3.5 — rather than only the shapes the hook happens to mask.
+
+    The failure message carries the line number, the keyword context and the value's
+    *length* only. A guard that prints the secret it found hands the next reader a copy
+    of it, and the assertion text lands in CI logs.
     """
-    name_pattern = (
-        r"[A-Za-z0-9_-]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL)[A-Za-z0-9_-]*"
-    )
-    pattern = re.compile(
-        # Both shapes the hook masks, each with "not already ***" on the value.
-        r"\b" + name_pattern + r"=(?!\*\*\*)(\"[^\"]*\"|'[^']*'|[^\s\"'\\,}]+)"
-        r"|--" + name_pattern + r"\s+(?!\*\*\*|-)(\"[^\"]*\"|'[^']*'|[^\s\"'\\,}]+)",
-        re.IGNORECASE,
-    )
     for name in ("commands.jsonl", "edits.jsonl"):
         path = REPO_ROOT / "logs" / name
         if not path.exists():
             continue
-        offenders = [
-            (number, match.group(0))
-            for number, line in enumerate(
-                path.read_text(encoding="utf-8").splitlines(), start=1
-            )
-            for match in [pattern.search(line)]
-            if match
-        ]
-        assert not offenders, f"logs/{name} has unmasked assignments: {offenders[:3]}"
+        offenders: list[str] = []
+        for number, line in enumerate(
+            path.read_text(encoding="utf-8").splitlines(), start=1
+        ):
+            for match in GITLEAKS_GENERIC_API_KEY.finditer(line):
+                value = match.group(1)
+                if value.strip("*") == "" or ENV_VAR_NAME.match(value):
+                    continue
+                if shannon_entropy(value) < GITLEAKS_ENTROPY_FLOOR:
+                    continue
+                context = match.group(0)[: match.start(1) - match.start(0)]
+                offenders.append(
+                    f"line {number}: after {context[-24:]!r} "
+                    f"a {len(value)}-char value (not shown)"
+                )
+        assert not offenders, (
+            f"logs/{name} would fail Gitleaks' generic-api-key rule: {offenders[:3]}"
+        )
 
 
 # --------------------------------------------------------------------------------------
