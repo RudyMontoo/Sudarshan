@@ -1167,3 +1167,43 @@ How it would be tested:
   severity-wide ignore without a reviewer noticing).
 
 Rudra's answer: approved — all four parts exactly as written (2026-12-17).
+
+---
+
+## PROP-016 · Where does FI-4 get a vulnerable symbol name from? (stub, no solution proposed)
+Status: draft / stub — raised for Rudra's prioritisation, not ready for a design decision
+Raised: 2026-12-18 by session 317e02b7-4806-4c97-9fd7-3d4143f949d8 during P1-11
+
+Problem:
+P1-11's real-pipeline measurement found `ASSUMED_REACHABLE` (ADR-006, 15%) cannot be
+measured honestly from OSV alone on this sample: `subject.symbols` was empty for **all
+342** in-range pairs measured, so `reachability_of`
+(`services/filters/src/sudarshan_filters/reachability.py`) returns on its first branch
+("the advisory names no symbol") and never reaches the call-site-matching branch —
+every pair is `unknown` regardless of whether the repo's code actually calls the
+vulnerable function. 64 of those 342 pairs **do** have a matching `call_site` row for
+their package, so the *repo* side of FI-4 is working and the gap is entirely on the
+*advisory* side: there is nothing to check the call sites against.
+
+Evidence (exact SQL and counts): `logs/work/2026-12-17_P1-11.md` **§15**, specifically
+§15.3 (the 342-pair base query), §15.4 (`0/342` pairs with any `subject.symbols` entry;
+`64/342` with a matching `call_site` row, narrowed exactly as `matching.py::_site_matches`
+does) and §15.5 (reachability by value and reason: `unknown` × "no symbols named in
+advisory" = 342, `proven` = 0, `not_reachable` = 0). Reproduce with
+`tests/_measure_p1_11.py`.
+- `services/sensor_mesh/src/sudarshan_sensor_mesh/collectors/osv.py` maps OSV's schema
+  into `PackageSubject.symbols` — **UNKNOWN** (not checked this session) whether OSV's
+  `affected[].ecosystem_specific` or any sibling field ever carries symbol data for a
+  real advisory, or whether GHSA's schema does and OSV's simply does not.
+- Cost consequence, recorded in ADR-006's P1-11 note: with reachability permanently
+  `unknown`, nearly every serious pair routes to `judge`, which is why Option C/D's
+  measured figures ($238k / $119k per 1M) are an upper bound rather than an estimate.
+
+Not proposed here: no collector change, no new source, no FI-4 change, no schema or
+topic change. This stub only names the gap so Rudra can decide whether it deserves a
+real PROP at all — e.g. a different source for symbol data, accepting that
+`ASSUMED_REACHABLE` stays assumed indefinitely and saying so in ADR-006, or something
+else — before any design work starts. **Phase 1's gate is blocked on this having a
+decision** (`docs/ROADMAP.md` Phase 1 gate).
+
+Rudra's answer: pending

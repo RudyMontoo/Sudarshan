@@ -483,3 +483,32 @@ def test_p1_9d_the_schema_is_applied_by_a_one_shot_before_either_twin_starts() -
         assert str(waits.get("condition")) == "service_completed_successfully", (
             f"`{name}` must not start before the tables exist"
         )
+
+
+# ------------------------------------------------------------ P1-11 · sensor-mesh's
+# missing Postgres/object-store wiring, found by running a real backfill in compose.
+
+
+def test_p1_11_sensor_mesh_can_reach_postgres() -> None:
+    """Same gap P1-9d fixed for twin: `db.py`'s laptop default host is `localhost`,
+    which inside a container is the container, so the backfill CLI (SM-13) could never
+    reach `collector_cursor`/`raw_seen` here."""
+    from sudarshan_common.db import postgres_is_configured
+
+    environment = dict(environment_items(compose_services()["sensor-mesh"]))
+    assert environment.get("SUDARSHAN_POSTGRES_HOST") == "postgres"
+    assert "${" in environment.get("POSTGRES_PASSWORD", "")
+    assert postgres_is_configured(environment)
+
+
+def test_p1_11_sensor_mesh_s3_credentials_are_required_not_defaulted() -> None:
+    """Same requirement P1-9d put on twin-worker: SM-1's raw-payload storage needs the
+    object store, and these two names carry no `:-<dev default>` (GitGuardian reason in
+    `test_p1_9d_the_worker_s3_credentials_are_required_not_defaulted`)."""
+    from sudarshan_common.blobstore import ACCESS_KEY_ENV_VAR, SECRET_KEY_ENV_VAR
+
+    environment = dict(environment_items(compose_services()["sensor-mesh"]))
+    for key in (ACCESS_KEY_ENV_VAR, SECRET_KEY_ENV_VAR):
+        value = environment[key]
+        assert value.startswith("${OBJECTSTORE_") and ":?" in value
+        assert ":-" not in value

@@ -15,3 +15,6 @@ __pycache__/
 secrets/
 *.pem
 *.key
+
+# Scratch output for detached one-off measurement runs (P1-11) — never committed
+logs/tmp/
