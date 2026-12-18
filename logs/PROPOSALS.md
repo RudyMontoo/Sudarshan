@@ -1207,3 +1207,161 @@ else — before any design work starts. **Phase 1's gate is blocked on this havi
 decision** (`docs/ROADMAP.md` Phase 1 gate).
 
 Rudra's answer: pending
+
+---
+
+## PROP-017 · The command journal's masking and the Gitleaks gate disagree about what a secret name looks like
+Status: **approved with three amendments** 2026-12-18, applied the same day
+Raised: 2026-12-18 by session bf48d148-f0e2-4f12-9964-0e6ce0b07d2b during CHORE-log-masking
+
+Problem:
+A credential-shaped value reached `logs/commands.jsonl` line 1781 and was caught by
+Gitleaks (`generic-api-key`) before the push; Rudra replaced the line by hand with
+`{"redacted":"line removed, credential-like value"}`. `scripts/log_tool_use.sh` is supposed
+to make that impossible (RULEBOOK §3c, F0-7), and its 20 masking tests were green.
+
+Root cause — two structural gaps, not one bad line (full investigation, with the shape
+described and never quoted: `logs/work/2026-12-18_CHORE-log-masking.md` §5):
+
+1. **Vocabulary.** `SECRET_WORD` is `KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL`. The
+   rule that actually gates the push also treats `api`, `auth`, `access` and `creds` as
+   secret-ish keywords. The hook cannot mask a name it does not consider secret-ish, so
+   the masker is strictly weaker than the gate — and the gate is the one with teeth.
+2. **Separator.** All three masked shapes are *shell* shapes (`NAME=v`, `--flag v`,
+   `scheme://u:p@h`): `ASSIGNMENT` requires an unquoted name with `=` touching it. The
+   leaked line was a **Python mapping entry** inside `uv run python -c "…"` — quote,
+   colon, space, quoted value. `NAME = v` (Python spacing) is missed for the same reason.
+
+The leaked value was a `repo.id` UUID from the local dev database, in a dict whose key is a
+project name ending in the letters `api`; 36 chars, entropy ≈ 3.85. Sibling journal lines
+carry the same kind of UUID as a bare `%s` parameter and were not flagged — **position, not
+content, decided it**, which is exactly the situation masking exists for. Masking rather
+than an ignore entry, because the next value in that position will not be a UUID.
+
+Evidence:
+- `logs/work/2026-12-18_CHORE-log-masking.md` §5.1 (the removed line is in no reachable or
+  dangling blob), §5.2 (the one `Bash` call in the 14:21:27–14:21:47 window, from session
+  `317e02b7-…` during P1-11, shape only), §5.3 (both gaps), §5.4 (blast radius).
+- A structural scan of the committed journals (names and lengths only) finds the gap-2 shape
+  already present and benign at `commands.jsonl` lines 464, 467 (×3) and 506 —
+  `…_ENV_VAR = "<env var name>"`, entropy 3.59/3.82 — the same entropy-3.59
+  `generic-api-key` class `tests/_support.py::fake_secret`'s docstring records from P1-1.
+- **UNKNOWN (not verified this session):** the upstream `generic-api-key` regex, keyword
+  list and entropy floor. The investigation used a reconstruction of them; it reproduces the
+  shape and the recorded 3.59 entropy figure, but reading Gitleaks' default config needs
+  internet or Docker (ASK). Verifying it before this lands is worth one approval.
+
+Proposed change — one widened vocabulary and one widened separator in `mask()`
+(`scripts/log_tool_use.sh:37-61`), nothing else:
+
+```diff
+-SECRET_WORD = r"(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL)"
++# Deliberately the same keyword list Gitleaks' generic rule uses. The masker and the
++# scanner have to agree on what a secret *name* looks like: anything the gate treats as
++# secret-ish and the hook does not is a leak waiting for the right punctuation
++# (PROP-017, 2026-12-18).
++SECRET_WORD = (
++    r"(?:ACCESS|API|AUTH|CREDENTIAL|CREDS|KEY|PASSWORD|PASSWD|SECRET|TOKEN)"
++)
+ SECRET_NAME = r"[A-Za-z0-9_-]*" + SECRET_WORD + r"[A-Za-z0-9_-]*"
+ QUOTED = r"\"[^\"]*\"|\x27[^\x27]*\x27"
+
+-# NAME=value, including the --name=value form. The value may be empty (NAME=).
++# NAME=value (including --name=value), NAME = value, and "name": value. The optional
++# quote before the separator is what makes a Python/JSON mapping key match; `uv run
++# python -c "…"` puts a second language on the command line, where assignment is spaced
++# and mapping is a colon, and the shell-shaped rule saw neither. No filler is allowed
++# between the name and the separator, which is what keeps `https://api.github.com/x`
++# and `host:5432` readable. The value may be empty (NAME=).
+ ASSIGNMENT = re.compile(
+-    r"\b(" + SECRET_NAME + r")=(?:" + QUOTED + r"|\S*)", re.IGNORECASE
++    r"\b(" + SECRET_NAME + r")([\"\x27]?\s*[:=]\s*)(?:" + QUOTED + r"|\S*)",
++    re.IGNORECASE,
+ )
+@@
+ def mask(text):
+-    text = ASSIGNMENT.sub(lambda m: m.group(1) + "=***", text)
++    text = ASSIGNMENT.sub(lambda m: m.group(1) + m.group(2) + "***", text)
+```
+
+Cost, stated plainly (the file already says over-masking is deliberate):
+- `AUTH` matches **`author`**: `git log --author=Rudra` becomes `--author=***`, and the
+  journal loses who was asked for. This is the one real loss; say no to the `AUTH` keyword
+  and I drop it, at the price of a keyword the gate still checks.
+- A mapping entry whose key merely *contains* a keyword loses its value: the very dict that
+  leaked becomes `'fastapi': ***`. Intended — that is the fix.
+- Blast radius over the 1811 committed journal lines: **6 hits in 3 lines**, all benign
+  (§5.4). Nothing else in the journal's history would have been masked.
+
+Tests (in `tests/test_hooks.py`, GO zone, values built at run time via `fake_secret()` /
+`uuid.uuid4()` so this repo still holds no credential-shaped literal):
+the quoted-colon shape that leaked · the spaced-`=` shape · each newly added keyword in both
+separators · `curl https://api.github.com/repos/x` and `host:5432` surviving untouched ·
+the P1-1 and P1-9d cases re-run so the rewrite cannot weaken them · and
+`test_the_repos_own_command_journal_carries_no_unmasked_secret`
+(`tests/test_hooks.py:696`) rewritten to scan with the **gate's** shape (keyword ·
+separator · 10–150 word chars · entropy ≥ 3.5) instead of only the shapes the hook masks,
+so the next one of these fails at `make check` instead of at the push. That test also needs
+two fixes while it is open: its assertion message interpolates `match.group(0)`, i.e. it
+would print the secret it just found (name and length are enough), and it has to tolerate
+the `{"redacted": …}` placeholder line.
+
+Files / docs affected:
+- `scripts/log_tool_use.sh` (frozen — this proposal exists for it)
+- `tests/test_hooks.py` (GO), `logs/DECISIONS_LOG.md` (one line: vocabulary aligned with the
+  gate rather than freely widened)
+- No spec, ADR, schema, topic or workflow change. F0-7's behaviour is unchanged: the hook
+  still appends to both journals and never blocks. The three already-committed benign lines
+  (464 / 467 / 506) are left as history, as with the ENCORE rename.
+
+Impact on other parts: none at runtime. `services/shield`'s CR-5 / GS-3 Gitleaks redaction
+is a separate code path (P2-6) and is not touched; if the keyword-alignment argument holds
+here, it is worth re-reading there too, but not in this task.
+
+Rudra's answer: **approved 2026-12-18 with three amendments**, all applied in
+CHORE-log-masking (`logs/work/2026-12-18_CHORE-log-masking.md`):
+
+1. **Keep `auth`, but require a non-letter after it so `author` is not masked**
+   (`auth`, `auth_*`, `authorization` yes). Implemented as
+   `AUTHORIZATION|AUTH(?![A-Za-z])` inside `SECRET_WORD`: the long form is spelled out
+   because the lookahead alone would reject it. `git log --author=Rudra` stays readable
+   — `tests/test_hooks.py::test_f0_7_author_is_not_masked`, with
+   `test_f0_7_the_auth_keyword_still_masks` holding the other half.
+2. **Verify the upstream rule, read-only, from github.com / raw.githubusercontent.com
+   only.** Done — see "Verification" below. UNKNOWN-1 is closed: the reconstruction used
+   during the investigation was correct in keyword set, separators, value class and
+   entropy floor.
+3. **Fix the journal self-scan** so it covers the new shapes and never interpolates the
+   matched text. `test_the_repos_own_command_journal_carries_no_unmasked_secret` now
+   applies the upstream regex verbatim plus the 3.5 entropy floor, and its failure
+   message prints the line number, the 24 characters of keyword context and the value's
+   *length* only.
+
+Verification (amendment 2), read 2026-12-18, read-only, no clone, no scan run:
+- `https://raw.githubusercontent.com/gitleaks/gitleaks/master/config/gitleaks.toml`
+  → `generic-api-key`: `entropy = 3.5`; keywords `access, api, auth, key, credential,
+  creds, passwd, password, secret, token`; value class
+  `[\w.=-]{10,150}|[a-z0-9][a-z0-9+/]{11,}={0,3}`; separators `= > :{1,3}= || : => ?= ,`
+  with `[ \t\w.-]{0,20}` of filler allowed between the keyword and the separator.
+- `.../cmd/generate/config/rules/generic.go` → the same list in source, with `api`
+  case-sensitive as `(?-i:[Aa]pi|API)`. This hook keeps its own match case-insensitive,
+  which is the stricter side of that difference.
+- Version read: **master as of 2026-12-18**, latest release **v8.30.1**
+  (`https://github.com/gitleaks/gitleaks/releases/latest`, 26 commits on master since).
+  Not pinned to a commit SHA — GitHub does not expose one on the raw path.
+
+**Our scan version is unpinned, and this is the caveat on the whole alignment argument.**
+`.github/workflows/secret-scan.yml` pins the *action* by SHA
+(`gitleaks/gitleaks-action@e0c47f4` = v3.0.0) but sets no `GITLEAKS_VERSION`, and that
+action is a `node24` action, not a container: per its README the variable is "a particular
+Gitleaks version … or `latest`", and unset means "a hard-coded version number" inside
+`dist/index.js`, which this session did not resolve. So the rule set we are matched
+against is whatever that pinned action embeds — not necessarily the v8.30.1 rules read
+above — and it moves only when the action SHA is bumped. If the keyword list upstream
+ever grows, this hook does not learn about it automatically; the alignment is a snapshot
+taken on 2026-12-18, not a live guarantee.
+
+Follow-up worth a decision, not raised as its own PROP: set `GITLEAKS_VERSION` explicitly
+in the workflow so the gate's rule set is pinned the way every image and action in this
+repo already is. That is a frozen-file change to `.github/workflows/secret-scan.yml` and
+is deliberately **not** included here.
