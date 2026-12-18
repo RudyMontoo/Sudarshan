@@ -284,6 +284,24 @@ services:
     image: sudarshan/sensor-mesh:dev
     ports:
       - "8001:8000"
+    # SM-13's backfill CLI needs Postgres (`collector_cursor`, `raw_seen`) and the
+    # object store (raw-report blobs) — same gap twin-worker had before P1-9d fixed it
+    # for *that* service: this block never got the equivalent wiring (found by P1-11
+    # running a real backfill against compose).
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      objectstore-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *postgres-credentials
+      SUDARSHAN_POSTGRES_HOST: postgres
+      SUDARSHAN_S3_ENDPOINT: http://objectstore:9000
+      SUDARSHAN_S3_BUCKET: sudarshan
+      SUDARSHAN_S3_ACCESS_KEY: ${OBJECTSTORE_ACCESS_KEY:?set OBJECTSTORE_ACCESS_KEY in .env}
+      SUDARSHAN_S3_SECRET_KEY: ${OBJECTSTORE_SECRET_KEY:?set OBJECTSTORE_SECRET_KEY in .env}
 
   # One-shot (P1-9d): applies `libs/sudarshan_common/src/sudarshan_common/sql/*.sql` and
   # exits 0. Nothing created the tables in compose before this, so `POST /repos` met a
