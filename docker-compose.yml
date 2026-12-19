@@ -273,6 +273,72 @@ services:
     depends_on: *langfuse-dependencies
     restart: unless-stopped
 
+  # One-shot (P1-11d, PROP-019): brings every topic the specs declare up to its declared
+  # partition count and retention, then exits 0. Nothing created topics before this, and
+  # redpanda's `auto_create_topics_enabled` is **true** with `default_topic_partitions=1`,
+  # so `events.raw` had silently appeared with 1 partition and 7-day retention where spec
+  # 01 declares 12 and 30 days — which also made SM-3's "one package's reports stay
+  # ordered in one partition" trivially true and FI-8's cross-partition reordering guard
+  # unreachable. Runs from redpanda's own image because `rpk` is already in it.
+  #
+  # Declarative, not a create script (Rudra's PROP-019 amendment 2):
+  #   * create what is missing — `--if-not-exists` exits 0 on an existing topic
+  #     (verified with `--dry`: plain `create` exits 1 with TOPIC_ALREADY_EXISTS);
+  #   * `alter-config` the retention on what exists, every run, so a hand-changed value
+  #     is corrected rather than inherited;
+  #   * only ever *increase* partitions, and `add-partitions` adds a delta rather than
+  #     setting a total, so the delta is computed from the live count;
+  #   * fail loudly otherwise. `set -e`, and no `|| true` anywhere: a broker that is
+  #     genuinely refusing must stop the stack, not be swallowed.
+  # A shrink is reported and fails: partitions cannot be removed, and silently accepting
+  # a topic with fewer partitions than the spec declares is the bug this service exists
+  # to end.
+  topics-init:
+    image: docker.redpanda.com/redpandadata/redpanda:v26.2.8
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        align() {
+          topic="$$1"; want="$$2"; retention="$$3"
+          rpk topic create "$$topic" --if-not-exists -p "$$want" \
+            -c "retention.ms=$$retention" --brokers redpanda:9092
+          # `grep -c` counts matching *lines*; `rpk ... --format json` prints the
+          # whole object on one line, so `-c` always came back 1 regardless of the
+          # real partition count (found 2026-12-19 running this for real: every
+          # topic grew to roughly double its declared size). `-o … | wc -l` counts
+          # occurrences instead.
+          have=$$(rpk topic describe "$$topic" -p --format json --brokers redpanda:9092 \
+            | grep -o '"partition":' | wc -l) || have=0
+          if [ "$$have" -lt "$$want" ]; then
+            echo "topics-init: $$topic has $$have partitions, growing to $$want"
+            rpk topic add-partitions "$$topic" --num $$(( want - have )) --brokers redpanda:9092
+          elif [ "$$have" -gt "$$want" ]; then
+            echo "topics-init: $$topic has $$have partitions, more than the declared $$want;"
+            echo "topics-init: partitions cannot be removed. Align it by hand or update the spec."
+            exit 1
+          fi
+          rpk topic alter-config "$$topic" --set "retention.ms=$$retention" --no-confirm \
+            --brokers redpanda:9092
+        }
+        # specs/01-sensor-mesh.md §Topics
+        align events.raw                12 2592000000
+        align events.canonical.critical  6 2592000000
+        align events.canonical.normal   12 2592000000
+        align events.deadletter          3 7776000000
+        align review.queue               3 7776000000
+        # specs/03-filters.md §Topics (PROP-019, approved 2026-12-18)
+        align work.bump                  6 2592000000
+        align work.judge                 6 2592000000
+        align work.notice                3 2592000000
+        align work.withdraw              3 2592000000
+        echo "topics-init: all declared topics aligned"
+    restart: "no"
+
   # ------------------------------------------------------------ Sudarshan services
   # Order and names: the part map in CLAUDE.md. Each listens on 8000 in the container
   # (P0-1) and gets one host port, 8001 … 8009.
@@ -298,10 +364,52 @@ services:
     environment:
       <<: *postgres-credentials
       SUDARSHAN_POSTGRES_HOST: postgres
+      # P1-11d: without this the backfill CLI (SM-13) publishes to `localhost:19092`,
+      # which inside a container is the container — the broker twin of the Postgres-host
+      # bug P1-11 found above. `redpanda:9092` is the internal listener compose
+      # advertises; it is a hostname, not a credential, so it is a plain value like
+      # `SUDARSHAN_POSTGRES_HOST` and unlike the two `${…:?}` keys below.
+      SUDARSHAN_BROKERS: redpanda:9092
       SUDARSHAN_S3_ENDPOINT: http://objectstore:9000
       SUDARSHAN_S3_BUCKET: sudarshan
       SUDARSHAN_S3_ACCESS_KEY: ${OBJECTSTORE_ACCESS_KEY:?set OBJECTSTORE_ACCESS_KEY in .env}
       SUDARSHAN_S3_SECRET_KEY: ${OBJECTSTORE_SECRET_KEY:?set OBJECTSTORE_SECRET_KEY in .env}
+
+  # SM-5's dedup worker as a process (P1-11d): consumes `events.raw` under the
+  # `sensor-mesh-dedup` group, publishes `events.canonical.{critical,normal}` and
+  # `review.queue`. Same image as the API with another command, so there is one image to
+  # build, scan and patch — the twin-worker pattern.
+  #
+  # No `SUDARSHAN_S3_*` here, deliberately: `DedupWorker` takes no `BlobStore`, and
+  # PROP-018 puts a dead-lettered payload **inline** rather than in the object store
+  # precisely so this container needs no object-store credential at all (least
+  # privilege, the same argument that keeps the webhook secret off `twin-worker`).
+  sensor-mesh-dedup:
+    <<: *sudarshan-service
+    build:
+      context: .
+      dockerfile: services/sensor_mesh/Dockerfile
+    image: sudarshan/sensor-mesh:dev
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      db-schema:
+        condition: service_completed_successfully
+      topics-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *postgres-credentials
+      SUDARSHAN_POSTGRES_HOST: postgres
+      SUDARSHAN_BROKERS: redpanda:9092
+    command: ["python", "-m", "sudarshan_sensor_mesh.worker_main"]
+    # One iteration is a bounded batch of messages, each a handful of Postgres
+    # round-trips — nothing like the 10-minute clone `twin-worker` has to outlive. 30 s
+    # is room for the in-flight batch to finish and commit its offsets; compose's default
+    # 10 s could SIGKILL mid-batch, which is safe (the offset is simply not committed and
+    # the batch replays) but pointlessly wasteful.
+    stop_grace_period: 30s
 
   # One-shot (P1-9d): applies `libs/sudarshan_common/src/sudarshan_common/sql/*.sql` and
   # exits 0. Nothing created the tables in compose before this, so `POST /repos` met a
@@ -408,6 +516,38 @@ services:
     image: sudarshan/filters:dev
     ports:
       - "8003:8000"
+
+  # FI-1 … FI-9 as a process (P1-11d): consumes `events.canonical.critical` (always
+  # first, ADR-004) under `filters-critical` and `events.canonical.normal` under
+  # `filters-normal`, produces `work.bump` / `work.judge` / `work.notice` /
+  # `work.withdraw`, and records every decision in `match` (FI-8).
+  #
+  # Two groups, one per lane: a single group unions its members' subscriptions and
+  # assigns partitions across the union, which loses the lane priority spec 03 requires.
+  # No object-store credential here either, for the same PROP-018 reason as the dedup
+  # worker. It reads the twin's `dependency` / `call_site` tables in SQL (FI-1) and never
+  # calls the twin service.
+  filters-worker:
+    <<: *sudarshan-service
+    build:
+      context: .
+      dockerfile: services/filters/Dockerfile
+    image: sudarshan/filters:dev
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      db-schema:
+        condition: service_completed_successfully
+      topics-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *postgres-credentials
+      SUDARSHAN_POSTGRES_HOST: postgres
+      SUDARSHAN_BROKERS: redpanda:9092
+    command: ["python", "-m", "sudarshan_filters.worker_main"]
+    stop_grace_period: 30s
 
   context:
     <<: *sudarshan-service

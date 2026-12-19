@@ -27,11 +27,22 @@ GITHUB_TOKEN_ENV_VAR = "SUDARSHAN_GITHUB_TOKEN"
 # and `SUDARSHAN_S3_*` (P1-1) precedent for a variable a part needs and no spec lists.
 # Recorded in `logs/work/2026-12-09_P1-2.md` §7 D1.
 OSV_ECOSYSTEMS_ENV_VAR = "SUDARSHAN_OSV_ECOSYSTEMS"
+# P1-11d, for the SM-5 dedup worker process. `SUDARSHAN_WORKER_HEARTBEAT_SECONDS` is
+# reused from P1-9d's twin worker rather than renamed — it means the same thing in both
+# (how stale a loop's heartbeat may get before /healthz fails), and one name per concept
+# is why `SUDARSHAN_GITHUB_TOKEN` is also shared between parts.
+DEDUP_POLL_ENV_VAR = "SUDARSHAN_DEDUP_POLL_SECONDS"
+WORKER_HEARTBEAT_ENV_VAR = "SUDARSHAN_WORKER_HEARTBEAT_SECONDS"
 
 # SM-1's v1 list. P1-2 … P1-4 implement them; until then an enabled name simply has no
 # collector registered against it.
 DEFAULT_SOURCES: tuple[str, ...] = ("osv", "ghsa", "cisa_kev")
 DEFAULT_EPSS_CRITICAL = 0.5
+# Idle poll between empty passes. 5 s matches the twin worker's own idle wait.
+DEFAULT_DEDUP_POLL_SECONDS = 5.0
+# Generous next to the poll: one `handle` is a handful of Postgres round-trips, so a
+# heartbeat older than this means the loop is wedged, not merely busy.
+DEFAULT_WORKER_HEARTBEAT_SECONDS = 120.0
 
 
 @dataclass(frozen=True)
@@ -42,6 +53,8 @@ class SensorMeshConfig:
     epss_critical: float
     github_token: str | None
     osv_ecosystems: tuple[str, ...]
+    dedup_poll_seconds: float
+    worker_heartbeat_seconds: float
     env: Mapping[str, str]
 
     @classmethod
@@ -63,6 +76,12 @@ class SensorMeshConfig:
             epss_critical=_epss_critical(environ),
             github_token=environ.get(GITHUB_TOKEN_ENV_VAR) or None,
             osv_ecosystems=_osv_ecosystems(environ),
+            dedup_poll_seconds=_positive_float(
+                environ, DEDUP_POLL_ENV_VAR, DEFAULT_DEDUP_POLL_SECONDS
+            ),
+            worker_heartbeat_seconds=_positive_float(
+                environ, WORKER_HEARTBEAT_ENV_VAR, DEFAULT_WORKER_HEARTBEAT_SECONDS
+            ),
             env=environ,
         )
 
@@ -89,6 +108,24 @@ class SensorMeshConfig:
         )
 
     __str__ = __repr__
+
+
+def _positive_float(env: Mapping[str, str], name: str, default: float) -> float:
+    """Same shape as `sudarshan_twin.config._positive_float` (P1-9d).
+
+    Zero or a negative poll is refused rather than clamped: `Event.wait(0)` in the loop
+    would busy-spin at full CPU, which is the failure the idle wait exists to prevent.
+    """
+    raw = env.get(name)
+    if raw is None or raw == "":
+        return default
+    try:
+        value = float(raw)
+    except ValueError:
+        raise ValueError(f"{name}={raw!r} is not a number") from None
+    if value <= 0:
+        raise ValueError(f"{name}={raw!r} must be greater than zero")
+    return value
 
 
 def _osv_ecosystems(environ: Mapping[str, str]) -> tuple[str, ...]:

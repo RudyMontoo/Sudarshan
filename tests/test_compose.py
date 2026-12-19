@@ -512,3 +512,135 @@ def test_p1_11_sensor_mesh_s3_credentials_are_required_not_defaulted() -> None:
         value = environment[key]
         assert value.startswith("${OBJECTSTORE_") and ":?" in value
         assert ":-" not in value
+
+
+# -------------------------------------------- P1-11d · dedup and filters as processes
+
+DEDUP_WORKER = "sensor-mesh-dedup"
+FILTERS_WORKER = "filters-worker"
+TOPICS_INIT = "topics-init"
+
+
+def test_p1_11d_the_dedup_worker_runs_the_consume_loop() -> None:
+    services = compose_services()
+    assert DEDUP_WORKER in services, (
+        "nothing consumes `events.raw` in compose without this service: SM-5's dedup "
+        "worker (P1-11d) has to run as its own container"
+    )
+    spec = services[DEDUP_WORKER]
+    assert str(spec.get("image")) == str(services["sensor-mesh"]["image"]), (
+        "the worker ships the API's image with another command, so there is one image "
+        "to patch and scan (twin-worker's pattern, P1-9d)"
+    )
+    command = " ".join(str(part) for part in spec.get("command", []))
+    assert "sudarshan_sensor_mesh.worker_main" in command
+
+
+def test_p1_11d_the_filters_worker_runs_the_consume_loop() -> None:
+    services = compose_services()
+    assert FILTERS_WORKER in services, (
+        "nothing consumes `events.canonical.*` in compose without this service: FI-1 "
+        "… FI-9 (P1-11d) have to run as their own container"
+    )
+    spec = services[FILTERS_WORKER]
+    assert str(spec.get("image")) == str(services["filters"]["image"])
+    command = " ".join(str(part) for part in spec.get("command", []))
+    assert "sudarshan_filters.worker_main" in command
+
+
+@pytest.mark.parametrize("name", [DEDUP_WORKER, FILTERS_WORKER])
+def test_p1_11d_both_workers_wait_for_postgres_redpanda_and_the_schema(
+    name: str,
+) -> None:
+    dependencies: Any = compose_services()[name].get("depends_on", {})
+    assert isinstance(dependencies, dict)
+    for required in (*REQUIRED_HEALTHY_DEPENDENCIES, "db-schema"):
+        condition = dependencies[required].get("condition")
+        expected = (
+            "service_healthy"
+            if required in REQUIRED_HEALTHY_DEPENDENCIES
+            else "service_completed_successfully"
+        )
+        assert str(condition) == expected, (
+            f"`{name}` must wait on `{required}` with condition `{expected}`"
+        )
+
+
+@pytest.mark.parametrize("name", [DEDUP_WORKER, FILTERS_WORKER])
+def test_p1_11d_both_workers_reach_the_internal_broker_listener(name: str) -> None:
+    """`SUDARSHAN_BROKERS` has no default in the library (`localhost:19092`, the
+    listener advertised *outside* the network); unset here, both workers would try to
+    reach the container they are running in — the broker twin of the Postgres-host bug
+    P1-11 found for `sensor-mesh` itself."""
+    environment = dict(environment_items(compose_services()[name]))
+    assert environment.get("SUDARSHAN_BROKERS") == "redpanda:9092"
+
+
+def test_p1_11d_sm13_backfill_can_also_reach_the_broker() -> None:
+    """The same gap, on `sensor-mesh` itself: SM-13's backfill CLI runs inside that
+    container too and needs the internal listener, not the library's laptop default."""
+    environment = dict(environment_items(compose_services()["sensor-mesh"]))
+    assert environment.get("SUDARSHAN_BROKERS") == "redpanda:9092"
+
+
+@pytest.mark.parametrize("name", [DEDUP_WORKER, FILTERS_WORKER])
+def test_p1_11d_neither_worker_publishes_a_host_port(name: str) -> None:
+    """Spec 00's host-port map (8001–8009) has no room for a tenth or eleventh port,
+    and these two have no HTTP server a human ever needs to reach directly."""
+    assert published_host_ports(compose_services()[name]) == ()
+
+
+@pytest.mark.parametrize("name", [DEDUP_WORKER, FILTERS_WORKER])
+def test_p1_11d_both_workers_get_a_stop_grace_period(name: str) -> None:
+    """Compose's default 10 s grace can SIGKILL mid-batch. Safe (the offset is simply
+    not committed and the batch replays), but pointlessly wasteful — so both declare
+    an explicit grace, shorter than `twin-worker`'s 11 m because one pass here is a
+    handful of Postgres round-trips, not a 10-minute clone."""
+    grace = str(compose_services()[name].get("stop_grace_period", ""))
+    assert grace, f"`{name}` has no `stop_grace_period`"
+    assert grace.endswith("s") and int(grace.removesuffix("s")) >= 30, grace
+
+
+@pytest.mark.parametrize("name", [DEDUP_WORKER, FILTERS_WORKER])
+def test_p1_11d_neither_worker_holds_an_object_store_credential(name: str) -> None:
+    """PROP-018 puts a dead-lettered payload inline rather than in the object store
+    specifically so neither worker needs an object-store credential at all — the same
+    least-privilege argument that keeps the webhook secret off `twin-worker`."""
+    from sudarshan_common.blobstore import ACCESS_KEY_ENV_VAR, SECRET_KEY_ENV_VAR
+
+    keys = {key for key, _ in environment_items(compose_services()[name])}
+    assert ACCESS_KEY_ENV_VAR not in keys
+    assert SECRET_KEY_ENV_VAR not in keys
+
+
+def test_p1_11d_the_topics_init_one_shot_aligns_every_spec_declared_topic() -> None:
+    """PROP-019: nothing created a topic before this, and `events.raw` was found live
+    at 1 partition / 7-day retention against spec 01's declared 12 / 30 days (task log
+    §5b) — this one-shot is what brings every topic to its declared shape."""
+    spec = compose_services()[TOPICS_INIT]
+    assert str(spec.get("restart")) == "no", "a one-shot must not be restarted"
+    entrypoint = " ".join(str(part) for part in spec.get("entrypoint", []))
+    declared = {
+        "events.raw": 12,
+        "events.canonical.critical": 6,
+        "events.canonical.normal": 12,
+        "events.deadletter": 3,
+        "review.queue": 3,
+        "work.bump": 6,
+        "work.judge": 6,
+        "work.notice": 3,
+        "work.withdraw": 3,
+    }
+    for topic, partitions in declared.items():
+        assert f"align {topic}" in entrypoint or f"align {topic} " in entrypoint, (
+            f"`{TOPICS_INIT}` never aligns {topic}"
+        )
+        assert re.search(rf"align {re.escape(topic)}\s+{partitions}\b", entrypoint), (
+            f"`{TOPICS_INIT}` does not align {topic} to its declared {partitions} "
+            "partitions"
+        )
+    for name in (DEDUP_WORKER, FILTERS_WORKER):
+        waits: Any = compose_services()[name]["depends_on"][TOPICS_INIT]
+        assert str(waits.get("condition")) == "service_completed_successfully", (
+            f"`{name}` must not start before the topics are aligned"
+        )

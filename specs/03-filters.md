@@ -8,6 +8,20 @@ Turn each canonical event into the smallest set of `(event, repo)` work items, r
 ## Interfaces
 - Consumes `events.canonical.critical` (always first) and `events.canonical.normal`.
 - Produces `work.bump` (template fix, no LLM), `work.judge` (needs the Reasoner), `work.notice` (v2/v3 non-code events: outage, ownership, regulation → straight to Delivery as an issue draft after Shield).
+
+### Topics (Redpanda) — PROP-019, approved 2026-12-18
+Partitions and retention were undeclared until P1-11d needed a process to create them; `libs/sudarshan_common/eventlog.py` refused to invent them. Keys record what the worker already produces (`str(event.event_id)`).
+
+| Topic | Key | Value | Partitions (start) | Retention |
+| --- | --- | --- | --- | --- |
+| `work.bump` | canonical id | `WorkItem` | 6 | 30 days |
+| `work.judge` | canonical id | `WorkItem` | 6 | 30 days |
+| `work.notice` | canonical id | `WorkItem` | 3 | 30 days |
+| `work.withdraw` | canonical id | `WithdrawItem` | 3 | 30 days |
+
+30 days on all four, matching `events.canonical.*`: a work item references a `CanonicalEvent`, so one that outlives its event is a dangling reference and one that dies first loses the suggestion while the event is still live. `work.bump`/`work.judge` get 6 to match the critical lane that feeds them; `work.notice` is v2/v3-only and `work.withdraw` is one message per withdrawn event, both far rarer.
+
+A message on either consumed topic that fails payload validation is dead-lettered to `events.deadletter` in the consumer shape (spec 01 §Dead-letter value, PROP-018), its offset committed so the partition advances; every other failure is retried uncommitted.
 - Stores `match(event_id, event_version, repo_id, manifests text[], installed text[], reachability text, rank real, route text, item jsonb NOT NULL, PRIMARY KEY(event_id, event_version, repo_id))`.
   `item` holds the work item exactly as published (PROP-013, approved 2026-12-15): FI-8 makes this row the record a replay is answered from, and the declared columns cannot hold `lane`, `fixed`, `bump_kind`, `call_sites[]` or FI-3's `pinned`. Re-deriving them would re-read a twin that DT-2 rewrites on every push, so the same key could republish a different item.
 
@@ -31,6 +45,7 @@ Work item payload:
 
 ## Metrics
 Funnel: `sudarshan_filter_events_in_total`, `…_index_hits_total`, `…_version_affected_total`, `…_reachable_total{reachability}`, `…_routed_total{route}`; `sudarshan_filter_latency_seconds{lane}`. These feed real rates into `sim/sim6_cost.py`.
+`sudarshan_filter_deadletter_total{reason}` (PROP-018 amendment 2, approved 2026-12-18): Filters counts its own dead-lettered messages rather than borrowing spec 01's `sudarshan_mesh_deadletter_total`, so the two parts' rates stay separable.
 
 ## Edge cases
 - Installed == `introduced` (affected); installed == `fixed` (not affected).
