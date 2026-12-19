@@ -1365,3 +1365,342 @@ Follow-up worth a decision, not raised as its own PROP: set `GITLEAKS_VERSION` e
 in the workflow so the gate's rule set is pinned the way every image and action in this
 repo already is. That is a frozen-file change to `.github/workflows/secret-scan.yml` and
 is deliberately **not** included here.
+
+---
+
+## PROP-018 · A malformed message read off a topic crash-loops the partition, and the frozen dead-letter payload cannot carry it
+Status: **approved with two amendments** 2026-12-18, applied the same day in P1-11d; **implemented and verified 2026-12-19** — a real dead-letter row produced and read back against compose's Redpanda/Postgres, see `logs/work/2026-12-18_P1-11d.md` §14
+Raised: 2026-12-18 by session fbe77a54-bb87-4709-9bb6-4636755c5f58 during P1-11d
+
+Problem:
+P1-11d gives `DedupWorker` (SM-5) and `FilterWorker` (FI-1 … FI-9) real consumer
+processes. Both then meet a case neither spec covers: a message on a topic whose bytes
+are not a valid payload.
+
+What the code does today, read this session:
+- `EventLogConsumer._decode`
+  (`libs/sudarshan_common/src/sudarshan_common/eventlog.py:266-278`) raises
+  `PayloadValidationError` for a missing or invalid payload. Nothing catches it: it
+  propagates out of `process_next` → out of `run` → into the caller.
+- The raise happens **before** `commit_message` (`eventlog.py:300-308`), so the offset is
+  not committed. With `restart: unless-stopped` the container comes back, is handed the
+  same bytes, and raises again: **one bad message stops its partition for ever** and
+  every message behind it is never processed. This is the default outcome if P1-11d adds
+  nothing.
+- `eventlog.py:12-14` says the omission is deliberate, and names the owner: "**Dead-
+  lettering.** A payload that fails validation raises. Routing it to `events.deadletter`
+  is SM-4's policy decision, made by the Sensor Mesh in P1-1."
+
+What the specs say, and the gap:
+- `specs/01-sensor-mesh.md` §Edge cases: "Malformed payload → dead-letter with reason,
+  collector continues", and §Topics declares `events.deadletter`, key `source:source_id`,
+  value `{reason, payload_uri}`, 3 partitions, 90 days.
+- P1-1 implemented exactly that **on the collector side**: `DeadLetter`
+  (`services/sensor_mesh/src/sudarshan_sensor_mesh/ingest.py:53`), `DeadLetterSink`
+  (`ingest.py:65-103`), `deadletter_key` (`keys.py:112`).
+- **No spec line covers the consumer side**, for either worker. `specs/03-filters.md` has
+  no dead-letter row at all. So doing anything here touches a frozen interface — hence
+  this proposal rather than a decision in the task log.
+
+Two concrete obstacles to simply reusing the collector path:
+1. **The frozen value `{reason, payload_uri}` requires an object-store write.**
+   `DeadLetterSink.dead_letter` calls `blobs.put_json(...)` to produce `payload_uri`.
+   Neither worker otherwise touches the object store: `DedupWorker.__init__` takes
+   `dedup, events, kev, epss, producer, reviews, epss_critical` and
+   `FilterWorker.__init__` takes `twin, producer, matches, weights` — no `BlobStore` in
+   either. Reusing it would hand both worker containers the object-store credentials for
+   this one error path alone, against least privilege (the same argument that kept
+   `SUDARSHAN_GITHUB_WEBHOOK_SECRET` off `twin-worker`). Rudra's P1-11d decision (1) asks
+   for the payload **inline and size-capped** instead, which the frozen two-field value
+   cannot hold.
+2. **The frozen key `source:source_id` is unavailable.** A payload that failed validation
+   is precisely one whose `source` and `source_id` could not be parsed. A key has to come
+   from somewhere else.
+
+Proposed change:
+
+(a) **Extend the `events.deadletter` value** (spec 01 §Topics) from `{reason,
+payload_uri}` to the following, all additions optional so every row P1-1's collector path
+writes today stays valid and no collector code changes:
+
+```
+{reason, payload_uri?, payload?, payload_bytes?, truncated?, origin?}
+```
+- `reason` — unchanged, required.
+- `payload_uri` — becomes **optional** (`str | None`). Collectors keep filling it;
+  consumers leave it unset because they write no blob.
+- `payload` — the message's bytes as text, decoded with `errors="replace"` and capped
+  (see the cap below). `None` for collector rows.
+- `payload_bytes` — the true size before the cap, so a reader can tell a 2 KiB payload
+  from a truncated 4 MiB one.
+- `truncated` — whether `payload` is shorter than `payload_bytes`.
+- `origin` — `{topic, partition, offset, consumer_group}`. This is what makes the row
+  actionable: without the offset, nobody can go back and look at the real message, which
+  is the job `payload_uri` did for collectors.
+
+(b) **Inline cap: 16 KiB of the original bytes.** Measured, not guessed — read-only `rpk`
+against compose's broker today: `max.message.bytes = 1048576` (1 MiB). 16 KiB survives
+JSON escaping with a wide margin even in the worst case (every byte escaped as `\uXXXX`
+is 6×, i.e. 96 KiB, still a tenth of the limit), so a dead-letter message can never
+itself be rejected by the broker — which would turn the error path into a second crash
+loop. 16 KiB is also enough to see the head of any JSON payload (its keys, ids and the
+point where it goes wrong), which is the diagnostic purpose.
+
+(c) **Key rule for a consumer-written row:** the message's own Kafka key when it has one
+(for `events.raw` that is `ecosystem:package`, still a useful grouping), else
+`"{topic}:{partition}:{offset}"`. Spec 01's `source:source_id` stays the rule for
+collector-written rows. Both are stated in §Topics.
+
+(d) **Behaviour in both workers:** catch `PayloadValidationError` **only** — publish the
+dead-letter row, **commit the offset**, count it, continue. Every other exception
+(psycopg, broker, a bug inside `handle`) keeps the twin-worker treatment: log the
+redacted traceback, wait, retry, never commit. Committing a real failure away would lose
+events silently, which is worse than the crash loop this proposal removes.
+
+(e) **Metric:** `sudarshan_mesh_deadletter_total{reason}` already exists in spec 01
+§Metrics and already counts by reason (`DeadLetterSink.counts`); consumer rows reuse it
+with a new reason value (`invalid_payload`), so no new metric name is needed. Filters has
+no dead-letter metric in spec 03 §Metrics — **UNKNOWN-A**: add `sudarshan_filter_
+deadletter_total{reason}` to spec 03 §Metrics, or let Filters' rows be counted under the
+mesh's metric? Neither is exported until P4-4 either way.
+
+(f) **Logging, per PROP-017's lesson:** the inline payload is untrusted text from an
+upstream feed and is never written to stdout. The log line carries reason, topic,
+partition, offset and `payload_bytes` — a length, never the bytes. The payload travels
+on the dead-letter topic only, and is never fed to a prompt (RULEBOOK §3c; it is not
+event text being reasoned about, it is a diagnostic artefact).
+
+Files / docs affected:
+- `specs/01-sensor-mesh.md` §Topics (the value row, and the key rule) — **frozen, this
+  proposal exists for it**.
+- `specs/03-filters.md` — only if UNKNOWN-A is answered "its own metric".
+- `services/sensor_mesh/src/sudarshan_sensor_mesh/ingest.py` (`DeadLetter` gains the
+  optional fields; `DeadLetterSink` unchanged in behaviour, one new method for the
+  no-blob path), the two new `worker_main.py` modules (GO).
+- No new topic, no new table, no new dependency, no schema file (`events.deadletter` has
+  no JSON schema in `libs/sudarshan_common/schemas/`, which holds only `raw_report.json`
+  and `canonical_event.json`).
+
+Impact on other parts: additive only. Nothing consumes `events.deadletter` today (no
+consumer group for it exists in the repo), so no reader can break on new optional fields.
+P1-1's collector rows are byte-identical to what they write now.
+
+How it would be tested (names carry the requirement ID, per RULEBOOK §4.1):
+- `test_sm4_a_malformed_payload_is_dead_lettered_and_the_offset_is_committed` — the
+  partition advances instead of crash-looping (the whole point).
+- `test_sm4_a_malformed_payload_over_the_cap_is_truncated_and_says_so` — `truncated` true,
+  `payload_bytes` the real size, `payload` ≤ 16 KiB.
+- `test_sm4_a_dead_letter_row_never_exceeds_the_brokers_max_message_bytes` — the escaped
+  JSON of a worst-case payload stays under 1 MiB.
+- `test_sm4_a_payload_with_no_parseable_source_still_gets_a_key` — the
+  `topic:partition:offset` fallback.
+- `test_p1_11d_a_store_failure_is_retried_not_dead_lettered` — the "only
+  `PayloadValidationError`" rule, i.e. no event is ever committed away on a Postgres
+  error.
+- `test_p1_11d_the_dead_letter_log_line_carries_a_length_not_the_payload` — PROP-017's
+  rule applied here.
+- `test_p1_1_collector_dead_letter_rows_are_unchanged` — the additive claim.
+- Fixture payloads are built at run time (`fake_secret()` / `uuid4()`), never
+  credential-shaped literals in the repo.
+
+Follow-up worth a ROADMAP line, deliberately **not** fixed here (Rudra's P1-11d decision
+5): `FilterWorker._withdrawn` (`services/filters/src/sudarshan_filters/worker.py:84`) is a
+process-local `set`, so after a restart a replayed withdrawn event re-emits one
+`work.withdraw`. FI-9's idempotence therefore does not survive a restart the way FI-8's
+does (`match` is in Postgres; this set is not). Delivery's reserve → create → done keys
+(ADR-005) absorb it today. Making it durable needs a new table, i.e. a frozen-schema
+change and its own PROP.
+
+Rudra's answer: **approved 2026-12-18 with two amendments**, both applied in P1-11d
+(`logs/work/2026-12-18_P1-11d.md`):
+
+1. **Invalid JSON *and* non-UTF-8 bytes must both count as `PayloadValidationError`, with
+   a test each; never log payload bytes.** Verified before writing any code rather than
+   assumed — `pydantic`'s `model_validate_json` raises `ValidationError` with
+   `type='json_invalid'` for `b'{not json'`, for non-UTF-8 bytes (`b'\xff\xfe\x00bad'`)
+   and for empty bytes, and `type='missing'` for well-formed JSON of the wrong shape:
+
+   ```
+   $ uv run python -c "…RawReport.model_validate_json(payload)…"
+   invalid json           -> ValidationError json_invalid
+   non-utf8               -> ValidationError json_invalid
+   valid json wrong shape -> ValidationError missing
+   empty                  -> ValidationError json_invalid
+   ```
+
+   So `_decode`'s existing `except ValidationError` already covers all four and no decode
+   change was needed — but all four now have a named test so the next pydantic bump
+   cannot silently turn a non-UTF-8 payload into a `UnicodeDecodeError` that escapes as an
+   unhandled exception and restores the crash loop.
+2. **`sudarshan_filter_deadletter_total{reason}`** — UNKNOWN-A answered: Filters gets its
+   own counter in `specs/03-filters.md` §Metrics rather than borrowing spec 01's mesh
+   counter, so the two parts' dead-letter rates stay separable in Grafana.
+
+---
+
+## PROP-019 · Nothing creates topics: `events.raw` is live with 1 partition and 7-day retention, where spec 01 declares 12 and 30 days
+Status: **approved with two amendments** 2026-12-18, applied the same day in P1-11d; **implemented and verified 2026-12-19** — `topics-init` ran for real, found and fixed its own partition-counting bug, and every spec-declared topic (including `events.raw`) now sits at its declared partitions/retention, see `logs/work/2026-12-18_P1-11d.md` §14b
+Raised: 2026-12-18 by session fbe77a54-bb87-4709-9bb6-4636755c5f58 during P1-11d
+
+Problem:
+Nothing in this repo creates a topic. Searched `*.py`, `*.yml`, `Makefile`, `*.sh` for
+`rpk topic`, `AdminClient`, `NewTopic`, `create_topics`: the only hit is `rpk cluster
+health` in redpanda's own compose healthcheck. `eventlog.py:9-11` states the omission
+deliberately — "Only the five `specs/01-sensor-mesh.md` topics have partition counts and
+retention; the `work.*` and `feedback.*` rows define neither. Inventing them would guess
+at a frozen interface."
+
+This is no longer theoretical. Measured today against compose's running broker with
+read-only `rpk` (Rudra's P1-11d decision 2):
+
+```
+rpk cluster config get auto_create_topics_enabled   → true
+rpk cluster config get default_topic_partitions     → 1
+rpk cluster config get log_retention_ms             → 604800000   (7 days)
+rpk topic list                                      → _schemas 1 1
+                                                       events.raw 1 1
+rpk topic describe events.raw -c                    → retention.ms 604800000  DEFAULT_CONFIG
+rpk topic describe events.raw -p                    → LOG-START-OFFSET 3, HIGH-WATERMARK 3
+rpk group list                                      → (none)
+```
+
+So:
+- **`events.raw` already exists, auto-created, with 1 partition and 7-day retention.**
+  Spec 01 §Topics declares **12 partitions and 30 days**. Nobody chose this; the broker
+  did, the first time something produced to it.
+- Its 3 records are already gone (log-start == high-watermark == 3): written, then
+  deleted by the 7-day retention the spec did not ask for. Which run wrote them is
+  **UNKNOWN** — P0-4's real-Redpanda round-trip test is the likeliest candidate, 12 days
+  ago, which matches the trim.
+- With 1 partition, **SM-3's whole point is untestable**: "keyed by subject so one
+  package's reports stay ordered in one partition" is trivially true when there is only
+  one partition, and the partitioning that FI-8's "a v1 can genuinely arrive after a v2"
+  comment is written against never happens. A test that passes for this reason is proof
+  of nothing.
+- Auto-create also means a mistyped topic silently appears and the message vanishes into
+  it — the exact failure the `Topic` StrEnum exists to prevent at the call site, but the
+  enum cannot help a `rpk`/manual producer or a future part.
+
+Proposed change, in three parts:
+
+**(a) A one-shot `topics-init` compose service**, in the shape `objectstore-init` and
+`db-schema` already use (depends on `redpanda: service_healthy`, `restart: "no"`, exits
+0). It runs redpanda's own pinned image — `rpk` is already in it, so no new image and no
+new dependency — and creates the **five topics spec 01 §Topics declares, with exactly the
+numbers it declares**:
+
+| Topic | `-p` | `-c retention.ms` | Source |
+| --- | --- | --- | --- |
+| `events.raw` | 12 | 2592000000 (30 d) | spec 01 §Topics |
+| `events.canonical.critical` | 6 | 2592000000 (30 d) | spec 01 §Topics |
+| `events.canonical.normal` | 12 | 2592000000 (30 d) | spec 01 §Topics |
+| `events.deadletter` | 3 | 7776000000 (90 d) | spec 01 §Topics |
+| `review.queue` | 3 | 7776000000 (90 d) | spec 01 §Topics |
+
+Idempotent, so a restart is a no-op: `rpk topic create` on an existing topic reports
+`TOPIC_ALREADY_EXISTS`. **UNKNOWN-B:** its exact exit code in this `rpk` version is not
+verified yet — I will confirm it read-only before relying on it, and if it exits non-zero
+the service filters that one condition explicitly rather than swallowing all errors (a
+`|| true` here would hide a broker that is genuinely refusing).
+
+**(b) `events.raw` needs more than a create — it already exists at 1 partition.**
+`rpk topic create` will not change it. Two ways, and this one needs Rudra's choice,
+because one is destructive:
+- `rpk topic add-partitions events.raw --num 11` — non-destructive, but changes the
+  key→partition mapping, so per-key ordering is broken for data already in the log. The
+  log is **empty right now** (log-start == high-watermark), so today this costs nothing.
+  ← my recommendation, and it should be done before the new workers first run.
+- `rpk topic delete events.raw` then recreate at 12 — clean, and **destructive**; it is
+  also a `delete`, which RULEBOOK §3b puts behind an explicit ask. Harmless only while
+  the topic is empty.
+Either way `retention.ms` is then set explicitly with `rpk topic alter-config`, since the
+current value is `DEFAULT_CONFIG`, not a chosen one.
+
+**(c) Defaults for the `work.*` topics — proposed here, not invented in code.** Spec 03
+§Interfaces names `work.bump`, `work.judge`, `work.notice` and (FI-9) `work.withdraw` but
+has no Topics table at all, so it declares neither partitions nor retention. Proposed
+addition to `specs/03-filters.md` §Interfaces:
+
+| Topic | Key | Value | Partitions | Retention | Reasoning |
+| --- | --- | --- | --- | --- | --- |
+| `work.bump` | `event_id` | `WorkItem` | 6 | 30 d | the bulk route ADR-006 wants most traffic on; 6 matches `events.canonical.critical`, the busiest topic feeding it |
+| `work.judge` | `event_id` | `WorkItem` | 6 | 30 d | same order of volume as bump on P1-11's measured sample (97% of high/critical, though that figure is an upper bound — see ADR-006's P1-11 note) |
+| `work.notice` | `event_id` | `WorkItem` | 3 | 30 d | v2/v3 non-code events only; nothing produces to it in v1 |
+| `work.withdraw` | `event_id` | `WithdrawItem` | 3 | 30 d | one message per withdrawn event, far rarer than a match |
+
+30 days on all four because a work item references a `CanonicalEvent` whose own topic
+keeps 30 days: a work item outliving the event it points at is a dangling reference, and
+one that dies first loses the suggestion while the event is still live. The keys are what
+the code already produces (`worker.py:179` keys every work item by `str(event.event_id)`),
+so this records existing behaviour rather than changing it.
+
+**Explicitly out of scope:** `work.patch_candidate`, `work.patch_approved`, `work.tested`,
+`work.failed` (specs 05/06) and `feedback.decision` (spec 09). Those belong to parts that
+do not exist yet, and choosing their partitioning now would be the same guess this
+proposal exists to avoid. `topics-init` creates only the nine topics above; the rest keep
+auto-creating until their own part is built.
+
+**Option deliberately not proposed: turning `auto_create_topics_enabled` off.** It would
+turn a typo into a loud failure, which is what the `Topic` enum wants. But it only
+becomes safe once every topic a running part produces to is created up front, and (c)
+leaves five topics out. Worth revisiting when Phase 2 builds the Forge and Shield paths.
+
+Files / docs affected:
+- `specs/03-filters.md` §Interfaces — a new Topics table (**frozen, this proposal exists
+  for it**).
+- `docker-compose.yml` — the `topics-init` service (frozen, ASK; P1-9d's `db-schema` and
+  P0-2's `objectstore-init` are the precedent).
+- `tests/test_compose.py` (GO).
+- No code change: `eventlog.py` keeps naming topics and creating none, which stays the
+  right division once a one-shot owns creation — the same reason migrations live in
+  `db-schema` and not in a worker's boot path.
+
+Impact on other parts: every part that produces to a spec-01 topic gets the declared
+partition count instead of 1, which is the first time SM-3's per-subject ordering and
+FI-8's cross-partition reordering guard are exercised at all. No payload, no topic name
+and no consumer group changes.
+
+How it would be tested:
+- `test_p1_11d_the_spec_01_topics_are_created_with_their_declared_partitions` — the
+  compose-shape test reads the five rows out of `docker-compose.yml` and asserts them
+  against spec 01's numbers, so a drift between the spec and the service fails
+  `make check` offline.
+- `test_p1_11d_topics_init_is_a_one_shot_that_waits_for_a_healthy_broker` — `restart:
+  "no"`, `depends_on: redpanda: service_healthy`, and both new workers wait for it with
+  `service_completed_successfully`.
+- `test_p1_11d_topics_init_creates_no_topic_no_spec_declares` — the guard against this
+  service quietly becoming the place where topics get invented.
+- In compose (`make test-integration`, after a fresh rebuild): `rpk topic list` shows the
+  declared partition counts, and re-running `topics-init` exits 0 a second time.
+
+Rudra's answer: **approved 2026-12-18 with two amendments**, both applied in P1-11d
+(`logs/work/2026-12-18_P1-11d.md` §5b):
+
+1. **`events.raw`: `add-partitions` to 12 and `alter-config` the retention — NO delete.**
+   The write was granted for `events.raw` only, on the local compose broker, with the
+   before/after recorded. Done, and the before/after is in the task log:
+   1 partition / `retention.ms 604800000 DEFAULT_CONFIG` → 12 partitions /
+   `retention.ms 2592000000 DYNAMIC_TOPIC_CONFIG`, with partition 0 keeping its
+   `LOG-START-OFFSET 3, HIGH-WATERMARK 3` and the eleven new partitions empty. No data
+   existed to lose and none was deleted. (`add-partitions --num` *adds* that many rather
+   than setting a total, per its own `--help`, so 1 → 12 is `--num 11`.)
+2. **`topics-init` is declarative, not a create script:** create what is missing,
+   `alter-config` the retention on what exists, only ever *increase* partitions, and fail
+   loudly when a topic cannot be aligned. No `|| true` anywhere.
+
+   UNKNOWN-B closed read-only first, with `--dry`, exactly as asked:
+
+   ```
+   $ rpk topic create --dry --if-not-exists -p 12 events.raw
+   events.raw  OK (topic already exists)                      exit=0
+   $ rpk topic create --dry -p 12 events.raw
+   events.raw  TOPIC_ALREADY_EXISTS: Topic with this name…    exit=1
+   $ rpk topic create --dry --if-not-exists -p 6 events.canonical.critical
+   events.canonical.critical  OK                              exit=0
+   ```
+
+   So `--if-not-exists` is what makes "create missing" idempotent with a real exit code,
+   and no error has to be swallowed to get there. `alter-config` needs `--no-confirm` to
+   run unattended, and a partition count that is already at or above the declared number
+   is left alone — `add-partitions` can only add, so a *decrease* is reported as a
+   failure rather than attempted.

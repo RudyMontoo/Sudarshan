@@ -1,4 +1,5 @@
-"""FI-8 against real Postgres — `match`, `item jsonb`, and the replay path.
+"""FI-8 against real Postgres — `match`, `item jsonb`, and the replay path. Also
+P1-11d's `PostgresTwinLookup` against the real `dependency`/`call_site` tables.
 
 Marked `integration`, so `make check` never runs it (the gate stays offline). Run it
 with `make test-integration` after `docker compose up -d`. Each test skips itself with a
@@ -6,12 +7,15 @@ reason when the stack is not reachable, the same shape as
 `tests/services/sensor_mesh/test_integration.py` and `tests/services/twin/
 test_integration_db.py`.
 
-These exist because `InMemoryMatchStore` cannot fail the ways Postgres can. The unit
-tests prove the *logic* of FI-8; only this file proves that `012_match.sql` is valid
-DDL, that `ON CONFLICT (event_id, event_version, repo_id)` names a constraint that
-actually exists, that a `jsonb` column really does return the payload it was given, and
-that `max(event_version)` over no rows is handled rather than crashing — the last being
-a bug no in-memory dict can reproduce, because Python has no NULL.
+These exist because `InMemoryMatchStore` and `StaticTwin` cannot fail the ways Postgres
+can. The unit tests prove the *logic* of FI-1 … FI-9; only this file proves that
+`012_match.sql` is valid DDL, that `ON CONFLICT (event_id, event_version, repo_id)`
+names a constraint that actually exists, that a `jsonb` column really does return the
+payload it was given, that `max(event_version)` over no rows is handled rather than
+crashing, and — for `PostgresTwinLookup` — that `dependency_by_package` and
+`call_site_by_package` are real indexes and that the one nullable column of the nine
+(`purl`) round-trips the way `Dependency.purl: str` needs it to. None of that is a bug
+an in-memory dict or a `StaticTwin` stub can reproduce.
 """
 
 from __future__ import annotations
@@ -23,7 +27,7 @@ from uuid import uuid4
 
 import pytest
 from sudarshan_common.db import apply_schema, connect, postgres_dsn
-from sudarshan_filters.stores import MatchRow, PostgresMatchStore
+from sudarshan_filters.stores import MatchRow, PostgresMatchStore, PostgresTwinLookup
 
 pytestmark = pytest.mark.integration
 
@@ -351,3 +355,168 @@ def test_the_rank_column_is_real_so_it_round_trips_as_a_float(
     stored = store.live_for(event_id)
     assert stored is not None
     assert stored.rank == pytest.approx(0.9312, abs=1e-6)
+
+
+# -------------------------------------------------------------- PostgresTwinLookup
+
+
+@pytest.fixture
+def repo_id(conn: Any) -> Iterator[uuid.UUID]:
+    """One throwaway `repo` row. `ON DELETE CASCADE` takes its dependency/call_site
+    rows with it, so the fixture only has to clean up the one table it inserted into."""
+    new_id = uuid4()
+    conn.execute(
+        "INSERT INTO repo (id, url, default_branch) VALUES (%s, %s, 'main')",
+        (new_id, f"https://github.com/o/{new_id}"),
+    )
+    conn.commit()
+    try:
+        yield new_id
+    finally:
+        conn.execute("DELETE FROM repo WHERE id = %s", (new_id,))
+        conn.commit()
+
+
+@pytest.fixture
+def lookup(conn: Any) -> PostgresTwinLookup:
+    return PostgresTwinLookup(conn)
+
+
+def insert_dependency(
+    conn: Any,
+    *,
+    repo_id: uuid.UUID,
+    ecosystem: str = "pypi",
+    package: str = "pyyaml",
+    version: str = "5.3",
+    manifest_path: str = "requirements.txt",
+    direct: bool = True,
+    scope: str = "runtime",
+    purl: str | None = None,
+    pinned: bool = True,
+    vendored: bool = False,
+) -> None:
+    conn.execute(
+        "INSERT INTO dependency (repo_id, ecosystem, package, version, manifest_path, "
+        "direct, scope, purl, pinned, vendored) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        (
+            repo_id,
+            ecosystem,
+            package,
+            version,
+            manifest_path,
+            direct,
+            scope,
+            purl,
+            pinned,
+            vendored,
+        ),
+    )
+    conn.commit()
+
+
+def insert_call_site(
+    conn: Any,
+    *,
+    repo_id: uuid.UUID,
+    package: str = "yaml",
+    symbol: str = "yaml.load",
+    file: str = "app/loader.py",
+    line: int = 12,
+) -> None:
+    conn.execute(
+        "INSERT INTO call_site (repo_id, package, symbol, file, line) "
+        "VALUES (%s, %s, %s, %s, %s)",
+        (repo_id, package, symbol, file, line),
+    )
+    conn.commit()
+
+
+def test_fi1_repos_for_package_uses_the_inverted_index_on_real_rows(
+    conn: Any, lookup: PostgresTwinLookup, repo_id: uuid.UUID
+) -> None:
+    """ADR-002 / DT-6: the `dependency_by_package` index exists and answers the query
+    `PostgresTwinLookup.repos_for_package` runs against it."""
+    insert_dependency(conn, repo_id=repo_id, ecosystem="pypi", package="pyyaml")
+
+    found = lookup.repos_for_package("pypi", "pyyaml")
+
+    assert repo_id in found
+    assert lookup.repos_for_package("pypi", "nonexistent-package") == []
+
+
+def test_fi1_two_manifests_naming_the_same_package_is_one_repo_not_two(
+    conn: Any, lookup: PostgresTwinLookup, repo_id: uuid.UUID
+) -> None:
+    """`dependency`'s primary key includes `manifest_path`, so two rows for one repo
+    must still collapse to one entry — the `DISTINCT` in `repos_for_package`."""
+    insert_dependency(
+        conn, repo_id=repo_id, package="pyyaml", manifest_path="requirements.txt"
+    )
+    insert_dependency(
+        conn, repo_id=repo_id, package="pyyaml", manifest_path="requirements-dev.txt"
+    )
+
+    found = lookup.repos_for_package("pypi", "pyyaml")
+
+    assert found.count(repo_id) == 1
+
+
+def test_fi3_an_unpinned_row_round_trips_its_pinned_flag(
+    conn: Any, lookup: PostgresTwinLookup, repo_id: uuid.UUID
+) -> None:
+    """FI-3's "possibly affected" branch reads `pinned`; it must come back exactly as
+    written, not defaulted back to `True` by the SQL."""
+    insert_dependency(conn, repo_id=repo_id, package="pyyaml", pinned=False)
+
+    (dependency,) = lookup.dependencies_for(repo_id)
+
+    assert dependency.pinned is False
+
+
+def test_fi3_a_null_purl_round_trips_as_empty_string_not_none(
+    conn: Any, lookup: PostgresTwinLookup, repo_id: uuid.UUID
+) -> None:
+    """`purl` is the one nullable column of the nine; `Dependency.purl` is `str`, so a
+    NULL row must come back `""`, not raise a validation error."""
+    insert_dependency(conn, repo_id=repo_id, package="pyyaml", purl=None)
+
+    (dependency,) = lookup.dependencies_for(repo_id)
+
+    assert dependency.purl == ""
+
+
+def test_fi3_a_vendored_dependency_round_trips(
+    conn: Any, lookup: PostgresTwinLookup, repo_id: uuid.UUID
+) -> None:
+    insert_dependency(conn, repo_id=repo_id, package="pyyaml", vendored=True)
+
+    (dependency,) = lookup.dependencies_for(repo_id)
+
+    assert dependency.vendored is True
+
+
+def test_fi3_a_repo_with_no_dependencies_gets_an_empty_list_not_an_error(
+    lookup: PostgresTwinLookup, repo_id: uuid.UUID
+) -> None:
+    assert lookup.dependencies_for(repo_id) == []
+
+
+def test_fi4_call_sites_for_filters_by_package(
+    conn: Any, lookup: PostgresTwinLookup, repo_id: uuid.UUID
+) -> None:
+    """`call_site_by_package`'s index: filtered by `(repo_id, package)`, and a call
+    site for a *different* package must not leak into the result."""
+    insert_call_site(conn, repo_id=repo_id, package="yaml", symbol="yaml.load")
+    insert_call_site(conn, repo_id=repo_id, package="requests", symbol="requests.get")
+
+    found = lookup.call_sites_for(repo_id, "yaml")
+
+    assert [call_site.symbol for call_site in found] == ["yaml.load"]
+
+
+def test_fi4_a_repo_with_no_call_sites_gets_an_empty_list_not_an_error(
+    lookup: PostgresTwinLookup, repo_id: uuid.UUID
+) -> None:
+    assert lookup.call_sites_for(repo_id, "yaml") == []

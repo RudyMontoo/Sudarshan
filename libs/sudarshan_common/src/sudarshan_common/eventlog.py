@@ -93,7 +93,23 @@ class PayloadValidationError(EventLogError):
 
     Raised rather than swallowed: a malformed payload is either a producer bug or a
     tampered message, and both must be visible. SM-4 decides what to do with it.
+
+    Covers four distinct failures, all of which `pydantic.ValidationError` reports and
+    none of which may escape as a different exception type (verified in P1-11d, not
+    assumed): malformed JSON (`json_invalid`), **non-UTF-8 bytes** (`json_invalid` too —
+    pydantic decodes and parses in one step), empty bytes, and well-formed JSON of the
+    wrong shape (`missing`). If a future pydantic let non-UTF-8 bytes raise
+    `UnicodeDecodeError` instead, it would escape the handler below and restore the
+    crash loop PROP-018 removes, so each of the four has its own test.
+
+    `payload` carries the offending bytes so the dead-letter row can hold them inline
+    (PROP-018). It is deliberately **not** put in `str(exc)`: the message text reaches
+    logs, and untrusted upstream bytes never do.
     """
+
+    def __init__(self, message: str, *, payload: bytes | None = None) -> None:
+        super().__init__(message)
+        self.payload = payload
 
 
 # --------------------------------------------------------------------------- Protocols
@@ -128,6 +144,13 @@ class ConsumerLike[MessageT: MessageLike](Protocol):
     def poll(self, timeout: float = -1) -> MessageT | None: ...
     def commit_message(self, message: MessageT) -> None: ...
     def close(self) -> None: ...
+
+
+# The concrete message type `ConfluentConsumer.poll` hands back, under a name a part can
+# import from here. A part that builds a real consumer has to *name* that type to
+# annotate it (`MessageT` is invariant, so `MessageLike` will not substitute), and
+# `confluent-kafka` is a dependency of this library, not of `sudarshan-filters`.
+type ConfluentMessage = Message
 
 
 class ProcessedKeyStore(Protocol):
@@ -218,12 +241,19 @@ class EventLogProducer[ModelT: BaseModel]:
 class Outcome(StrEnum):
     handled = "handled"
     skipped = "skipped"
+    dead_lettered = "dead_lettered"
 
 
 @dataclass
 class RunStats:
     handled: int = 0
     skipped: int = 0
+    dead_lettered: int = 0
+
+    @property
+    def total(self) -> int:
+        """Messages consumed, however they ended. `max_messages` counts these."""
+        return self.handled + self.skipped + self.dead_lettered
 
 
 class EventLogConsumer[ModelT: BaseModel, MessageT: MessageLike]:
@@ -267,17 +297,24 @@ class EventLogConsumer[ModelT: BaseModel, MessageT: MessageLike]:
         payload = message.value()
         if payload is None:
             raise PayloadValidationError(
-                f"{message.topic()} offset {message.offset()} has no value"
+                f"{message.topic()} offset {message.offset()} has no value",
+                payload=b"",
             )
         try:
             return self._model.model_validate_json(payload)
         except ValidationError as exc:
             raise PayloadValidationError(
                 f"{message.topic()} offset {message.offset()} "
-                f"is not a valid {self._model.__name__}"
+                f"is not a valid {self._model.__name__}",
+                payload=payload,
             ) from exc
 
-    def process_next(self, handler: Callable[[ModelT], None]) -> Outcome | None:
+    def process_next(
+        self,
+        handler: Callable[[ModelT], None],
+        *,
+        on_invalid: Callable[[MessageT, PayloadValidationError], None] | None = None,
+    ) -> Outcome | None:
         """Handle one message. Returns `None` when there is nothing to read.
 
         Order matters: handle, then mark, then commit.
@@ -289,12 +326,29 @@ class EventLogConsumer[ModelT: BaseModel, MessageT: MessageLike]:
           true, so the handler does not run again. This only holds once `store` is
           durable; `InMemoryProcessedKeyStore` loses every mark when the process exits,
           so after a restart with that store the message is handled again.
+
+        `on_invalid` is PROP-018's dead-letter hook, and **only** covers
+        `PayloadValidationError`. Given one, an unreadable message is handed to it and
+        its offset is then committed, so the partition advances instead of replaying the
+        same bytes for ever. Without one the error propagates, which is what every
+        caller before P1-11d relies on — the default is unchanged on purpose.
+
+        Nothing else is caught here. A store, broker or handler failure must leave the
+        offset uncommitted and be retried: committing one away would drop real events,
+        which is strictly worse than the crash loop this hook removes.
         """
         message = self._consumer.poll(self._timeout)
         if message is None:
             return None
 
-        value = self._decode(message)
+        try:
+            value = self._decode(message)
+        except PayloadValidationError as exc:
+            if on_invalid is None:
+                raise
+            on_invalid(message, exc)
+            self._consumer.commit_message(message)
+            return Outcome.dead_lettered
         key = self._key_of(value)
 
         if self._store.seen(self._group, key):
@@ -312,15 +366,18 @@ class EventLogConsumer[ModelT: BaseModel, MessageT: MessageLike]:
         handler: Callable[[ModelT], None],
         *,
         max_messages: int | None = None,
+        on_invalid: Callable[[MessageT, PayloadValidationError], None] | None = None,
     ) -> RunStats:
         """Drain what is available, or at most `max_messages`."""
         stats = RunStats()
-        while max_messages is None or stats.handled + stats.skipped < max_messages:
-            outcome = self.process_next(handler)
+        while max_messages is None or stats.total < max_messages:
+            outcome = self.process_next(handler, on_invalid=on_invalid)
             if outcome is None:
                 break
             if outcome is Outcome.handled:
                 stats.handled += 1
+            elif outcome is Outcome.dead_lettered:
+                stats.dead_lettered += 1
             else:
                 stats.skipped += 1
         return stats

@@ -26,6 +26,9 @@ from uuid import UUID
 
 from sudarshan_common.db import SchemaConnection
 
+from sudarshan_filters.reachability import CallSite
+from sudarshan_filters.rows import Dependency
+
 
 @dataclass(frozen=True)
 class MatchRow:
@@ -173,3 +176,75 @@ class PostgresMatchStore:
         if not found or found[0][0] is None:
             return None
         return int(found[0][0])
+
+
+class PostgresTwinLookup:
+    """FI-1's index reads, over the twin's own tables (P1-11d).
+
+    Filters reads `dependency` and `call_site` **directly in SQL** and does not import
+    `sudarshan_twin`: the two are separate services that talk through the database and
+    the event log, never by direct call (`rows.py`'s docstring, `docs/ARCHITECTURE.md`
+    §Services). That boundary is why `tests/_measure_p1_11.py`'s `_TwinLookupFromDb`
+    could not simply be promoted out of `tests/` — it imports the twin's stores, which a
+    one-off measurement script may do and a shipped service may not.
+
+    Columns are exactly those declared in `sudarshan_common/sql/007_dependency.sql` and
+    `009_call_site.sql`, read from those files rather than remembered.
+    """
+
+    DEPENDENCY_COLUMNS = (
+        "ecosystem, package, version, manifest_path, direct, scope, purl, "
+        "pinned, vendored"
+    )
+
+    def __init__(self, conn: SchemaConnection) -> None:
+        self._conn = conn
+
+    def repos_for_package(self, ecosystem: str, package: str) -> list[UUID]:
+        """ADR-002 / DT-6: one index scan on `dependency_by_package`, not a repo walk.
+
+        `DISTINCT` because `dependency`'s primary key includes `manifest_path`, so a
+        repo that lists the same package in two manifests has two rows and would
+        otherwise be returned twice — and FI-7 wants one work item per `(event, repo)`.
+        """
+        found = self._conn.execute(
+            "SELECT DISTINCT repo_id FROM dependency "
+            "WHERE ecosystem = %s AND package = %s",
+            (ecosystem, package),
+        ).fetchall()
+        return [row[0] for row in found]
+
+    def dependencies_for(self, repo_id: UUID) -> list[Dependency]:
+        found = self._conn.execute(
+            f"SELECT {self.DEPENDENCY_COLUMNS} FROM dependency WHERE repo_id = %s",
+            (repo_id,),
+        ).fetchall()
+        return [
+            Dependency(
+                ecosystem=row[0],
+                package=row[1],
+                version=row[2],
+                manifest_path=row[3],
+                direct=row[4],
+                scope=row[5],
+                # `purl` is the one nullable column of the nine (`007_dependency.sql`
+                # declares it bare `text`), and `Dependency.purl` is `str`. An empty
+                # string rather than `None` keeps FI-2's matching unchanged — nothing
+                # compares purls — without widening the frozen row type.
+                purl=row[6] or "",
+                pinned=row[7],
+                vendored=row[8],
+            )
+            for row in found
+        ]
+
+    def call_sites_for(self, repo_id: UUID, package: str) -> list[CallSite]:
+        found = self._conn.execute(
+            "SELECT package, symbol, file, line FROM call_site "
+            "WHERE repo_id = %s AND package = %s",
+            (repo_id, package),
+        ).fetchall()
+        return [
+            CallSite(package=row[0], symbol=row[1], file=row[2], line=row[3])
+            for row in found
+        ]

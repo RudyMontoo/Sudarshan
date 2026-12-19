@@ -28,13 +28,31 @@ class Collector(Protocol):
 - `Cursor` is an opaque per-source JSON object, and `cursor_after` is how a collector names its new position — the runner cannot infer one, because the v1 sources disagree about what "since" means (OSV a modified-since timestamp, GHSA an `updated_at` watermark — a `Link` `rel="next"` cursor still pages through one poll's own result set, but is never the persisted cursor, PROP-007 — CISA KEV a `catalogVersion`). PROP-005, approved 2026-12-09.
 - Raw payload stored in object storage at `raw/{source}/{yyyy}/{mm}/{dd}/{source_id}.json`; `RawReport.raw_uri` points to it.
 
+### Dead-letter value (PROP-018, approved 2026-12-18)
+`events.deadletter` has two writers, and only the collector side can fill the original two fields.
+- **Collectors** (SM-4, spec §Edge cases "malformed payload → dead-letter with reason, collector continues") write `{reason, payload_uri}` exactly as before: the payload goes to the `raw/…` layout above and `payload_uri` points at it. Key: `source:source_id`.
+- **Consumers** (the SM-5 dedup worker and the Filters worker, P1-11d) write the payload **inline and capped** instead: they hold no object-store credentials, and a message whose bytes failed validation has no parseable `source`/`source_id` to key on. Key: the message's own Kafka key when it has one, else `topic:partition:offset`.
+
+| Field | Type | Written by |
+| --- | --- | --- |
+| `reason` | `str` | both |
+| `payload_uri` | `str \| None` | collectors (the blob); `None` from a consumer |
+| `payload` | `str \| None` | consumers: the message bytes decoded with `errors="replace"`, capped at 16 KiB of the original bytes |
+| `payload_bytes` | `int \| None` | consumers: the true size **before** the cap |
+| `truncated` | `bool` | consumers: whether `payload` is shorter than `payload_bytes` |
+| `origin` | `{topic, partition, offset, consumer_group} \| None` | consumers: where to find the real message |
+
+The cap is 16 KiB because the broker's `max.message.bytes` is 1 MiB: even if every byte escaped as `\uXXXX` (6×), a dead-letter row stays a tenth of the limit, so the error path can never itself be rejected and become a second crash loop.
+
+Only a payload-validation failure is dead-lettered. A store, broker or handler failure is retried and its offset is **not** committed — committing a real failure away would lose events silently. The inline payload is untrusted upstream text: it is never written to a log line (the log carries `payload_bytes`, a length) and never enters a prompt.
+
 ### Topics (Redpanda)
 | Topic | Key | Value | Partitions (start) | Retention |
 | --- | --- | --- | --- | --- |
 | `events.raw` | `ecosystem:package` (or `domain:x`, `vendor:x`, `reg:x`) | `RawReport` JSON | 12 | 30 days |
 | `events.canonical.critical` | canonical id | `CanonicalEvent` | 6 | 30 days |
 | `events.canonical.normal` | canonical id | `CanonicalEvent` | 12 | 30 days |
-| `events.deadletter` | source:source_id | `{reason, payload_uri}` | 3 | 90 days |
+| `events.deadletter` | source:source_id (collector) · the message's own key, else `topic:partition:offset` (consumer) | `{reason, payload_uri?, payload?, payload_bytes?, truncated?, origin?}` | 3 | 90 days |
 | `review.queue` | id | `{kind, reason, refs}` | 3 | 90 days |
 
 ### Tables

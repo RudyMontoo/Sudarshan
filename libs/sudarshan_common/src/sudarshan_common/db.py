@@ -26,12 +26,15 @@ built with `uv sync --no-editable`, which copies only the venv — still has the
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
+
+logger = logging.getLogger(__name__)
 
 POSTGRES_DSN_ENV_VAR = "SUDARSHAN_POSTGRES_DSN"
 
@@ -129,6 +132,31 @@ def connect(dsn: str | None = None) -> Any:
     import psycopg
 
     return psycopg.connect(dsn if dsn is not None else postgres_dsn())
+
+
+def postgres_is_reachable() -> bool:
+    """One short-lived probe for a `/readyz` route. False rather than raising.
+
+    P1-11d moved this here from `sudarshan_twin.app`, where P1-9d first wrote it: the
+    dedup and Filters workers need the same probe and cannot import another service's
+    package. `services/twin/app.py` keeps its own copy for now — switching it over is a
+    one-line change in a part outside P1-11d's scope.
+    """
+    if not postgres_is_configured():
+        return True  # nothing configured to probe; same meaning as the twin's copy
+    try:
+        connection = connect()
+    except Exception:
+        logger.warning("readiness: could not connect to Postgres", exc_info=True)
+        return False
+    try:
+        connection.execute("SELECT 1")
+        return True
+    except Exception:
+        logger.warning("readiness: Postgres rejected SELECT 1", exc_info=True)
+        return False
+    finally:
+        connection.close()
 
 
 def schema_files(directory: Path = SCHEMA_DIR) -> list[SchemaFile]:

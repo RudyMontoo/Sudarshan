@@ -21,8 +21,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
 
-from pydantic import BaseModel
 from sudarshan_common.blobstore import BlobStore
+from sudarshan_common.deadletter import DeadLetter as _DeadLetter
 from sudarshan_common.eventlog import EventLogProducer, Topic
 from sudarshan_common.models import RawReport
 from sudarshan_shield.input_flags import flag_instructions
@@ -51,11 +51,12 @@ class Outcome(StrEnum):
     malformed_batch = "malformed_batch"
 
 
-class DeadLetter(BaseModel):
-    """`events.deadletter` value: `{reason, payload_uri}` (spec 01 §Topics)."""
-
-    reason: str
-    payload_uri: str
+# `DeadLetter` moved to `sudarshan_common.deadletter` in P1-11d (PROP-018): the Filters
+# worker writes this topic too and cannot import the Sensor Mesh. Re-exported under its
+# original name so every collector call site and import in this package is unchanged,
+# and the collector path still writes exactly `{reason, payload_uri}` — the new
+# fields are optional and only a consumer fills them.
+DeadLetter = _DeadLetter
 
 
 def _utcnow() -> datetime:
