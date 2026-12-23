@@ -933,11 +933,13 @@ def test_f0_7_session_start_surfaces_recent_tasks_and_open_proposals() -> None:
     # rather than a task that will eventually scroll out of the window.
     # Was `P1-3` until P1-7b, then `P1-8` until CHORE-syft-bump pushed it out, then
     # `P1-10` until PROP-015's own CHANGELOG line pushed it out in turn, then `P1-9d`
-    # until PROP-016-measure's own CHANGELOG line pushed it out in turn. "2218 pairs"
-    # (not a bare task id — "P1-11" recurs across several entries in this window, so
-    # it can't tell "is the window still here" from "did it shift") is unique to the
-    # 2026-12-18 "P1-11 (in progress, rerun)" entry, currently 5th from the top.
-    assert "2218 pairs" in result.stdout
+    # until PROP-016-measure's own CHANGELOG line pushed it out in turn, then
+    # "2218 pairs" until PROP-016-decide's own CHANGELOG line pushed it out in turn.
+    # "P1-11 (closed PARTIAL)" (not a bare task id — "P1-11" recurs across several
+    # entries in this window, so it can't tell "is the window still here" from "did it
+    # shift") is unique to the 2026-12-18 "P1-11 (closed PARTIAL)" entry, currently 5th
+    # from the top.
+    assert "P1-11 (closed PARTIAL)" in result.stdout
     assert "Open proposals waiting for Rudra:" in result.stdout
     # An *open* proposal, because that is what this half of the hook promises. The id
     # here was `PROP-003` until P1-6, which only ever passed because a CHANGELOG entry
