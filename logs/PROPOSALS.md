@@ -1170,8 +1170,9 @@ Rudra's answer: approved — all four parts exactly as written (2026-12-17).
 
 ---
 
-## PROP-016 · Where does FI-4 get a vulnerable symbol name from? (stub, no solution proposed)
-Status: draft / stub — raised for Rudra's prioritisation, not ready for a design decision
+## PROP-016 · Where does FI-4 get a vulnerable symbol name from?
+Status: **decided 2026-12-23** — reachability stays unknown/unmeasured for now; the
+funnel prioritises on deterministic signals instead (see Rudra's answer below)
 Raised: 2026-12-18 by session 317e02b7-4806-4c97-9fd7-3d4143f949d8 during P1-11
 
 Problem:
@@ -1206,7 +1207,56 @@ real PROP at all — e.g. a different source for symbol data, accepting that
 else — before any design work starts. **Phase 1's gate is blocked on this having a
 decision** (`docs/ROADMAP.md` Phase 1 gate).
 
-Rudra's answer: pending
+Measurement done, decision not yet made (2026-12-20): `tests/_measure_prop016.py`
+(`logs/work/2026-12-20_PROP-016-measure.md`) measured whether an advisory's own
+fix-commit/fix-PR diff can supply the symbol name OSV's `affected[].symbols` never
+carries, on the same 342-pair sample. Fed into `reachability_of` as-is: 2/342 (0.58%)
+would move to `proven`, 152/342 (44.4%) to `not_reachable`, 188/342 (55.0%) stay
+`unknown`. That measurement is evidence for this decision, not the decision itself —
+see below for what was and was not adopted from it.
+
+Rudra's answer: **approved, decided 2026-12-23** — five points, none of which change
+FI-4, `reachability.py`, a schema or a topic in this session:
+
+1. **Never derive `not_reachable` from a fix-diff's silence.** The measurement's
+   152/342 (44.4%) "would move to `not_reachable`" result is **not adopted**. Absence
+   is not evidence: a fix-commit diff that never mentions the vulnerable function's name
+   only shows that diff's own hunks didn't touch it under that name — it says nothing
+   about whether the repo reaches that function through a public API whose internal
+   helper the fix touched but the advisory never named. Internal helpers are reached via
+   public callers, not named directly in fix diffs, and a hunk-name match cannot see
+   that call chain. `reachability_of` keeps its existing contract: `not_reachable` comes
+   only from a real call-site check against a named symbol, never from a diff's silence.
+2. **Fix-diff symbols may only supply positive evidence (`proven`), and that evidence is
+   deferred.** The only direction a fix-diff symbol is allowed to move a verdict, if
+   this is ever built, is to `proven` — measured at 2/342 pairs, 0.58%. That yield does
+   not justify building and operating a `api.osv.dev` → GitHub-diff →
+   tree-sitter-definition-walk pipeline (a new network dependency, non-GitHub-host
+   misses, JS arrow-function undercounting) for roughly 2 pairs per 342. Deferred, not
+   rejected: revisit if a cheaper symbol source appears, or the yield differs on a
+   larger or non-OSV sample.
+3. **Reachability stays unknown for now; the funnel prioritises around it instead of
+   resolving it.** `ASSUMED_REACHABLE` (ADR-006, 15%) is not replaced by a measured
+   value this round. The funnel's priority order instead moves to signals that are
+   deterministic and already measurable: dependency scope (direct vs. transitive),
+   whether the vulnerable package is directly imported, advisory severity, CISA KEV
+   presence (`kev_entry`, PROP-008) and EPSS score (`CanonicalEvent.epss`, PROP-010).
+   The Impact Reasoner runs only on the **top-ranked slice** these deterministic
+   signals produce — not on every pair that resolves `unknown` on reachability, which is
+   what was driving the P1-11 upper-bound cost figures. Re-measurement of the funnel
+   under this routing is P1-13 (`docs/ROADMAP.md`).
+4. **True call-graph reachability is a later project**, not a Phase 1 task — resolving
+   whether a repo's code actually reaches the vulnerable function, across module
+   boundaries, needs its own spec and ADR work and is not scheduled.
+5. **ADR-006's reachability assumption (15%) stays exactly as written**, now marked
+   explicitly **unmeasured** rather than partially measured — see the ADR-006 note
+   added this session.
+
+Files / docs affected: `docs/DECISIONS.md` ADR-006 (note added), `docs/ROADMAP.md`
+(Phase 1 gate sentence now says PROP-016 is decided; new task P1-13 re-measures the
+funnel with the deterministic filters plus KEV/EPSS; a low-priority follow-up records
+the JS arrow-function gap found in the measurement). No code, schema or topic change —
+FI-4 and `reachability.py` are untouched by this decision.
 
 ---
 
