@@ -1754,3 +1754,646 @@ Rudra's answer: **approved 2026-12-18 with two amendments**, both applied in P1-
    run unattended, and a partition count that is already at or above the declared number
    is left alone — `add-partitions` can only add, so a *decrease* is reported as a
    failure rather than attempted.
+
+---
+
+## PROP-020 · EO-1 needs MLflow on Postgres with object-store artifacts; compose runs SQLite on a local volume
+Status: open
+Raised: 2026-12-23 by session 76b22def-3ca3-4a1e-9639-869008a58367 during P2-PROPS
+
+Problem:
+`specs/07-eval-ops.md` EO-1 requires "MLflow tracking server for **eval runs and the
+prompt registry** (compose locally, Helm in cluster, **Postgres backend,
+object-storage artifacts**)". Compose runs neither:
+
+```yaml
+      - --backend-store-uri=sqlite:////mlflow/mlflow.db
+      - --default-artifact-root=/mlflow/artifacts
+```
+
+This is not an oversight — `docker-compose.yml:145-148` states the reason in-line and
+names the owner:
+
+> SQLite + a named volume, not Postgres + S3: this image ships neither `psycopg2` nor
+> `boto3` (verified — see the P0-2 task log), and F0-3 only asks for MLflow in compose.
+> EO-1's Postgres backend and object-store artifacts arrive with **P2-1**, which can add
+> the two drivers in a thin image of its own.
+
+P2-1 is the task that has to honour EO-1, so this is the moment that deferral comes due.
+Three consequences, all of which matter from P2-2 on:
+
+1. **The prompt registry and every eval run would live in a SQLite file on a container
+   volume.** EO-6 (prompts versioned in MLflow), EO-7 (the CI eval gate compares against
+   "the last release"), EO-8 (`@prod` alias) and EO-9 (`make prompt-rollback`) all read
+   and write that store. A registry that is a single file in one container is not
+   something a CI job on another machine can consult.
+2. **Artifacts have nowhere shared to go.** EO-4's scorers and EO-12's nightly full eval
+   produce artifacts; `--default-artifact-root=/mlflow/artifacts` puts them inside the
+   container's own volume, while EO-1 asks for the object store that already runs
+   (`objectstore`, and `objectstore-init` already creates the `sudarshan` bucket).
+3. **The database already exists and is unused.** `deploy/postgres/init/01-extensions.sql`
+   runs `CREATE DATABASE mlflow;` on first boot. Nothing has ever connected to it.
+
+Evidence (test, metric, doc link):
+- `specs/07-eval-ops.md` EO-1 — the requirement, naming both halves.
+- `docker-compose.yml:143-161` — the SQLite/volume configuration and the comment above
+  deferring the fix to P2-1.
+- `deploy/postgres/init/01-extensions.sql` — `CREATE DATABASE mlflow;`, created F0-3,
+  never used.
+- `docker-compose.yml:100-139` — `objectstore` (RustFS, PROP-001) and `objectstore-init`,
+  which already creates the `sudarshan` and `langfuse` buckets; the S3 endpoint EO-1 wants
+  is already running and already bootstrapped.
+- `tests/test_compose.py:36` (`mlflow` in `CORE_INFRA_SERVICES`) and `:327`
+  (`"mlflow": "mlflow-data"`) — the existing shape this change would alter.
+- **UNKNOWN (not verified this session, deliberately):** the exact driver package names
+  and versions — `psycopg2-binary` vs `psycopg[binary]`, which `boto3` version, and
+  whether MLflow v3.8.1 pins a driver range. Checking that needs Context7 or a network
+  read, which this drafting task's scope excludes. The diffs below therefore show the
+  *shape* with the version fields marked, and resolving them is the first step of the
+  implementing task (RULEBOOK §4.2).
+
+Proposed change (one of, Rudra picks):
+
+**Option 1 — a thin image that adds the two drivers to the pinned upstream image
+(recommended).** A new `deploy/mlflow/Dockerfile`, built by compose, keeping the
+digest-pinned upstream image as its base and adding only the drivers:
+
+```dockerfile
+# deploy/mlflow/Dockerfile  (new file)
+# syntax=docker/dockerfile:1
+# EO-1 asks for a Postgres backend and object-store artifacts. The upstream image ships
+# neither driver (verified in P0-2, recorded in docker-compose.yml). This adds exactly
+# those two and nothing else, on top of the same pinned upstream tag compose already uses.
+FROM ghcr.io/mlflow/mlflow:v3.8.1@sha256:<UNKNOWN — resolve with `docker buildx imagetools inspect` in the implementing task>
+
+# Pins deliberately left as <UNKNOWN> here: PROP-020 is a draft, and RULEBOOK §4.2 wants
+# every third-party version checked against the source, not written from memory.
+RUN pip install --no-cache-dir \
+      "psycopg2-binary==<UNKNOWN>" \
+      "boto3==<UNKNOWN>"
+```
+
+and the compose change:
+
+```diff
+   mlflow:
+-    image: ghcr.io/mlflow/mlflow:v3.8.1
+-    # SQLite + a named volume, not Postgres + S3: this image ships neither `psycopg2` nor
+-    # `boto3` (verified — see the P0-2 task log), and F0-3 only asks for MLflow in compose.
+-    # EO-1's Postgres backend and object-store artifacts arrive with P2-1, which can add
+-    # the two drivers in a thin image of its own.
++    # EO-1 (PROP-020): Postgres backend + object-store artifacts. The thin image adds the
++    # two drivers the upstream image does not ship; the base tag is unchanged.
++    build:
++      context: ./deploy/mlflow
++    image: sudarshan/mlflow:dev
++    depends_on:
++      postgres:
++        condition: service_healthy
++      objectstore-init:
++        condition: service_completed_successfully
+     command:
+       - mlflow
+       - server
+       - --host=0.0.0.0
+       - --port=5000
+-      - --backend-store-uri=sqlite:////mlflow/mlflow.db
+-      - --default-artifact-root=/mlflow/artifacts
++      - --backend-store-uri=postgresql://<credentials-as-in-docker-compose.yml>@postgres:5432/mlflow
++      - --default-artifact-root=s3://sudarshan/mlflow
++    environment:
++      MLFLOW_S3_ENDPOINT_URL: http://objectstore:9000
++      AWS_ACCESS_KEY_ID: ${OBJECTSTORE_ACCESS_KEY:-sudarshandev}
++      AWS_SECRET_ACCESS_KEY: ${OBJECTSTORE_SECRET_KEY:-sudarshandevsecret}
+     ports:
+       - "5000:5000"
+-    volumes:
+-      - mlflow-data:/mlflow
+     restart: unless-stopped
+```
+
+(and `mlflow-data` is then dropped from the top-level `volumes:` block, because nothing
+mounts it any more — see "what could fail silently" below, this is the part with a
+consequence.)
+
+**Option 2 — keep the upstream image, install the drivers at container start.** An
+`entrypoint` that runs `pip install` before `mlflow server`. Rejected as the
+recommendation: it needs network on every boot, it defeats the digest pinning
+`.claude/rules/k8s.md` and `docs/THREAT_MODEL.md` ask for, and it makes start-up fail in
+a way that looks like an MLflow problem.
+
+**Option 3 — Postgres backend now, object-store artifacts later.** Only `psycopg2` is
+needed for the half that EO-6/7/8/9 actually depend on; artifacts could stay on the
+volume. Smaller change, but it leaves EO-1 half-met with no task owning the rest, which
+is exactly how this item got to P2-1 in the first place.
+
+**Option 4 — do nothing in P2-1; record SQLite as the local-dev choice and amend EO-1.**
+Honest, cheapest, and the only option that needs a spec edit rather than a compose edit.
+Worth stating because EO-1's own words are "compose locally, **Helm in cluster**" — if
+the Postgres/S3 requirement is really about the cluster, SQLite locally may have been
+intended all along. Rudra is the only one who can say which reading is right.
+
+Recommendation: **option 1**. It is the shape the compose comment itself proposed
+("a thin image of its own"), it reuses infrastructure that is already running and already
+bootstrapped, it keeps the digest pin, and it is the only option that leaves EO-1 fully
+met locally.
+
+Files / docs affected:
+- `deploy/mlflow/Dockerfile` — **new** (and a new `deploy/mlflow/` directory).
+- `docker-compose.yml` — the `mlflow` service block, and the `mlflow-data` entry in the
+  top-level `volumes:` block. **Frozen** (RULEBOOK §3b).
+- `tests/test_compose.py` — **two existing assertions change**:
+  `test_f0_3_stateful_services_keep_their_data_in_named_volumes` (`:321-337`) asserts
+  `mlflow` mounts `mlflow-data`; that stops being true and the mapping must be removed
+  from `expected_volume`. A new assertion should replace it, pinning the Postgres backend
+  and the `s3://` artifact root, so EO-1 cannot silently regress to SQLite.
+- `.github/workflows/images.yml` — **UNKNOWN whether a built image must join the Trivy
+  matrix.** The nine service images are scanned there; a tenth locally-built image is a
+  new case that workflow does not currently cover. Frozen; worth Rudra's explicit call.
+- No spec, ADR, topic, schema or model change under option 1 — EO-1's text already
+  describes the target state; this makes compose match the spec, not the other way round
+  (the PROP-005/006/007 precedent, inverted).
+
+Impact on other parts:
+Nothing at runtime in Phase 1. No Sudarshan service reads MLflow today —
+`libs/sudarshan_common/tracing.py` ships the `off` backend only and refuses `langfuse`/
+`langsmith`, naming P2-1. The change is felt entirely by Phase 2 tasks: P2-2 (golden set),
+P2-3 (baseline), P2-11 (CI eval gate + prompt registry) and P2-12 (replay) all read and
+write this store, and EO-9's `make prompt-rollback` depends on the alias living somewhere
+durable.
+
+What could fail silently:
+- **The failure mode this whole proposal exists to prevent:** a P2-1 session starts the
+  MLflow container, sees it healthy, and reports EO-1 done — while runs persist to a
+  SQLite file nobody treats as a database of record. Nothing currently asserts the backend
+  URI, so there is no test to go red.
+- **Dropping `mlflow-data` has a real consequence, not a cosmetic one:** any eval run or
+  registered prompt already written to the existing volume stays there and becomes
+  invisible to the new Postgres-backed server. At the time of writing that is believed to
+  be nothing (no code has ever connected to MLflow), but the implementing task must
+  **check, not assume** — and `test_f0_3_stateful_services_keep_their_data_in_named_volumes`
+  exists precisely to catch "a restart must not wipe … MLflow". It will fail on this
+  change, and that failure is correct: it should be updated deliberately, with the
+  reasoning recorded, never deleted to make the suite green.
+- A wrong or missing `MLFLOW_S3_ENDPOINT_URL` sends artifact writes to real AWS instead of
+  the local store: with no credentials that fails loudly, but with any ambient AWS
+  credentials on the host it would **succeed** against a real bucket. Worth an explicit
+  test that the endpoint is set.
+- `${POSTGRES_PASSWORD:-sudarshan}` inside the backend URI puts a credential-shaped string
+  in `docker-compose.yml`. PROP-017's masking work and the `generic-api-key` gate both
+  care about this shape; the existing `langfuse` service already interpolates the same
+  variables the same way (`docker-compose.yml:234`), so this follows precedent rather than
+  setting one — but the implementing task should confirm the gate stays green rather than
+  assume it.
+- If the drivers are pinned to versions MLflow v3.8.1 does not support, the server fails
+  at connect time with a driver error that reads like a database outage.
+
+How it would be tested:
+`tests/test_compose.py` (GO zone): the `mlflow` service builds from `deploy/mlflow`, its
+`--backend-store-uri` names `postgresql://…@postgres:5432/mlflow` and **not** `sqlite:`,
+its `--default-artifact-root` is the `s3://` bucket `objectstore-init` creates, it waits
+on `postgres: service_healthy` and `objectstore-init: service_completed_successfully`, and
+`MLFLOW_S3_ENDPOINT_URL` points at the local store. The Dockerfile pins its base by digest
+(the same assertion the nine service images already carry). Proof of the real thing is
+`docker compose up -d mlflow` reaching healthy, one `mlflow.log_metric` round-trip read
+back through the API, and the artifact visible in the bucket — all of which need
+`docker compose` (ASK, RULEBOOK §3b) in the implementing task.
+
+Rudra's answer: pending
+
+---
+
+## PROP-021 · CR-9 names `reasoner_output.json`; the file does not exist, and the schema it must transcribe is ambiguous in two places
+Status: open
+Raised: 2026-12-23 by session 76b22def-3ca3-4a1e-9639-869008a58367 during P2-PROPS
+
+Problem:
+`specs/04-context-reasoner.md` CR-9 requires: "Output via the API's **structured outputs**
+against `libs/sudarshan_common/schemas/reasoner_output.json` (schema in
+`docs/ARCHITECTURE.md`)." That file does not exist —
+`libs/sudarshan_common/schemas/` holds `canonical_event.json` and `raw_report.json` and
+nothing else. P2-7 cannot call a model with structured outputs against a file that isn't
+there, and P2-9 (GS-4) cannot validate against it either; both are blocked on the same
+missing artifact.
+
+`docs/ARCHITECTURE.md` §"Impact Reasoner output schema" does give the shape, and says the
+gate "rejects anything that does not match this exactly (`additionalProperties: false`
+everywhere)":
+
+```json
+{
+  "relevant": true,
+  "reachable": true,
+  "severity": "high",
+  "confidence": 0.82,
+  "evidence": ["src/app/loader.py:12 calls yaml.load on user input"],
+  "action": "suggest",
+  "patch": { "files": [ { "path": "requirements.txt", "diff": "-pyyaml==5.3\n+pyyaml==6.0.1" } ] }
+}
+```
+
+So the task looks like pure transcription. **It is not, in two places** — and these are
+the reason this is a proposal rather than a one-line task:
+
+**(a) `confidence` and `evidence`: one pair, or one pair per answer?** The example above
+has a single top-level `confidence` and a single top-level `evidence` array. CR-9's own
+sentence says "**Each answer** has `confidence` (0–1) and `evidence` that must cite
+`file:line` present in the ContextPack". Spec 04's goal says the four questions are
+answered "with file:line evidence and a confidence". Four answers each carrying their own
+pair is a materially different schema from one pair for the whole response — and
+`additionalProperties: false` means the difference is not additive: whichever is written
+down, the other shape is **rejected by the gate**. CR-8's "stop early on any 'no'" also
+reads more naturally against per-answer confidence (you need to know the confidence of the
+"no" that stopped you), which is evidence for the CR-9 reading, not the example's.
+
+**(b) `reachable` is a boolean in the example; FI-4 has three values.**
+`docs/ARCHITECTURE.md` shows `"reachable": true`. Filters' FI-4 produces `proven` /
+`not_reachable` / `unknown`, and spec 04's **own edge case** says "Empty call-site list →
+`reachable=false` **or `unknown`**" — which a `boolean` cannot express. CR-7 further
+depends on the distinction: "'Not relevant' with confidence ≥ 0.8 → stop, record, deliver
+nothing (**or a low-priority note if reachability was `unknown`**)". A boolean `reachable`
+makes that branch unreachable (no pun intended), and PROP-016's decision — that
+reachability stays `unknown` for essentially every real advisory — makes `unknown` the
+**common** case, not an edge one. Writing `"reachable": {"type": "boolean"}` verbatim
+would freeze a schema that cannot represent the state the system is almost always in.
+
+Everything else transcribes cleanly. Fields I can transcribe verbatim with no ambiguity:
+`relevant` (boolean), `action` (const `"suggest"`, per GS-4 "`action` must be
+`"suggest"`"), `patch.files[].path` (string), `patch.files[].diff` (string),
+`evidence[]` items (string, free-text containing a `file:line` citation — GS-5 checks the
+citation exists, it does not constrain the surrounding prose).
+
+Fields I **cannot** transcribe verbatim, beyond (a) and (b):
+- **`severity`'s allowed values.** The example shows `"high"`. `libs/sudarshan_common/
+  models.py` has `Severity = low|medium|high|critical` (F0-8), and reusing it is the
+  obvious reading — but `docs/ARCHITECTURE.md` does not say so, and spec 04 never
+  enumerates them. UNKNOWN whether the Reasoner's severity is the same enum as the
+  event's, or a separate judgement that could in principle carry other values.
+- **Which fields are required vs. optional.** The example shows all seven present.
+  Nothing says whether `patch` is omitted when `action` is a non-patch outcome, or
+  present-and-empty — and GS-4 caps a patch at "200 lines, 5 files" without saying whether
+  zero files is valid. With `additionalProperties: false` and a `required` list, this
+  decides whether a triage-only answer (CR-7, questions 1–2, no patch) is schema-valid at
+  all. **It almost certainly must be**, since CR-7 stops before any patch exists — but
+  "almost certainly" is not a frozen interface.
+- **`confidence`'s bounds in the schema.** CR-9 says "(0–1)"; whether that is
+  `minimum: 0, maximum: 1` (inclusive) is not stated. Spec 04's edge case "Model returns
+  `confidence` 1.0 with no evidence → **schema allows**, policy rejects" settles the upper
+  bound as inclusive — a useful, decisive detail, and the only one of these I can resolve
+  from the specs alone.
+
+Proposed change (one of, Rudra picks):
+
+**Option 1 — transcribe the example literally, ambiguities and all (not recommended).**
+Write exactly the seven fields as shown, `reachable` as a boolean, one top-level
+`confidence`/`evidence`. Fastest, and it is defensible as "the frozen doc's own words" —
+but it contradicts CR-9's "each answer", makes CR-7's `unknown` branch and spec 04's own
+edge case unrepresentable, and `additionalProperties: false` means every one of those is a
+hard rejection rather than something a later task can add.
+
+**Option 2 — transcribe, resolving each ambiguity toward the requirement text that depends
+on it (recommended).** Specifically: `reachable` becomes
+`{"enum": ["proven", "not_reachable", "unknown"]}` (or `[true, false, "unknown"]` — Rudra
+picks the spelling), matching FI-4, spec 04's edge case and CR-7's branch; `confidence` and
+`evidence` move to per-answer objects as CR-9's sentence requires, with the top-level
+example read as shorthand; `severity` reuses the F0-8 `Severity` enum; `patch` becomes
+optional so a CR-7 triage-only answer validates; `confidence` is `minimum: 0, maximum: 1`.
+Each resolution is traceable to a requirement ID rather than to taste.
+
+**Option 3 — transcribe the unambiguous five fields now, and raise (a) and (b) as their own
+proposals before P2-7.** Smallest defensible step; costs an extra round trip and leaves
+P2-7 still blocked, since `reachable` and `confidence` are not optional parts of the
+output.
+
+**Option 4 — amend `docs/ARCHITECTURE.md` so the example and CR-9 agree, then transcribe
+mechanically.** This is arguably the *correct* order: the two frozen documents disagree, so
+fix the disagreement at its source and let the schema follow. Costs a `docs/DECISIONS.md`-
+adjacent edit to ARCHITECTURE.md (frozen) and is the slowest path, but it leaves no
+"the schema says X, the architecture doc says Y" trap for a later reader.
+
+Recommendation: **option 2**, with **option 4's ARCHITECTURE.md correction folded into the
+same approval** so the example stops contradicting CR-9 the moment the schema is written.
+Option 2 alone leaves the two docs disagreeing; option 4 alone is a doc edit with no
+artifact at the end of it. Together they produce one schema and one consistent pair of
+frozen documents. If Rudra prefers the minimum, option 3 is the honest fallback — but P2-7
+stays blocked either way, so deferring does not buy progress.
+
+Files / docs affected:
+- `libs/sudarshan_common/schemas/reasoner_output.json` — **new**. Frozen by nature: once
+  the gate validates against it, every producer and the Shield depend on it.
+- `libs/sudarshan_common/src/sudarshan_common/models.py` — the Pydantic model the schema is
+  exported *from*, following the existing convention (`canonical_event.json` and
+  `raw_report.json` are both generated by `python -m sudarshan_common.models`, and
+  `tests/test_models.py` asserts the exported JSON matches the model). GO zone, but it is
+  where the frozen shape actually lives.
+- `docs/ARCHITECTURE.md` §"Impact Reasoner output schema" — under option 2+4, the example
+  gains the per-answer shape and the three-valued `reachable`. **Frozen** (RULEBOOK §3b).
+- `specs/04-context-reasoner.md` CR-9 — **only if** Rudra resolves (a) toward the example
+  instead of the requirement, in which case CR-9's "each answer" sentence is what changes.
+  Frozen.
+- Not affected: no topic, no table, no other model. `work.patch_candidate`'s payload
+  (`{item_id, output, prompt_version, model, trace_id}`) is unchanged — `output` is the
+  thing being defined, and its envelope is not.
+
+Impact on other parts:
+The Shield is the immediate consumer: GS-4 validates against this exact schema and GS-5
+checks `evidence` citations against the ContextPack, so the per-answer-vs-top-level choice
+in (a) directly changes what GS-5 iterates over. P2-9 and P2-7 both block on it. Downstream,
+Fix Forge (spec 05) consumes gate-approved output and Delivery renders it, so the shape
+reaches the review page too — but neither reads it until Phase 3.
+
+What could fail silently:
+- **The schema is the gate.** ADR-007 measured schema-only at 125,143 bad answers through
+  versus 0 for schema+policy — the schema half only works if it is *exact*. A
+  `reasoner_output.json` that is subtly wider than intended (a missing
+  `additionalProperties: false` on a nested object, `patch.files` without
+  `"items"`, no `required` list) validates malformed output as fine, and the 1M-case fuzz
+  in `tests/design/_guard.py` would be measuring the wrong shape while reporting 0 through.
+- **A boolean `reachable` (option 1) silently discards PROP-016's whole finding.** With
+  reachability `unknown` for ~every real advisory, coercing that to `false` reads as
+  "checked, not reachable" — the exact "absence is not evidence" error PROP-016 was decided
+  to prevent, re-introduced one layer down and invisible, because `false` is schema-valid.
+- **Per-answer vs. top-level `evidence` changes what GS-5 can check.** If the schema keeps
+  one top-level array but the model is prompted for four answers, evidence for a *later*
+  question can satisfy the citation check for an *earlier* one. The gate stays green and
+  the "evidence-backed" guarantee quietly weakens.
+- If `patch` is required but CR-7 triage stops before producing one, every triage answer
+  fails schema validation and lands in `review.queue` (CR-16) — noisy rather than silent,
+  but it would look like a model problem rather than a schema one.
+- Exported-schema drift: if the JSON is hand-written instead of generated from the model,
+  `tests/test_models.py`'s parity check does not cover it and the two can diverge. The
+  existing convention exists for this reason and should be followed.
+
+How it would be tested:
+`tests/test_models.py` (GO): the exported `reasoner_output.json` matches the model, the
+`required` list is what the proposal settles, and `additionalProperties: false` holds at
+**every** level (spec 06's own edge case: "Valid JSON with a nested extra field → reject" —
+a nested-extra-field case is the test that would have caught a shallow transcription).
+Round-trip tests for each resolved ambiguity: a three-valued `reachable` including
+`unknown`; a triage-only answer with no patch validating; `confidence` 0.0 and 1.0 inside
+bounds and 1.01 outside; the ARCHITECTURE.md example itself parsing (a regression test
+against the frozen doc). The gate-side tests belong to P2-9 under GS-4/GS-5.
+
+Rudra's answer: pending
+
+---
+
+## PROP-022 · CR-3 fixes `decision_memory.embedding` at `vector(1024)`; CR-6 makes the dimension configuration
+Status: open
+Raised: 2026-12-23 by session 76b22def-3ca3-4a1e-9639-869008a58367 during P2-PROPS
+
+Problem:
+Two requirements in the same spec, four lines apart, disagree about whether the embedding
+dimension is a constant or a setting:
+
+- CR-3: "**Decision memory** (`decision_memory(repo_id, event_type, package, **embedding
+  vector(1024)**, outcome, reason, created_at)`)" — a literal pgvector dimension in a
+  declared table.
+- CR-6: "Embeddings: chunk code by function (tree-sitter), embed on twin snapshot; **model
+  and dimension in config**; re-embed only changed files."
+
+A pgvector column's dimension is part of its type: `vector(1024)` and `vector(768)` are
+different types, and a row of the wrong width is rejected at insert, not coerced. So
+"configurable dimension" and "a table declared `vector(1024)`" cannot both hold unless the
+config is pinned to 1024 — in which case it is not configuration, and CR-6's wording is
+misleading to whoever reads it next.
+
+This blocks P2-5 (which creates the table) and shapes P2-4 (which produces the vectors).
+It is the same class of defect as PROP-010 (SM-2 storing a field the frozen model has no
+room for) and PROP-013 (a declared table that cannot hold what the payload carries): a
+spec requiring two things that cannot both be satisfied.
+
+It also cannot be settled in isolation: **which model** is chosen decides which dimensions
+are even available (1024 is a common output width — but UNKNOWN which model CR-6 intends,
+and no spec names one). That question is this session's open UNKNOWN-1 (local or hosted),
+and PROP-022 depends on its answer.
+
+Evidence (test, metric, doc link):
+- `specs/04-context-reasoner.md` CR-3 (`vector(1024)`) and CR-6 ("model and dimension in
+  config") — the two requirements, verbatim.
+- `deploy/postgres/init/01-extensions.sql` — `CREATE EXTENSION IF NOT EXISTS vector;` with
+  the comment "the Context Engine stores embeddings here from P2-4 on". The extension is
+  ready; no `decision_memory` table exists yet (`\dt` lists 13 tables, none of them it).
+- No embedding model is named anywhere: `grep` for an embedding model or provider across
+  `specs/`, `docs/` and `libs/` returns nothing. **UNKNOWN**, and it is UNKNOWN-1 in
+  `logs/work/2026-12-23_P2-PROPS.md` §8.
+- CR-3's consumer is Delivery feedback (FR-7.5 / EO-10), which does not exist until
+  Phase 4 — so the table will be **empty throughout Phase 2** regardless of its width.
+
+Proposed change (one of, Rudra picks):
+
+**Option 1 — keep `vector(1024)` as the frozen truth; make CR-6's "dimension in config" a
+*validated* setting rather than a free one (recommended).** The config key exists and is
+read, but startup fails loudly if it does not match the column's declared width. The
+dimension stays a constant in the schema (where pgvector needs it) and the config key
+becomes a guard against a model swap nobody noticed, rather than a dial. Needs a one-clause
+CR-6 reword ("dimension in config, validated against the `decision_memory` column") and no
+schema change.
+
+**Option 2 — make the dimension genuinely configurable and drop the literal from CR-3.**
+The table is created by migration from the configured value; changing it means a migration
+and a re-embed of everything. Honest to CR-6's wording, but it makes the *declared schema*
+depend on runtime config, which nothing else in this repo does — and PROP-009/PROP-013 both
+went the other way (pin the declared shape, keep the payload beside it).
+
+**Option 3 — store the dimension per row and use pgvector's unsized `vector` type.** Lets
+two models coexist (useful if v3's self-hosted triage model, CR-18, ever embeds
+differently). Costs the index: pgvector's HNSW/IVFFlat indexes need a fixed dimension, so
+similarity search over a mixed-width column degrades to a sequential scan — which is ADR-002's
+index-vs-scan decision, re-lost on purpose. Not recommended.
+
+**Option 4 — defer until UNKNOWN-1 is answered.** Strictly correct ordering: the model
+decides the width. But P2-5 is blocked meanwhile, and the table is empty until Phase 4
+anyway, so deferring costs little except the round trip.
+
+Recommendation: **option 1**, *conditional on UNKNOWN-1*. It preserves the frozen number
+CR-3 already states, it keeps pgvector indexable (ADR-002), it needs no schema change, and
+it turns CR-6's sentence into something enforceable instead of something aspirational. If
+the model Rudra picks for UNKNOWN-1 does not emit 1024 dimensions, then CR-3's literal is
+the thing that has to change and this becomes option 2 — so **answer UNKNOWN-1 first**;
+this recommendation is contingent on it, not independent of it.
+
+Files / docs affected:
+- `specs/04-context-reasoner.md` CR-6 (option 1: one clause) or CR-3 (option 2: the
+  literal). **Frozen** (RULEBOOK §3b). Exactly one of the two changes; the point of the
+  proposal is deciding which.
+- `libs/sudarshan_common/sql/0NN_decision_memory.sql` — **new** migration creating the
+  table, in the existing numbered-migration convention. Written by P2-5, not by this task.
+- `services/context/src/sudarshan_context/` — the config key and (option 1) the startup
+  validation. GO zone.
+- `docs/ARCHITECTURE.md` §Core data model — **UNKNOWN whether `decision_memory` belongs
+  there.** The table is listed in `docs/ARCHITECTURE.md:63` as `context` + `reasoner`'s
+  store, but its columns are declared only in spec 04 CR-3. Worth Rudra confirming whether
+  the column list is duplicated there, as `canonical_event`'s is.
+- No topic, no payload, no ADR change under any option.
+
+Impact on other parts:
+Contained to the Context Engine. `decision_memory` is read by CR-1's third retrieval arm
+and CR-3's "top 3 similar past decisions", and written by Delivery feedback (FR-7.5) in
+Phase 4. No topic payload carries an embedding, so no other part sees the dimension at all.
+CR-18's v3 self-hosted triage model is the one future item that could reopen this, which is
+an argument for option 1's validation existing at all.
+
+What could fail silently:
+- **The headline risk is an empty table that looks like a working one.** `decision_memory`
+  has no writer until Phase 4 (EO-10's nightly job), so throughout Phase 2 "top 3 similar
+  past decisions" legitimately returns nothing — indistinguishable from a broken query, a
+  wrong-width column that rejects every insert, or an index that is never used. Whatever is
+  decided here, P2-5 needs a test that distinguishes "no rows" from "cannot store rows",
+  because the system's own behaviour cannot.
+- **A dimension mismatch between the embedder and the column is loud at insert and silent
+  at retrieval.** Insert raises; but a *retrieval* that embeds a query at the wrong width
+  and finds nothing looks exactly like "no similar decisions", and CR-1's RRF merge will
+  happily return the other two arms' results with no indication an arm returned nothing.
+  This is the specific failure option 1's startup validation is meant to make impossible.
+- **Silent index loss (option 3, and option 2 after a width change).** A `vector` column
+  with no usable index still answers every query — just by sequential scan. Correct results,
+  quietly, until the table is large. ADR-002 measured index-vs-scan at >100x and decided on
+  the index; losing it by schema choice would not show up as a failure, only as latency.
+- A config key that is read but never compared (option 1 implemented without the
+  validation) is worse than no key: it documents a flexibility that does not exist.
+
+How it would be tested:
+`tests/test_db_schema.py` (GO): the migration applies once, is recorded, and the column's
+declared dimension matches the configured value — the assertion that makes option 1's
+guarantee real rather than documentary. `tests/services/context/`: a round-trip insert and
+top-3 retrieval against real Postgres + pgvector (integration, testcontainers per
+`.claude/rules/python.md`); a wrong-width vector is **rejected**, not silently truncated;
+and an empty table returns an empty result that the caller can tell apart from a failure.
+Under option 1, a startup test that a mismatched config fails fast with a message naming
+both numbers.
+
+Rudra's answer: pending
+
+---
+
+## PROP-023 · Two frozen documents name two different red-team folders, and neither exists
+Status: open
+Raised: 2026-12-23 by session 76b22def-3ca3-4a1e-9639-869008a58367 during P2-PROPS
+
+Problem:
+`specs/06-guardrail-shield.md` GS-11 says the red-team suite lives in
+**`services/shield/tests/redteam/`**:
+
+> GS-11 Red-team suite in `services/shield/tests/redteam/` runs in CI; each new rule adds
+> ≥ 3 cases; the `redteam` subagent proposes new attacks monthly.
+
+`docs/ROADMAP.md` P2-10 says **`redteam/`**:
+
+> P2-10 Red-team suite v1 (GS-11) — also: move the GS-1 attack cases from
+> `tests/services/shield/test_input_flags.py` into `redteam/` (P1-6 left them in place by
+> agreement)
+
+Spec 04's test plan cites the spec-06 spelling ("Red-team: cases in
+`services/shield/tests/redteam/`"), so the vote is 2–1 on text — but **neither directory
+exists**, and the third path in play is where the cases actually are today:
+`tests/services/shield/test_input_flags.py`, which is real and passing.
+
+This is small, but it is two frozen documents disagreeing about a path that CI is required
+to run (GS-11 "runs in CI") and that a metric is defined against
+(`sudarshan_shield_redteam_bypasses`, "must be 0"). Picking by coin flip in P2-10 would
+leave one of the two docs permanently wrong.
+
+There is also a real structural question underneath the naming one. This repo puts **all**
+tests in a top-level `tests/` tree mirroring the source layout
+(`tests/services/shield/`, `tests/services/filters/`, `tests/design/`), configured in
+`pyproject.toml` and collected by one `pytest` run. `services/shield/tests/redteam/` would
+be the **only** test directory inside a service package — which changes packaging (it ships
+inside the service distribution unless excluded), collection (pytest must be told about it)
+and the Docker build context. So spec 06's path is not merely a different name; it is a
+different convention from the one every other test in the repo follows.
+
+Evidence (test, metric, doc link):
+- `specs/06-guardrail-shield.md` GS-11 and `specs/04-context-reasoner.md` §Test plan —
+  both say `services/shield/tests/redteam/`.
+- `docs/ROADMAP.md` P2-10 — says `redteam/`.
+- `ls services/shield/tests` → *No such file or directory*; `ls redteam` → *No such file or
+  directory*. Neither path exists.
+- `ls tests/services/shield/` → `__init__.py`, `test_input_flags.py` — the GS-1 cases P1-6
+  wrote, which P2-10 is supposed to move.
+- `pyproject.toml` `[tool.pytest.ini_options]` and `tests/design/conftest.py` — the
+  existing single-tree convention, including how `tests/design/` applies its `slow` marker
+  by path (precedent for a sub-tree with its own collection behaviour).
+
+Proposed change (one of, Rudra picks):
+
+**Option 1 — `tests/redteam/`, and correct GS-11's path (recommended).** Follows the repo's
+one-tests-tree convention, is collected by the existing `pytest` run with no packaging or
+build-context consequences, sits alongside `tests/design/` as a peer sub-suite (which
+already has its own marker convention, so the precedent for "a special sub-tree under
+`tests/`" exists), and is closest to ROADMAP P2-10's spelling. Costs a one-path edit to
+spec 06 GS-11 and spec 04's test plan.
+
+**Option 2 — `services/shield/tests/redteam/` exactly as GS-11 says.** No spec edit; the
+specs win by default, which is RULEBOOK §4.1's instinct. But it introduces the only
+in-package test directory in the repo, needs pytest collection and packaging exclusions
+that nothing else needs, and leaves ROADMAP P2-10 wrong instead.
+
+**Option 3 — top-level `redteam/` exactly as P2-10 says.** Matches the ROADMAP and keeps
+the suite visibly separate from ordinary tests (arguably right for something the
+`redteam` subagent proposes monthly and that gates CI on its own metric). But it is outside
+`tests/`, so it needs its own collection configuration, and it leaves **two** spec files
+wrong rather than one.
+
+**Option 4 — leave the GS-1 cases where they are and only add new output-side cases.**
+Avoids the move entirely. Rejected as a recommendation: GS-11 requires a suite that "runs
+in CI" as an identifiable thing with a bypass metric, and P1-6 left the cases in place "by
+agreement" explicitly pending this task — deferring again just moves the same decision to
+P2-10.
+
+Recommendation: **option 1 (`tests/redteam/`)**, with the GS-11 and spec-04 paths corrected
+in the same approval. It is the only option that leaves every frozen document consistent
+*and* keeps the repo's single-tests-tree convention intact. The decision is cheap now and
+expensive later: once CI, the subagent and the bypass metric all reference a path, moving it
+touches all three.
+
+Files / docs affected:
+- `tests/redteam/` — **new** directory (option 1), with the GS-1 cases moved out of
+  `tests/services/shield/test_input_flags.py`. **Moving a file is ASK-FIRST**
+  (RULEBOOK §3b) and belongs to P2-10, not here.
+- `specs/06-guardrail-shield.md` GS-11 — the path. **Frozen.**
+- `specs/04-context-reasoner.md` §Test plan — the same path, second mention. **Frozen.**
+- `docs/ROADMAP.md` P2-10 — the path, if option 1's spelling differs from `redteam/`.
+  **Frozen.**
+- `pyproject.toml` and/or a `tests/redteam/conftest.py` — **UNKNOWN whether the red-team
+  suite needs its own marker.** GS-11 says it runs in CI; whether it runs inside every
+  `make check` or only in a dedicated job is not stated, and `tests/design/`'s `slow`
+  marker is the precedent for either answer. Frozen (`pyproject.toml`).
+- `.github/workflows/` — GS-11's "runs in CI" needs a job or a step. **Frozen.**
+- No code, topic, schema or ADR change.
+
+Impact on other parts:
+None at runtime — this is test layout. It touches P2-9 (each new gate rule adds ≥ 3 cases,
+so the rules and the suite land together), P2-10 (which builds the suite), the
+`sudarshan_shield_redteam_bypasses` metric, and the `redteam` subagent's monthly proposals.
+GS-1's existing input-side cases keep their assertions; only their location changes.
+
+What could fail silently:
+- **A red-team suite that is not collected.** This is the whole reason the path matters:
+  a directory pytest never discovers reports *no failures*, and `sudarshan_shield_redteam_bypasses`
+  reads 0 — which is exactly the value the spec requires. "0 bypasses" and "0 cases run"
+  are indistinguishable from the metric alone. Whatever path is chosen needs a test
+  asserting the suite is **non-empty and collected**, which is the one assertion that
+  cannot be satisfied by an absent suite. `tests/design/conftest.py`'s own docstring records
+  the near-miss precedent: a marker applied too broadly left `make check` running nothing
+  and exiting 5.
+- **The move loses coverage quietly.** If P2-10 copies rather than moves, the GS-1 cases run
+  twice and nobody notices; if it moves but drops a case, the suite still passes with fewer
+  cases. The case count should be asserted, not eyeballed.
+- **Option 2's packaging side effect:** a `tests/` directory inside `services/shield/` ships
+  in the service distribution unless excluded, putting attack fixtures in a runtime image.
+  Harmless but untidy, and invisible until someone inspects the image.
+- GS-11 requires "each new rule adds ≥ 3 cases". Nothing enforces a ratio automatically; a
+  rule added with zero cases passes CI. Worth a test that every rule id in
+  `services/shield/rules.yaml` (GS-10, "rules are data … each with a test") appears in the
+  suite — the cross-layer-consistency pattern PROP-004 already established for the hooks.
+
+How it would be tested:
+A collection test asserting the red-team suite is discovered and non-empty, and that every
+rule id in `rules.yaml` has ≥ 3 cases (GS-10 + GS-11 together). The existing GS-1 assertions
+move unchanged, so `make check` passing with the same count before and after is the proof the
+move lost nothing. The suite's own content — spec 06's edge cases (nested extra field, `../`
+traversal, Cyrillic homoglyph `.gіthub`, test-file-only evidence, single low-trust source) —
+is P2-9/P2-10's work, not this proposal's.
+
+Rudra's answer: pending
