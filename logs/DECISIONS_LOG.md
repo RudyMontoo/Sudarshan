@@ -292,3 +292,4 @@ Format: `YYYY-MM-DD · TASK-ID · decision · reason`
 2026-12-24 · SEC-clone-token · the check runs at registration and again before git · rows stored before this check existed are still in the table
 2026-12-24 · SEC-clone-token · the askpass helper reads the server name from git's prompt · it is the only check that also holds after a redirect
 2026-12-24 · SEC-clone-token · compose ports bind to 127.0.0.1, not a firewall rule · Docker's own rules let published ports past ufw
+2026-12-24 · P2-2 · a call through a renamed import is left out of a golden case and named in `SOURCES.md` · the online test looks for the real name on the cited line, and loosening it would let wrong lines through

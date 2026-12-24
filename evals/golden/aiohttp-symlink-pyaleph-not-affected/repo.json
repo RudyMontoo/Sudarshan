@@ -1,0 +1,601 @@
+{
+  "url": "https://github.com/aleph-im/pyaleph",
+  "commit": "38f8fa7361e6d697e3843a1800cb1c942a9656f7",
+  "licence": "MIT (setup.cfg)",
+  "dependencies": [
+    {
+      "ecosystem": "pypi",
+      "package": "aiohttp",
+      "version": "3.8.4",
+      "manifest_path": "setup.cfg",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": [
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.run_app",
+      "file": "src/aleph/api_entrypoint.py",
+      "line": 99
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.ClientSession",
+      "file": "src/aleph/chains/indexer_reader.py",
+      "line": 134
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.ClientSession",
+      "file": "src/aleph/chains/nuls2.py",
+      "line": 149
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.ClientSession",
+      "file": "src/aleph/chains/tezos.py",
+      "line": 281
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.ClientSession",
+      "file": "src/aleph/services/ipfs/service.py",
+      "line": 160
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.FormData",
+      "file": "src/aleph/services/ipfs/service.py",
+      "line": 161
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.TCPConnector",
+      "file": "src/aleph/services/p2p/http.py",
+      "line": 20
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.ClientSession",
+      "file": "src/aleph/services/p2p/http.py",
+      "line": 21
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.ClientSession",
+      "file": "src/aleph/services/utils.py",
+      "line": 19
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.Application",
+      "file": "src/aleph/web/__init__.py",
+      "line": 35
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "src/aleph/web/controllers/accounts.py",
+      "line": 55
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPUnprocessableEntity",
+      "file": "src/aleph/web/controllers/accounts.py",
+      "line": 61
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPNotFound",
+      "file": "src/aleph/web/controllers/accounts.py",
+      "line": 76
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "src/aleph/web/controllers/accounts.py",
+      "line": 78
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPUnprocessableEntity",
+      "file": "src/aleph/web/controllers/accounts.py",
+      "line": 91
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPNotFound",
+      "file": "src/aleph/web/controllers/accounts.py",
+      "line": 108
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "src/aleph/web/controllers/accounts.py",
+      "line": 118
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPUnprocessableEntity",
+      "file": "src/aleph/web/controllers/aggregates.py",
+      "line": 44
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPNotFound",
+      "file": "src/aleph/web/controllers/aggregates.py",
+      "line": 69
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "src/aleph/web/controllers/aggregates.py",
+      "line": 77
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "src/aleph/web/controllers/aggregates.py",
+      "line": 113
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "src/aleph/web/controllers/channels.py",
+      "line": 29
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "src/aleph/web/controllers/info.py",
+      "line": 16
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPForbidden",
+      "file": "src/aleph/web/controllers/ipfs.py",
+      "line": 22
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPUnprocessableEntity",
+      "file": "src/aleph/web/controllers/ipfs.py",
+      "line": 31
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPUnprocessableEntity",
+      "file": "src/aleph/web/controllers/ipfs.py",
+      "line": 40
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPUnprocessableEntity",
+      "file": "src/aleph/web/controllers/ipfs.py",
+      "line": 45
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "src/aleph/web/controllers/ipfs.py",
+      "line": 75
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.WebSocketResponse",
+      "file": "src/aleph/web/controllers/main.py",
+      "line": 32
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.Response",
+      "file": "src/aleph/web/controllers/main.py",
+      "line": 65
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.Response",
+      "file": "src/aleph/web/controllers/main.py",
+      "line": 78
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPUnprocessableEntity",
+      "file": "src/aleph/web/controllers/main.py",
+      "line": 93
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPNotFound",
+      "file": "src/aleph/web/controllers/main.py",
+      "line": 114
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPNotFound",
+      "file": "src/aleph/web/controllers/main.py",
+      "line": 117
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "src/aleph/web/controllers/main.py",
+      "line": 120
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPNotFound",
+      "file": "src/aleph/web/controllers/main.py",
+      "line": 141
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPNotFound",
+      "file": "src/aleph/web/controllers/main.py",
+      "line": 144
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "src/aleph/web/controllers/main.py",
+      "line": 147
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "src/aleph/web/controllers/messages.py",
+      "line": 230
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPUnprocessableEntity",
+      "file": "src/aleph/web/controllers/messages.py",
+      "line": 239
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.WebSocketResponse",
+      "file": "src/aleph/web/controllers/messages.py",
+      "line": 374
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPUnprocessableEntity",
+      "file": "src/aleph/web/controllers/messages.py",
+      "line": 384
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPNotFound",
+      "file": "src/aleph/web/controllers/messages.py",
+      "line": 464
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPNotFound",
+      "file": "src/aleph/web/controllers/messages.py",
+      "line": 478
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPNotFound",
+      "file": "src/aleph/web/controllers/messages.py",
+      "line": 490
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPUnprocessableEntity",
+      "file": "src/aleph/web/controllers/messages.py",
+      "line": 506
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPNotFound",
+      "file": "src/aleph/web/controllers/messages.py",
+      "line": 514
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "src/aleph/web/controllers/messages.py",
+      "line": 519
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.ClientSession",
+      "file": "src/aleph/web/controllers/metrics.py",
+      "line": 115
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPForbidden",
+      "file": "src/aleph/web/controllers/p2p.py",
+      "line": 44
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPUnprocessableEntity",
+      "file": "src/aleph/web/controllers/p2p.py",
+      "line": 50
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPUnprocessableEntity",
+      "file": "src/aleph/web/controllers/p2p.py",
+      "line": 57
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "src/aleph/web/controllers/p2p.py",
+      "line": 114
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPUnprocessableEntity",
+      "file": "src/aleph/web/controllers/p2p.py",
+      "line": 130
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPUnprocessableEntity",
+      "file": "src/aleph/web/controllers/p2p.py",
+      "line": 133
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "src/aleph/web/controllers/p2p.py",
+      "line": 145
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPUnprocessableEntity",
+      "file": "src/aleph/web/controllers/posts.py",
+      "line": 177
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPUnprocessableEntity",
+      "file": "src/aleph/web/controllers/posts.py",
+      "line": 235
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPBadRequest",
+      "file": "src/aleph/web/controllers/prices.py",
+      "line": 52
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPNotFound",
+      "file": "src/aleph/web/controllers/prices.py",
+      "line": 57
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPNotFound",
+      "file": "src/aleph/web/controllers/prices.py",
+      "line": 67
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPBadRequest",
+      "file": "src/aleph/web/controllers/prices.py",
+      "line": 69
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPNotFound",
+      "file": "src/aleph/web/controllers/prices.py",
+      "line": 90
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "src/aleph/web/controllers/prices.py",
+      "line": 92
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "src/aleph/web/controllers/programs.py",
+      "line": 20
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "src/aleph/web/controllers/programs.py",
+      "line": 39
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.UrlDispatcher.add_static",
+      "file": "src/aleph/web/controllers/routes.py",
+      "line": 22
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "src/aleph/web/controllers/storage.py",
+      "line": 72
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "src/aleph/web/controllers/storage.py",
+      "line": 95
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPForbidden",
+      "file": "src/aleph/web/controllers/storage.py",
+      "line": 104
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPPaymentRequired",
+      "file": "src/aleph/web/controllers/storage.py",
+      "line": 113
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPRequestEntityTooLarge",
+      "file": "src/aleph/web/controllers/storage.py",
+      "line": 169
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPUnprocessableEntity",
+      "file": "src/aleph/web/controllers/storage.py",
+      "line": 223
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPUnprocessableEntity",
+      "file": "src/aleph/web/controllers/storage.py",
+      "line": 230
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPUnprocessableEntity",
+      "file": "src/aleph/web/controllers/storage.py",
+      "line": 234
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPUnprocessableEntity",
+      "file": "src/aleph/web/controllers/storage.py",
+      "line": 254
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPBadRequest",
+      "file": "src/aleph/web/controllers/storage.py",
+      "line": 309
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPRequestEntityTooLarge",
+      "file": "src/aleph/web/controllers/storage.py",
+      "line": 315
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPUnprocessableEntity",
+      "file": "src/aleph/web/controllers/storage.py",
+      "line": 330
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "src/aleph/web/controllers/storage.py",
+      "line": 357
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPNotFound",
+      "file": "src/aleph/web/controllers/storage.py",
+      "line": 371
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPRequestEntityTooLarge",
+      "file": "src/aleph/web/controllers/storage.py",
+      "line": 374
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPBadRequest",
+      "file": "src/aleph/web/controllers/storage.py",
+      "line": 386
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPBadRequest",
+      "file": "src/aleph/web/controllers/storage.py",
+      "line": 391
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPNotFound",
+      "file": "src/aleph/web/controllers/storage.py",
+      "line": 409
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPBadRequest",
+      "file": "src/aleph/web/controllers/storage.py",
+      "line": 428
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPBadRequest",
+      "file": "src/aleph/web/controllers/storage.py",
+      "line": 433
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPNotFound",
+      "file": "src/aleph/web/controllers/storage.py",
+      "line": 451
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.Response",
+      "file": "src/aleph/web/controllers/storage.py",
+      "line": 453
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPBadRequest",
+      "file": "src/aleph/web/controllers/storage.py",
+      "line": 462
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "src/aleph/web/controllers/storage.py",
+      "line": 467
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPBadRequest",
+      "file": "src/aleph/web/controllers/utils.py",
+      "line": 77
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPUnprocessableEntity",
+      "file": "src/aleph/web/controllers/utils.py",
+      "line": 80
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPBadRequest",
+      "file": "src/aleph/web/controllers/utils.py",
+      "line": 96
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "src/aleph/web/controllers/utils.py",
+      "line": 175
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.HTTPUnprocessableEntity",
+      "file": "src/aleph/web/controllers/utils.py",
+      "line": 250
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "src/aleph/web/controllers/version.py",
+      "line": 8
+    }
+  ]
+}

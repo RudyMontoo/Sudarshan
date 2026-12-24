@@ -1,0 +1,37 @@
+{
+  "event_id": "454f980f-866a-5dbe-b76e-4c178fc4a4cb",
+  "version": 1,
+  "event_type": "vulnerability",
+  "subject": {
+    "kind": "package",
+    "ecosystem": "pypi",
+    "name": "black",
+    "ranges": [
+      {
+        "introduced": "0",
+        "fixed": "24.3.0"
+      }
+    ],
+    "symbols": []
+  },
+  "aliases": [
+    "CVE-2024-21503",
+    "GHSA-fj7x-q9j7-g6q6"
+  ],
+  "severity": "medium",
+  "epss": null,
+  "exploited": false,
+  "trust": 0.9,
+  "sources": [
+    {
+      "source": "osv",
+      "source_id": "GHSA-fj7x-q9j7-g6q6",
+      "url": "https://osv.dev/vulnerability/GHSA-fj7x-q9j7-g6q6",
+      "trust": 0.9,
+      "withdrawn": null
+    }
+  ],
+  "lane": "normal",
+  "first_seen_at": "2024-03-19T06:30:52Z",
+  "updated_at": "2026-09-10T03:50:10Z"
+}

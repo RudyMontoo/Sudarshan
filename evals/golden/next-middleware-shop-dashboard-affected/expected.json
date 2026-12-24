@@ -1,0 +1,10 @@
+{
+  "relevant": true,
+  "reachable": "proven",
+  "severity": "critical",
+  "fix": "Upgrade next to 14.2.25 or later in package.json and package-lock.json.",
+  "must_cite": [
+    "package-lock.json:6624",
+    "src/middleware.ts:5"
+  ]
+}

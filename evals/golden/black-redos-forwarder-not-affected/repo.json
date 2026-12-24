@@ -1,0 +1,18 @@
+{
+  "url": "https://github.com/ess-dmsc/forwarder",
+  "commit": "432a406627ae87496ccefbf897c419b1c0b3c54f",
+  "licence": "BSD-2-Clause (LICENSE)",
+  "dependencies": [
+    {
+      "ecosystem": "pypi",
+      "package": "black",
+      "version": "24.2.0",
+      "manifest_path": "requirements-dev.txt",
+      "direct": true,
+      "scope": "dev",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": []
+}

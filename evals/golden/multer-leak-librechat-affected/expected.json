@@ -1,0 +1,11 @@
+{
+  "relevant": true,
+  "reachable": "proven",
+  "severity": "high",
+  "fix": "Upgrade multer to 2.0.0 or later in api/package.json and package-lock.json.",
+  "must_cite": [
+    "package-lock.json:34160",
+    "api/server/routes/files/multer.js:74",
+    "api/server/routes/files/index.js:26"
+  ]
+}

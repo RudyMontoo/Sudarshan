@@ -1,0 +1,10 @@
+{
+  "relevant": true,
+  "reachable": "not_reachable",
+  "severity": null,
+  "fix": null,
+  "must_cite": [
+    "requirements-dev.txt:7",
+    "pyproject.toml:28"
+  ]
+}

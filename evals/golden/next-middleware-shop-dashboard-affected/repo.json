@@ -1,0 +1,259 @@
+{
+  "url": "https://github.com/WebDevSimplified/next-js-ecommerce-dashboard-charts",
+  "commit": "85e6f0cda4a6d2d98a97edabf22a39a7959196f8",
+  "licence": "MIT (LICENSE)",
+  "dependencies": [
+    {
+      "ecosystem": "npm",
+      "package": "next",
+      "version": "14.1.0",
+      "manifest_path": "package-lock.json",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": [
+    {
+      "package": "next",
+      "symbol": "next/navigation.useSearchParams",
+      "file": "src/app/(customerFacing)/products/[id]/purchase/_components/CheckoutForm.tsx",
+      "line": 119
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.useRouter",
+      "file": "src/app/(customerFacing)/products/[id]/purchase/_components/CheckoutForm.tsx",
+      "line": 120
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.usePathname",
+      "file": "src/app/(customerFacing)/products/[id]/purchase/_components/CheckoutForm.tsx",
+      "line": 121
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.notFound",
+      "file": "src/app/(customerFacing)/products/[id]/purchase/page.tsx",
+      "line": 17
+    },
+    {
+      "package": "next",
+      "symbol": "next/server.NextResponse.redirect",
+      "file": "src/app/(customerFacing)/products/download/[downloadVerificationId]/route.ts",
+      "line": 17
+    },
+    {
+      "package": "next",
+      "symbol": "next/server.NextResponse",
+      "file": "src/app/(customerFacing)/products/download/[downloadVerificationId]/route.ts",
+      "line": 24
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.notFound",
+      "file": "src/app/(customerFacing)/stripe/purchase-success/page.tsx",
+      "line": 18
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.notFound",
+      "file": "src/app/(customerFacing)/stripe/purchase-success/page.tsx",
+      "line": 23
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.redirect",
+      "file": "src/app/admin/_actions/discountCodes.ts",
+      "line": 68
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.notFound",
+      "file": "src/app/admin/_actions/discountCodes.ts",
+      "line": 78
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.notFound",
+      "file": "src/app/admin/_actions/orders.ts",
+      "line": 11
+    },
+    {
+      "package": "next",
+      "symbol": "next/cache.revalidatePath",
+      "file": "src/app/admin/_actions/products.ts",
+      "line": 52
+    },
+    {
+      "package": "next",
+      "symbol": "next/cache.revalidatePath",
+      "file": "src/app/admin/_actions/products.ts",
+      "line": 53
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.redirect",
+      "file": "src/app/admin/_actions/products.ts",
+      "line": 55
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.notFound",
+      "file": "src/app/admin/_actions/products.ts",
+      "line": 76
+    },
+    {
+      "package": "next",
+      "symbol": "next/cache.revalidatePath",
+      "file": "src/app/admin/_actions/products.ts",
+      "line": 106
+    },
+    {
+      "package": "next",
+      "symbol": "next/cache.revalidatePath",
+      "file": "src/app/admin/_actions/products.ts",
+      "line": 107
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.redirect",
+      "file": "src/app/admin/_actions/products.ts",
+      "line": 109
+    },
+    {
+      "package": "next",
+      "symbol": "next/cache.revalidatePath",
+      "file": "src/app/admin/_actions/products.ts",
+      "line": 118
+    },
+    {
+      "package": "next",
+      "symbol": "next/cache.revalidatePath",
+      "file": "src/app/admin/_actions/products.ts",
+      "line": 119
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.notFound",
+      "file": "src/app/admin/_actions/products.ts",
+      "line": 125
+    },
+    {
+      "package": "next",
+      "symbol": "next/cache.revalidatePath",
+      "file": "src/app/admin/_actions/products.ts",
+      "line": 130
+    },
+    {
+      "package": "next",
+      "symbol": "next/cache.revalidatePath",
+      "file": "src/app/admin/_actions/products.ts",
+      "line": 131
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.notFound",
+      "file": "src/app/admin/_actions/users.ts",
+      "line": 11
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.useSearchParams",
+      "file": "src/app/admin/_components/ChartCard.tsx",
+      "line": 36
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.useRouter",
+      "file": "src/app/admin/_components/ChartCard.tsx",
+      "line": 37
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.usePathname",
+      "file": "src/app/admin/_components/ChartCard.tsx",
+      "line": 38
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.useRouter",
+      "file": "src/app/admin/discount-codes/_components/DiscountCodeActions.tsx",
+      "line": 19
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.useRouter",
+      "file": "src/app/admin/discount-codes/_components/DiscountCodeActions.tsx",
+      "line": 43
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.useRouter",
+      "file": "src/app/admin/orders/_components/OrderActions.tsx",
+      "line": 10
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.notFound",
+      "file": "src/app/admin/products/[id]/download/route.ts",
+      "line": 15
+    },
+    {
+      "package": "next",
+      "symbol": "next/server.NextResponse",
+      "file": "src/app/admin/products/[id]/download/route.ts",
+      "line": 21
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.useRouter",
+      "file": "src/app/admin/products/_components/ProductActions.tsx",
+      "line": 19
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.useRouter",
+      "file": "src/app/admin/products/_components/ProductActions.tsx",
+      "line": 43
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.useRouter",
+      "file": "src/app/admin/users/_components/UserActions.tsx",
+      "line": 10
+    },
+    {
+      "package": "next",
+      "symbol": "next/font/google.Inter",
+      "file": "src/app/layout.tsx",
+      "line": 6
+    },
+    {
+      "package": "next",
+      "symbol": "next/server.NextResponse",
+      "file": "src/app/webhooks/stripe/route.tsx",
+      "line": 26
+    },
+    {
+      "package": "next",
+      "symbol": "next/server.NextResponse",
+      "file": "src/app/webhooks/stripe/route.tsx",
+      "line": 70
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.usePathname",
+      "file": "src/components/Nav.tsx",
+      "line": 17
+    },
+    {
+      "package": "next",
+      "symbol": "next/server.NextResponse",
+      "file": "src/middleware.ts",
+      "line": 6
+    }
+  ]
+}
