@@ -1,0 +1,36 @@
+{
+  "event_id": "05ccba31-e571-57c9-aa19-67f408fcedde",
+  "version": 1,
+  "event_type": "vulnerability",
+  "subject": {
+    "kind": "package",
+    "ecosystem": "npm",
+    "name": "xlsx",
+    "ranges": [
+      {
+        "introduced": "0"
+      }
+    ],
+    "symbols": []
+  },
+  "aliases": [
+    "CVE-2023-30533",
+    "GHSA-4r6h-8v6p-xvw6"
+  ],
+  "severity": "high",
+  "epss": null,
+  "exploited": false,
+  "trust": 0.9,
+  "sources": [
+    {
+      "source": "osv",
+      "source_id": "GHSA-4r6h-8v6p-xvw6",
+      "url": "https://osv.dev/vulnerability/GHSA-4r6h-8v6p-xvw6",
+      "trust": 0.9,
+      "withdrawn": null
+    }
+  ],
+  "lane": "normal",
+  "first_seen_at": "2023-04-24T09:30:19Z",
+  "updated_at": "2025-09-19T15:23:40Z"
+}

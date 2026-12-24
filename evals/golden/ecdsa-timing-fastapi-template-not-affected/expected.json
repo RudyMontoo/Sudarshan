@@ -1,0 +1,10 @@
+{
+  "relevant": true,
+  "reachable": "not_reachable",
+  "severity": null,
+  "fix": null,
+  "must_cite": [
+    "backend/poetry.lock:501",
+    "backend/app/core/security.py:12"
+  ]
+}

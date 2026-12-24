@@ -1,0 +1,10 @@
+{
+  "relevant": true,
+  "reachable": "proven",
+  "severity": "medium",
+  "fix": "Upgrade jinja2 to 3.1.6 or later in requirements.txt and the other requirements files.",
+  "must_cite": [
+    "requirements.txt:8",
+    "modules/chat.py:38"
+  ]
+}

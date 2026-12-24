@@ -1,0 +1,55 @@
+{
+  "url": "https://github.com/mozilla/pontoon",
+  "commit": "b8e7b1625db53555aff8496738e375940abe8c63",
+  "licence": "BSD-3-Clause (LICENSE)",
+  "dependencies": [
+    {
+      "ecosystem": "pypi",
+      "package": "django",
+      "version": "4.2.26",
+      "manifest_path": "requirements/default.txt",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": [
+    {
+      "package": "django",
+      "symbol": "django.db.models.Q",
+      "file": "pontoon/base/models/entity.py",
+      "line": 531
+    },
+    {
+      "package": "django",
+      "symbol": "django.db.models.Q",
+      "file": "pontoon/base/models/entity.py",
+      "line": 555
+    },
+    {
+      "package": "django",
+      "symbol": "django.db.models.Q",
+      "file": "pontoon/base/models/entity.py",
+      "line": 559
+    },
+    {
+      "package": "django",
+      "symbol": "django.db.models.Q",
+      "file": "pontoon/base/models/entity.py",
+      "line": 564
+    },
+    {
+      "package": "django",
+      "symbol": "django.db.models.Q",
+      "file": "pontoon/insights/utils.py",
+      "line": 57
+    },
+    {
+      "package": "django",
+      "symbol": "django.db.models.Q",
+      "file": "pontoon/tags/utils.py",
+      "line": 93
+    }
+  ]
+}

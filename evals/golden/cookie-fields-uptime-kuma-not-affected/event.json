@@ -1,0 +1,37 @@
+{
+  "event_id": "2ca0f4e1-941b-57f1-98fe-de211bc2c3ee",
+  "version": 1,
+  "event_type": "vulnerability",
+  "subject": {
+    "kind": "package",
+    "ecosystem": "npm",
+    "name": "cookie",
+    "ranges": [
+      {
+        "introduced": "0",
+        "fixed": "0.7.0"
+      }
+    ],
+    "symbols": []
+  },
+  "aliases": [
+    "CVE-2024-47764",
+    "GHSA-pxg6-pf52-xh8x"
+  ],
+  "severity": "low",
+  "epss": null,
+  "exploited": false,
+  "trust": 0.9,
+  "sources": [
+    {
+      "source": "osv",
+      "source_id": "GHSA-pxg6-pf52-xh8x",
+      "url": "https://osv.dev/vulnerability/GHSA-pxg6-pf52-xh8x",
+      "trust": 0.9,
+      "withdrawn": null
+    }
+  ],
+  "lane": "normal",
+  "first_seen_at": "2024-10-04T20:31:00Z",
+  "updated_at": "2026-09-10T03:50:19Z"
+}

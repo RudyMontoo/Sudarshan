@@ -1,0 +1,187 @@
+{
+  "url": "https://github.com/jsvine/pdfplumber",
+  "commit": "c6a24be50d6e405e22f84b75e980737541e33732",
+  "licence": "MIT (LICENSE.txt)",
+  "dependencies": [
+    {
+      "ecosystem": "pypi",
+      "package": "pdfminer-six",
+      "version": "20250506",
+      "manifest_path": "requirements.txt",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": [
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdfinterp.PDFPageInterpreter",
+      "file": "pdfplumber/page.py",
+      "line": 264
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.layout.LAParams",
+      "file": "pdfplumber/pdf.py",
+      "line": 44
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdfdocument.PDFDocument",
+      "file": "pdfplumber/pdf.py",
+      "line": 50
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdfparser.PDFParser",
+      "file": "pdfplumber/pdf.py",
+      "line": 50
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdfinterp.PDFResourceManager",
+      "file": "pdfplumber/pdf.py",
+      "line": 53
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdfpage.PDFPage.create_pages",
+      "file": "pdfplumber/pdf.py",
+      "line": 154
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdftypes.resolve1",
+      "file": "pdfplumber/structure.py",
+      "line": 175
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdftypes.resolve1",
+      "file": "pdfplumber/structure.py",
+      "line": 176
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdftypes.resolve1",
+      "file": "pdfplumber/structure.py",
+      "line": 177
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.data_structures.NumberTree",
+      "file": "pdfplumber/structure.py",
+      "line": 194
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdftypes.resolve1",
+      "file": "pdfplumber/structure.py",
+      "line": 204
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdftypes.resolve1",
+      "file": "pdfplumber/structure.py",
+      "line": 224
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdftypes.resolve1",
+      "file": "pdfplumber/structure.py",
+      "line": 245
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdftypes.resolve1",
+      "file": "pdfplumber/structure.py",
+      "line": 281
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdftypes.resolve1",
+      "file": "pdfplumber/structure.py",
+      "line": 288
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdftypes.resolve1",
+      "file": "pdfplumber/structure.py",
+      "line": 289
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdftypes.resolve1",
+      "file": "pdfplumber/structure.py",
+      "line": 290
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdftypes.resolve1",
+      "file": "pdfplumber/structure.py",
+      "line": 291
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdftypes.resolve1",
+      "file": "pdfplumber/structure.py",
+      "line": 293
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdftypes.resolve1",
+      "file": "pdfplumber/structure.py",
+      "line": 323
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdftypes.resolve1",
+      "file": "pdfplumber/structure.py",
+      "line": 354
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdftypes.resolve1",
+      "file": "pdfplumber/structure.py",
+      "line": 366
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdftypes.resolve1",
+      "file": "pdfplumber/structure.py",
+      "line": 372
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdftypes.resolve1",
+      "file": "pdfplumber/structure.py",
+      "line": 378
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdftypes.resolve1",
+      "file": "pdfplumber/structure.py",
+      "line": 394
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdftypes.resolve1",
+      "file": "pdfplumber/structure.py",
+      "line": 423
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdftypes.resolve1",
+      "file": "pdfplumber/structure.py",
+      "line": 431
+    },
+    {
+      "package": "pdfminer-six",
+      "symbol": "pdfminer.pdftypes.resolve1",
+      "file": "pdfplumber/structure.py",
+      "line": 444
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "relevant": true,
+  "reachable": "proven",
+  "severity": "high",
+  "fix": "There is no fixed version on npm. Install 0.19.3 or later from https://cdn.sheetjs.com instead, in packages/nodes-base/package.json and package-lock.json.",
+  "must_cite": [
+    "package-lock.json:41548",
+    "packages/nodes-base/nodes/SpreadsheetFile/SpreadsheetFile.node.ts:328"
+  ]
+}

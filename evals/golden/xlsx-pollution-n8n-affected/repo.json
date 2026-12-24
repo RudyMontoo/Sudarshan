@@ -1,0 +1,43 @@
+{
+  "url": "https://github.com/n8n-io/n8n",
+  "commit": "7c4aa1f7b23d9d1adda750899bb9d32204c8b7ec",
+  "licence": "Sustainable Use License (LICENSE.md)",
+  "dependencies": [
+    {
+      "ecosystem": "npm",
+      "package": "xlsx",
+      "version": "0.17.5",
+      "manifest_path": "package-lock.json",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": [
+    {
+      "package": "xlsx",
+      "symbol": "xlsx.utils.decode_col",
+      "file": "packages/nodes-base/nodes/Google/Sheet/GoogleSheet.ts",
+      "line": 291
+    },
+    {
+      "package": "xlsx",
+      "symbol": "xlsx.utils.encode_col",
+      "file": "packages/nodes-base/nodes/Google/Sheet/GoogleSheet.ts",
+      "line": 292
+    },
+    {
+      "package": "xlsx",
+      "symbol": "xlsx.utils.sheet_to_json",
+      "file": "packages/nodes-base/nodes/SpreadsheetFile/SpreadsheetFile.node.ts",
+      "line": 366
+    },
+    {
+      "package": "xlsx",
+      "symbol": "xlsx.utils.json_to_sheet",
+      "file": "packages/nodes-base/nodes/SpreadsheetFile/SpreadsheetFile.node.ts",
+      "line": 431
+    }
+  ]
+}

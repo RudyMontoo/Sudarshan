@@ -2,6 +2,8 @@
 
 Format: `YYYY-MM-DD · TASK-ID · summary · files · logs/work/<file>.md`
 
+2026-12-25 · P2-2 (batch 5 of the golden set) · 8 new golden cases (EO-2), 4 affected and 4 not, all 8 reviewed and approved by Rudra, so all 40 count and the target of 40 is met. New: flaws with no fixed version, and safe repos where another package brings in the flawed one. · `evals/golden/`, `tests/test_hooks.py` · logs/work/2026-12-25_P2-2-batch-5.md
+
 2026-12-25 · P2-2 (batch 4 of the golden set) · 10 new golden cases (EO-2), 5 affected and 5 not; all 10 reviewed and approved by Rudra, so 32 of 40 count. New: the first two low-severity flaws, two flaws used in real attacks with an affected and a safe repo each, and a repo that is safe because its version is older. · `evals/golden/`, `tests/test_hooks.py` · logs/work/2026-12-25_P2-2-batch-4.md
 
 2026-12-24 · P2-2 (batch 3 of the golden set) · 8 new golden cases (EO-2), 4 affected and 4 not; all 8 reviewed and approved by Rudra, so 22 of 40 count. New situations: a flaw behind one option, a package only used by developers, malware pulled in by another package, and a repo that already has the fix. · `evals/golden/`, `tests/test_hooks.py` · logs/work/2026-12-24_P2-2-batch-3.md

@@ -1,0 +1,10 @@
+{
+  "relevant": true,
+  "reachable": "proven",
+  "severity": "high",
+  "fix": "Upgrade pdfminer.six to 20251107 or later in requirements.txt.",
+  "must_cite": [
+    "requirements.txt:1",
+    "pdfplumber/page.py:266"
+  ]
+}

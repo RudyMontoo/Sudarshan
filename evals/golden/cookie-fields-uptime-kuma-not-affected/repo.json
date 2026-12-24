@@ -1,0 +1,28 @@
+{
+  "url": "https://github.com/louislam/uptime-kuma",
+  "commit": "2778929f7457b76d2e72f09f1dd3d28a0c157698",
+  "licence": "MIT (LICENSE)",
+  "dependencies": [
+    {
+      "ecosystem": "npm",
+      "package": "cookie",
+      "version": "0.6.0",
+      "manifest_path": "package-lock.json",
+      "direct": false,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    },
+    {
+      "ecosystem": "npm",
+      "package": "cookie",
+      "version": "0.4.2",
+      "manifest_path": "package-lock.json",
+      "direct": false,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": []
+}

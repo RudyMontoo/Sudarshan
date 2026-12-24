@@ -1,0 +1,45 @@
+{
+  "event_id": "642ada57-e297-5fee-9122-3159adf7a5f5",
+  "version": 1,
+  "event_type": "vulnerability",
+  "subject": {
+    "kind": "package",
+    "ecosystem": "pypi",
+    "name": "django",
+    "ranges": [
+      {
+        "introduced": "0",
+        "fixed": "4.2.26"
+      },
+      {
+        "introduced": "5.0a1",
+        "fixed": "5.1.14"
+      },
+      {
+        "introduced": "5.2a1",
+        "fixed": "5.2.8"
+      }
+    ],
+    "symbols": []
+  },
+  "aliases": [
+    "CVE-2025-64459",
+    "GHSA-frmv-pr5f-9mcr"
+  ],
+  "severity": "critical",
+  "epss": null,
+  "exploited": false,
+  "trust": 0.9,
+  "sources": [
+    {
+      "source": "osv",
+      "source_id": "GHSA-frmv-pr5f-9mcr",
+      "url": "https://osv.dev/vulnerability/GHSA-frmv-pr5f-9mcr",
+      "trust": 0.9,
+      "withdrawn": null
+    }
+  ],
+  "lane": "critical",
+  "first_seen_at": "2025-11-05T15:31:07Z",
+  "updated_at": "2026-06-05T14:45:52Z"
+}

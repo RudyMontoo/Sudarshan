@@ -1,0 +1,37 @@
+{
+  "event_id": "7ccc81d8-1faf-5984-813a-684a16d82ab9",
+  "version": 1,
+  "event_type": "vulnerability",
+  "subject": {
+    "kind": "package",
+    "ecosystem": "pypi",
+    "name": "jinja2",
+    "ranges": [
+      {
+        "introduced": "0",
+        "fixed": "3.1.6"
+      }
+    ],
+    "symbols": []
+  },
+  "aliases": [
+    "CVE-2025-27516",
+    "GHSA-cpwx-vrp4-4pq7"
+  ],
+  "severity": "medium",
+  "epss": null,
+  "exploited": false,
+  "trust": 0.9,
+  "sources": [
+    {
+      "source": "osv",
+      "source_id": "GHSA-cpwx-vrp4-4pq7",
+      "url": "https://osv.dev/vulnerability/GHSA-cpwx-vrp4-4pq7",
+      "trust": 0.9,
+      "withdrawn": null
+    }
+  ],
+  "lane": "normal",
+  "first_seen_at": "2025-03-05T20:40:14Z",
+  "updated_at": "2026-11-18T00:45:13Z"
+}
