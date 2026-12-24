@@ -72,7 +72,7 @@ stay open as follow-ups, **not gate blockers**. P1-11d done 2026-12-19.
 ## Phase 2 — Reason (context engineering, LLM eval, MLflow) · specs 04, 06, 07
 - [x] P2-1 MLflow server (evals, prompt registry) + Langfuse self-hosted tracing via `sudarshan_common.tracing` (EO-1, EO-1b, ADR-008)
 - [ ] P2-1b LangSmith backend for `sudarshan_common.tracing` (F0-9, CR-14, ADR-008) — optional; split from P2-1 because a real test needs a LangSmith account and sends traces to a third party. Until then `SUDARSHAN_TRACING=langsmith` is a clear error. Not a gate blocker.
-- [ ] P2-2 Golden set: 40+ cases, half not-affected (EO-2, `/add-eval-case`)
+- [x] P2-2 Golden set: 40+ cases, half not-affected (EO-2, `/add-eval-case`)
 - [ ] P2-3 Record a baseline (simple prompt) before any tuning
 - [ ] P2-4 Context Engine: hybrid retrieval, RRF, budget fitter (CR-1, CR-2, CR-6)
 - [ ] P2-5 Decision memory table + retrieval (CR-3)

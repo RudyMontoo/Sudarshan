@@ -16,6 +16,11 @@ DT-5):
 * `const { a } = require('m')`   → `a` -> `m.a`
 * `const { a: b } = require('m')`→ `b` -> `m.a`
 * `import x = require('m')`      → `x` -> module `m` (TypeScript only)
+* `await import('m')`            → like `require('m')`, in every shape above
+
+A loaded module can also be used in place: `require('m').a()`. Its `default` member is
+the module itself, because `import x from 'm'` already is. A bare `import('m')` is only
+a promise, so `import('m').then(m => m.a())` is not followed.
 
 Both `f(...)` and `new F(...)` are call sites, and are stored the same way: a flaw in a
 class is reached by constructing it, and FI-4 matches on the symbol, not on how it was
@@ -84,6 +89,46 @@ def _module_string(string_node: Node) -> str | None:
     return None
 
 
+def _member(binding: Binding, name: str) -> Binding:
+    """What `x.name` is, when `x` is `binding`."""
+    package, symbol = binding
+    if name == "default" and symbol == package:
+        return binding
+    return package, f"{symbol}.{name}"
+
+
+def _loaded_module(call: Node, loader: str) -> Binding | None:
+    """The module in `require('m')` or `import('m')`; `loader` is the callee's type."""
+    func = call.child_by_field_name("function")
+    arguments = call.child_by_field_name("arguments")
+    if func is None or arguments is None or func.type != loader:
+        return None
+    if loader == "identifier" and _text(func) != "require":
+        return None
+    string = next((c for c in arguments.named_children if c.type == "string"), None)
+    module = _module_string(string) if string is not None else None
+    return (module, module) if module is not None else None
+
+
+def _resolve(node: Node, bindings: dict[str, Binding]) -> Binding | None:
+    """The package and symbol an expression names, or None if no import explains it."""
+    node = _unwrap(node)
+    if node.type == "identifier":
+        return bindings.get(_text(node))
+    if node.type == "member_expression":
+        obj = node.child_by_field_name("object")
+        prop = node.child_by_field_name("property")
+        base = _resolve(obj, bindings) if obj is not None else None
+        return _member(base, _text(prop)) if base and prop is not None else None
+    if node.type == "call_expression":
+        return _loaded_module(node, "identifier")
+    if node.type == "await_expression" and node.named_children:
+        awaited = _unwrap(node.named_children[-1])
+        if awaited.type == "call_expression":
+            return _loaded_module(awaited, "import")
+    return None
+
+
 def _bind_import_clause(
     bindings: dict[str, Binding], clause: Node, module: str
 ) -> None:
@@ -106,27 +151,14 @@ def _bind_import_clause(
                 member = _text(name_node)
                 alias_node = spec.child_by_field_name("alias")
                 local = _text(alias_node) if alias_node is not None else member
-                bindings[local] = (module, f"{module}.{member}")
+                bindings[local] = _member((module, module), member)
 
 
-def _bind_require_declarator(bindings: dict[str, Binding], declarator: Node) -> None:
+def _bind_declarator(bindings: dict[str, Binding], declarator: Node) -> None:
     value = declarator.child_by_field_name("value")
-    if value is None:
-        return
-    value = _unwrap(value)
-    if value.type != "call_expression":
-        return
-    func = value.child_by_field_name("function")
-    if func is None or func.type != "identifier" or _text(func) != "require":
-        return
-    arguments = value.child_by_field_name("arguments")
-    if arguments is None:
-        return
-    string_args = [c for c in arguments.named_children if c.type == "string"]
-    if not string_args:
-        return
-    module = _module_string(string_args[0])
-    if module is None:
+    # No bindings: only a module loaded right here counts, not a copy of another name.
+    loaded = _resolve(value, {}) if value is not None else None
+    if loaded is None:
         return
 
     name_node = declarator.child_by_field_name("name")
@@ -134,7 +166,7 @@ def _bind_require_declarator(bindings: dict[str, Binding], declarator: Node) -> 
         return
     if name_node.type == "identifier":
         # `const x = require('m')`
-        bindings[_text(name_node)] = (module, module)
+        bindings[_text(name_node)] = loaded
     elif name_node.type == "object_pattern":
         for entry in name_node.named_children:
             if entry.type == "pair_pattern":
@@ -143,12 +175,11 @@ def _bind_require_declarator(bindings: dict[str, Binding], declarator: Node) -> 
                 value_node = entry.child_by_field_name("value")
                 if key is None or value_node is None:
                     continue
-                member = _text(key)
-                bindings[_text(value_node)] = (module, f"{module}.{member}")
+                bindings[_text(value_node)] = _member(loaded, _text(key))
             elif entry.type == "shorthand_property_identifier_pattern":
                 # `const { a } = require('m')`
                 member = _text(entry)
-                bindings[member] = (module, f"{module}.{member}")
+                bindings[member] = _member(loaded, member)
 
 
 def _bind_import_require(bindings: dict[str, Binding], clause: Node) -> None:
@@ -176,29 +207,12 @@ def _import_bindings(root: Node) -> dict[str, Binding]:
         elif node.type == "import_require_clause":
             _bind_import_require(bindings, node)
         elif node.type == "variable_declarator":
-            _bind_require_declarator(bindings, node)
+            _bind_declarator(bindings, node)
         for child in node.children:
             walk(child)
 
     walk(root)
     return bindings
-
-
-def _dotted_call_path(func: Node) -> tuple[str, list[str]] | None:
-    func = _unwrap(func)
-    if func.type == "identifier":
-        return _text(func), []
-    if func.type == "member_expression":
-        obj = func.child_by_field_name("object")
-        prop = func.child_by_field_name("property")
-        if obj is None or prop is None:
-            return None
-        base = _dotted_call_path(obj)
-        if base is None:
-            return None
-        base_name, attrs = base
-        return base_name, [*attrs, _text(prop)]
-    return None
 
 
 def _extract(source: bytes, parser: Parser) -> list[CallSite]:
@@ -210,15 +224,9 @@ def _extract(source: bytes, parser: Parser) -> list[CallSite]:
         callee_field = _CALLEE_FIELD.get(node.type)
         if callee_field is not None:
             callee = node.child_by_field_name(callee_field)
-            if callee is not None:
-                resolved = _dotted_call_path(callee)
-                if resolved is not None:
-                    base_name, attrs = resolved
-                    binding = bindings.get(base_name)
-                    if binding is not None:
-                        package, prefix = binding
-                        symbol = ".".join([prefix, *attrs]) if attrs else prefix
-                        rows.append((package, symbol, node.start_point.row + 1))
+            resolved = _resolve(callee, bindings) if callee is not None else None
+            if resolved is not None:
+                rows.append((*resolved, node.start_point.row + 1))
         for child in node.children:
             walk(child)
 

@@ -944,9 +944,11 @@ def test_f0_7_session_start_surfaces_recent_tasks_and_open_proposals() -> None:
     # Then "First 6 golden cases" until the P2-2 review pushed it out.
     # Then "the twin does not follow the object" until P2-2's third batch pushed it out.
     # Then "8 more golden cases" until P2-2's fourth batch pushed it out.
+    # Then "MLflow now keeps runs in Postgres" until P2-2's fifth batch pushed it out.
+    # Then "All 14 golden cases are approved" until FIX-dt5-dynamic-import did.
     # A phrase, not a bare task id: "P1-GATE-CHECK" heads three entries in this window,
     # so the id could not tell "the 5th entry is shown" from "one of them is".
-    assert "MLflow now keeps runs in Postgres" in result.stdout
+    assert "The twin sent its GitHub token" in result.stdout
     assert "Open proposals waiting for Rudra:" in result.stdout
     # An *open* proposal, because that is what this half of the hook promises. The id
     # here was `PROP-003` until P1-6, which only ever passed because a CHANGELOG entry

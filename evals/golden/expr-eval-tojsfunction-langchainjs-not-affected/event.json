@@ -1,0 +1,37 @@
+{
+  "event_id": "e58fac74-dd19-551e-b6c6-f3deed55fca8",
+  "version": 1,
+  "event_type": "vulnerability",
+  "subject": {
+    "kind": "package",
+    "ecosystem": "npm",
+    "name": "expr-eval",
+    "ranges": [
+      {
+        "introduced": "0",
+        "last_affected": "2.0.2"
+      }
+    ],
+    "symbols": []
+  },
+  "aliases": [
+    "CVE-2026-12866",
+    "GHSA-q9v2-7m5w-4693"
+  ],
+  "severity": "critical",
+  "epss": null,
+  "exploited": false,
+  "trust": 0.9,
+  "sources": [
+    {
+      "source": "osv",
+      "source_id": "GHSA-q9v2-7m5w-4693",
+      "url": "https://osv.dev/vulnerability/GHSA-q9v2-7m5w-4693",
+      "trust": 0.9,
+      "withdrawn": null
+    }
+  ],
+  "lane": "critical",
+  "first_seen_at": "2026-06-23T06:30:41Z",
+  "updated_at": "2026-09-22T14:45:10Z"
+}

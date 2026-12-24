@@ -1,0 +1,37 @@
+{
+  "event_id": "620b0250-2d40-500f-b171-685a9ba58fbf",
+  "version": 1,
+  "event_type": "vulnerability",
+  "subject": {
+    "kind": "package",
+    "ecosystem": "pypi",
+    "name": "pdfminer-six",
+    "ranges": [
+      {
+        "introduced": "0",
+        "fixed": "20251107"
+      }
+    ],
+    "symbols": []
+  },
+  "aliases": [
+    "CVE-2025-64512",
+    "GHSA-wf5f-4jwr-ppcp"
+  ],
+  "severity": "high",
+  "epss": null,
+  "exploited": false,
+  "trust": 0.9,
+  "sources": [
+    {
+      "source": "osv",
+      "source_id": "GHSA-wf5f-4jwr-ppcp",
+      "url": "https://osv.dev/vulnerability/GHSA-wf5f-4jwr-ppcp",
+      "trust": 0.9,
+      "withdrawn": null
+    }
+  ],
+  "lane": "normal",
+  "first_seen_at": "2025-11-07T20:52:24Z",
+  "updated_at": "2026-07-07T17:56:32Z"
+}

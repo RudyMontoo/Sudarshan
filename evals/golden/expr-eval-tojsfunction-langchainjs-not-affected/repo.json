@@ -1,0 +1,25 @@
+{
+  "url": "https://github.com/langchain-ai/langchainjs",
+  "commit": "e346ec85b011984f3e9b2c51e73c669a26377e6a",
+  "licence": "MIT (LICENSE)",
+  "dependencies": [
+    {
+      "ecosystem": "npm",
+      "package": "expr-eval",
+      "version": "2.0.2",
+      "manifest_path": "yarn.lock",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": [
+    {
+      "package": "expr-eval",
+      "symbol": "expr-eval.Parser.evaluate",
+      "file": "libs/langchain-community/src/tools/calculator.ts",
+      "line": 32
+    }
+  ]
+}

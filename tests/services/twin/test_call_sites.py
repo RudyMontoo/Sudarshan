@@ -178,6 +178,67 @@ def test_dt5_js_new_on_a_name_never_imported_is_not_reported() -> None:
     assert rows == []
 
 
+@pytest.mark.parametrize(
+    ("source", "symbol"),
+    [
+        # Memos draws its diagrams with exactly this shape.
+        (b'const m = (await import("yaml")).default;\nm.load(a);', "yaml.load"),
+        (b'const m = await import("yaml");\nm.load(a);', "yaml.load"),
+        (b'const m = await import("yaml");\nm.default.load(a);', "yaml.load"),
+        (b'const { load } = await import("yaml");\nload(a);', "yaml.load"),
+        (b'const { load: l } = await import("yaml");\nl(a);', "yaml.load"),
+        (b'const { default: y } = await import("yaml");\ny.load(a);', "yaml.load"),
+        (b'const l = (await import("yaml")).load;\nl(a);', "yaml.load"),
+        (b'\n(await import("yaml")).load(a);', "yaml.load"),
+        (b'const { VM } = await import("yaml");\nnew VM();', "yaml.VM"),
+    ],
+)
+def test_dt5_js_a_dynamic_import_is_resolved(source: bytes, symbol: str) -> None:
+    body = b"async function f() {" + source + b"}\n"
+    for extract in (extract_javascript, extract_typescript, extract_tsx):
+        assert extract(body) == [("yaml", symbol, 2)]
+
+
+@pytest.mark.parametrize(
+    ("source", "symbol"),
+    [
+        (b'const l = require("yaml").load;\nl(a);', "yaml.load"),
+        (b'\nrequire("yaml").load(a);', "yaml.load"),
+        (b'\nrequire("yaml")(a);', "yaml"),
+        (b'\nnew (require("yaml").VM)();', "yaml.VM"),
+    ],
+)
+def test_dt5_js_a_require_used_in_place_is_resolved(source: bytes, symbol: str) -> None:
+    assert extract_javascript(source) == [("yaml", symbol, 2)]
+
+
+def test_dt5_js_the_default_member_is_the_module_itself() -> None:
+    """`import x` and `import { default as x }` name the same thing."""
+    rows = extract_javascript(
+        b'import { default as y } from "yaml";\ny.load(a);\n'
+        b'import * as z from "yaml";\nz.default.load(a);\n'
+    )
+    assert rows == [("yaml", "yaml.load", 2), ("yaml", "yaml.load", 4)]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        b'await import("yaml");',
+        b"const m = await import(name); m.load(a);",
+        b'const p = import("yaml"); p.then(a);',  # a promise, not the module
+        b'import("yaml").then(a);',
+    ],
+)
+def test_dt5_js_what_is_not_the_module_is_not_reported(source: bytes) -> None:
+    assert extract_javascript(source) == []
+
+
+def test_dt5_js_what_a_required_function_returned_is_not_the_module() -> None:
+    rows = extract_javascript(b'const v = require("yaml")(a);\nv.load(a);\n')
+    assert rows == [("yaml", "yaml", 1)]
+
+
 def test_js_package_is_the_raw_module_string_not_split() -> None:
     """`package` is the module string exactly as written — `@babel/core` and
     `lodash/debounce` are never split (same "raw, no normalisation" choice as

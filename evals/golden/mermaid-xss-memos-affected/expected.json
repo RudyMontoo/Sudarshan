@@ -1,0 +1,10 @@
+{
+  "relevant": true,
+  "reachable": "proven",
+  "severity": "medium",
+  "fix": "Upgrade mermaid to 11.10.0 or later in web/package.json and web/pnpm-lock.yaml.",
+  "must_cite": [
+    "web/pnpm-lock.yaml:2802",
+    "web/src/components/MemoContent/MermaidBlock.tsx:15"
+  ]
+}

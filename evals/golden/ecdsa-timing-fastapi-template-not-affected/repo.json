@@ -1,0 +1,18 @@
+{
+  "url": "https://github.com/fastapi/full-stack-fastapi-template",
+  "commit": "1b8b78415f0b2397bbd10b73caaf44c01299b969",
+  "licence": "MIT (LICENSE)",
+  "dependencies": [
+    {
+      "ecosystem": "pypi",
+      "package": "ecdsa",
+      "version": "0.18.0",
+      "manifest_path": "backend/poetry.lock",
+      "direct": false,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": []
+}

@@ -1,0 +1,31 @@
+{
+  "url": "https://github.com/usememos/memos",
+  "commit": "c3d4f8e9d1f74eb29143f52bb0c2e5e9027c07e5",
+  "licence": "MIT (LICENSE)",
+  "dependencies": [
+    {
+      "ecosystem": "npm",
+      "package": "mermaid",
+      "version": "11.9.0",
+      "manifest_path": "web/pnpm-lock.yaml",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": [
+    {
+      "package": "mermaid",
+      "symbol": "mermaid.initialize",
+      "file": "web/src/components/MemoContent/MermaidBlock.tsx",
+      "line": 13
+    },
+    {
+      "package": "mermaid",
+      "symbol": "mermaid.run",
+      "file": "web/src/components/MemoContent/MermaidBlock.tsx",
+      "line": 15
+    }
+  ]
+}

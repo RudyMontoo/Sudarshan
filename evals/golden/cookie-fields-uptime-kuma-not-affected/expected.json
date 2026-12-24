@@ -1,0 +1,10 @@
+{
+  "relevant": true,
+  "reachable": "not_reachable",
+  "severity": null,
+  "fix": null,
+  "must_cite": [
+    "package-lock.json:8318",
+    "server/uptime-kuma-server.js:110"
+  ]
+}

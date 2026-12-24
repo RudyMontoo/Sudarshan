@@ -1,0 +1,25 @@
+{
+  "url": "https://github.com/oobabooga/text-generation-webui",
+  "commit": "9ac4d81c8bc8fd1d72817949be27e2b6cd7c7c40",
+  "licence": "AGPL-3.0 (LICENSE)",
+  "dependencies": [
+    {
+      "ecosystem": "pypi",
+      "package": "jinja2",
+      "version": "3.1.5",
+      "manifest_path": "requirements.txt",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": [
+    {
+      "package": "jinja2",
+      "symbol": "jinja2.sandbox.ImmutableSandboxedEnvironment",
+      "file": "modules/chat.py",
+      "line": 38
+    }
+  ]
+}
