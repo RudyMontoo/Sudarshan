@@ -1,0 +1,37 @@
+{
+  "event_id": "3479903f-115b-5888-ba23-1d83d3341eae",
+  "version": 1,
+  "event_type": "vulnerability",
+  "subject": {
+    "kind": "package",
+    "ecosystem": "pypi",
+    "name": "pyjwt",
+    "ranges": [
+      {
+        "introduced": "1.5.0",
+        "fixed": "2.4.0"
+      }
+    ],
+    "symbols": []
+  },
+  "aliases": [
+    "CVE-2022-29217",
+    "GHSA-ffqj-6fqr-9h24"
+  ],
+  "severity": "high",
+  "epss": null,
+  "exploited": false,
+  "trust": 0.9,
+  "sources": [
+    {
+      "source": "osv",
+      "source_id": "GHSA-ffqj-6fqr-9h24",
+      "url": "https://osv.dev/vulnerability/GHSA-ffqj-6fqr-9h24",
+      "trust": 0.9,
+      "withdrawn": null
+    }
+  ],
+  "lane": "normal",
+  "first_seen_at": "2022-05-24T22:17:27Z",
+  "updated_at": "2024-10-15T16:27:42Z"
+}

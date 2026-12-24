@@ -1,0 +1,85 @@
+{
+  "url": "https://github.com/home-assistant/core",
+  "commit": "58c6702080be0ba9d70c116249c79c5179e01ec8",
+  "licence": "Apache-2.0 (LICENSE.md)",
+  "dependencies": [
+    {
+      "ecosystem": "pypi",
+      "package": "pyjwt",
+      "version": "1.7.1",
+      "manifest_path": "requirements.txt",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": [
+    {
+      "package": "pyjwt",
+      "symbol": "jwt.encode",
+      "file": "homeassistant/auth/__init__.py",
+      "line": 441
+    },
+    {
+      "package": "pyjwt",
+      "symbol": "jwt.decode",
+      "file": "homeassistant/auth/__init__.py",
+      "line": 456
+    },
+    {
+      "package": "pyjwt",
+      "symbol": "jwt.decode",
+      "file": "homeassistant/auth/__init__.py",
+      "line": 472
+    },
+    {
+      "package": "pyjwt",
+      "symbol": "jwt.encode",
+      "file": "homeassistant/components/google_assistant/http.py",
+      "line": 51
+    },
+    {
+      "package": "pyjwt",
+      "symbol": "jwt.decode",
+      "file": "homeassistant/components/html5/notify.py",
+      "line": 320
+    },
+    {
+      "package": "pyjwt",
+      "symbol": "jwt.decode",
+      "file": "homeassistant/components/html5/notify.py",
+      "line": 325
+    },
+    {
+      "package": "pyjwt",
+      "symbol": "jwt.encode",
+      "file": "homeassistant/components/html5/notify.py",
+      "line": 559
+    },
+    {
+      "package": "pyjwt",
+      "symbol": "jwt.encode",
+      "file": "homeassistant/components/http/auth.py",
+      "line": 32
+    },
+    {
+      "package": "pyjwt",
+      "symbol": "jwt.decode",
+      "file": "homeassistant/components/http/auth.py",
+      "line": 80
+    },
+    {
+      "package": "pyjwt",
+      "symbol": "jwt.encode",
+      "file": "homeassistant/helpers/config_entry_oauth2_flow.py",
+      "line": 488
+    },
+    {
+      "package": "pyjwt",
+      "symbol": "jwt.decode",
+      "file": "homeassistant/helpers/config_entry_oauth2_flow.py",
+      "line": 497
+    }
+  ]
+}

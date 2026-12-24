@@ -1,0 +1,415 @@
+{
+  "url": "https://github.com/searx/searx",
+  "commit": "ae122ea943f77600fd97556503c483dcd92e1e63",
+  "licence": "AGPL-3.0 (LICENSE)",
+  "dependencies": [
+    {
+      "ecosystem": "pypi",
+      "package": "lxml",
+      "version": "4.6.3",
+      "manifest_path": "requirements.txt",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": [
+    {
+      "package": "lxml",
+      "symbol": "lxml.etree.fromstring",
+      "file": "searx/autocomplete.py",
+      "line": 46
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.etree.fromstring",
+      "file": "searx/autocomplete.py",
+      "line": 71
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/1337x.py",
+      "line": 35
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/ahmia.py",
+      "line": 52
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/apkmirror.py",
+      "line": 50
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/archlinux.py",
+      "line": 134
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/arxiv.py",
+      "line": 46
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.etree.XML",
+      "file": "searx/engines/base.py",
+      "line": 75
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/bing.py",
+      "line": 64
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/bing.py",
+      "line": 113
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/bing_images.py",
+      "line": 79
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.etree.fromstring",
+      "file": "searx/engines/bing_news.py",
+      "line": 92
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.etree.XPath",
+      "file": "searx/engines/bing_news.py",
+      "line": 113
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/bing_videos.py",
+      "line": 84
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/btdigg.py",
+      "line": 44
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.tostring",
+      "file": "searx/engines/btdigg.py",
+      "line": 59
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/deviantart.py",
+      "line": 54
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/dictzone.py",
+      "line": 40
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/digbt.py",
+      "line": 36
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.document_fromstring",
+      "file": "searx/engines/digg.py",
+      "line": 52
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/doku.py",
+      "line": 47
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/duckduckgo.py",
+      "line": 97
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/duckduckgo_definitions.py",
+      "line": 53
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/duden.py",
+      "line": 58
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/ebay.py",
+      "line": 44
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/etools.py",
+      "line": 45
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/fdroid.py",
+      "line": 40
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/framalibre.py",
+      "line": 49
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/gentoo.py",
+      "line": 118
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/google.py",
+      "line": 239
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/google.py",
+      "line": 305
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/google_images.py",
+      "line": 139
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/google_news.py",
+      "line": 130
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/google_scholar.py",
+      "line": 121
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/google_videos.py",
+      "line": 156
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/ina.py",
+      "line": 56
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/kickass.py",
+      "line": 47
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/not_evil.py",
+      "line": 53
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/nyaa.py",
+      "line": 50
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.etree.XML",
+      "file": "searx/engines/pubmed.py",
+      "line": 55
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.etree.XML",
+      "file": "searx/engines/pubmed.py",
+      "line": 67
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/rumble.py",
+      "line": 48
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/seznam.py",
+      "line": 32
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/seznam.py",
+      "line": 55
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/soundcloud.py",
+      "line": 51
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/stackoverflow.py",
+      "line": 50
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/startpage.py",
+      "line": 74
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/startpage.py",
+      "line": 173
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/tokyotoshokan.py",
+      "line": 42
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/torrentz.py",
+      "line": 44
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/wikipedia.py",
+      "line": 96
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.etree.XML",
+      "file": "searx/engines/wolframalpha_api.py",
+      "line": 73
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.etree.fromstring",
+      "file": "searx/engines/www1x.py",
+      "line": 40
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fragment_fromstring",
+      "file": "searx/engines/www1x.py",
+      "line": 42
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/xpath.py",
+      "line": 42
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/yahoo.py",
+      "line": 109
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/yahoo.py",
+      "line": 150
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/yahoo_news.py",
+      "line": 71
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx/engines/yggtorrent.py",
+      "line": 66
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.etree.XMLParser",
+      "file": "searx/plugins/https_rewrite.py",
+      "line": 52
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.etree.parse",
+      "file": "searx/plugins/https_rewrite.py",
+      "line": 56
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.tostring",
+      "file": "searx/utils.py",
+      "line": 152
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.etree.XPath",
+      "file": "searx/utils.py",
+      "line": 523
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx_extra/update/update_engine_descriptions.py",
+      "line": 98
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx_extra/update/update_engine_descriptions.py",
+      "line": 100
+    },
+    {
+      "package": "lxml",
+      "symbol": "lxml.html.fromstring",
+      "file": "searx_extra/update/update_firefox_version.py",
+      "line": 33
+    }
+  ]
+}

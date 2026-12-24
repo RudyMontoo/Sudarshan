@@ -1,0 +1,37 @@
+{
+  "event_id": "fe91cb6c-4718-5f99-867e-4b4cccc3c525",
+  "version": 1,
+  "event_type": "vulnerability",
+  "subject": {
+    "kind": "package",
+    "ecosystem": "pypi",
+    "name": "sqlparse",
+    "ranges": [
+      {
+        "introduced": "0.1.15",
+        "fixed": "0.4.4"
+      }
+    ],
+    "symbols": []
+  },
+  "aliases": [
+    "CVE-2023-30608",
+    "GHSA-rrm6-wvj7-cwh2"
+  ],
+  "severity": "medium",
+  "epss": null,
+  "exploited": false,
+  "trust": 0.9,
+  "sources": [
+    {
+      "source": "osv",
+      "source_id": "GHSA-rrm6-wvj7-cwh2",
+      "url": "https://osv.dev/vulnerability/GHSA-rrm6-wvj7-cwh2",
+      "trust": 0.9,
+      "withdrawn": null
+    }
+  ],
+  "lane": "normal",
+  "first_seen_at": "2023-04-21T20:24:21Z",
+  "updated_at": "2025-11-04T17:36:56Z"
+}

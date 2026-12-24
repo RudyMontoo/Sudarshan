@@ -1,0 +1,12 @@
+{
+  "relevant": true,
+  "reachable": "not_reachable",
+  "severity": null,
+  "fix": null,
+  "must_cite": [
+    "requirements.txt:13",
+    "homeassistant/auth/__init__.py:472",
+    "homeassistant/components/html5/notify.py:325",
+    "homeassistant/components/html5/notify.py:323"
+  ]
+}
