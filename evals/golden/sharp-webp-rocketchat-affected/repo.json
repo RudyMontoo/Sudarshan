@@ -56,6 +56,12 @@
       "symbol": "sharp",
       "file": "server/routes/avatar/utils.js",
       "line": 18
+    },
+    {
+      "package": "sharp",
+      "symbol": "sharp",
+      "file": "server/services/image/service.ts",
+      "line": 45
     }
   ]
 }

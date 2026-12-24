@@ -2,6 +2,10 @@
 
 Format: `YYYY-MM-DD · TASK-ID · summary · files · logs/work/<file>.md`
 
+2026-12-24 · SEC-clone-token · Security fix. The twin sent its GitHub token to any server named in `POST /repos`, which needs no login (reproduced with a fake token). Now only `https://github.com/<owner>/<repo>` is registered or cloned, the askpass helper answers github.com's prompt only (so a redirect gets nothing), and a branch name that git could read as an option is refused (DT-1, DT-2). Every compose port is published on 127.0.0.1 only (F0-3). Also fixed: a push was ignored when the repo was registered without `.git`. The twin images must be rebuilt and the stack recreated. · `services/twin/src/sudarshan_twin/{clone_source,clone,api}.py`, `docker-compose.yml`, `tests/services/twin/`, `tests/test_compose.py` · logs/work/2026-12-24_SEC-clone-token.md
+
+2026-12-24 · P2-2 (review) · All 14 golden cases are approved (EO-2: 14 of 40): 4 reviewed by Rudra, 10 checked and approved by Claude because Rudra delegated it. No answer changed; call sites, manifests and notes were corrected in 5 cases first. · `evals/golden/`, `tests/test_hooks.py` · logs/work/2026-12-24_P2-2-review.md
+
 2026-12-24 · P2-1 · MLflow now keeps runs in Postgres and artifacts in the object store (EO-1, PROP-020), using the official `v3.19.0-full` image instead of one of our own; `llm_span` sends real traces to self-hosted Langfuse (EO-1b), refuses to run without its address or keys, and survives a Langfuse outage. Both round trips proven against the real servers, one at a time. Langfuse images pinned to 4.94.0 by digest; usage reporting off in both. LangSmith split out as P2-1b. · `docker-compose.yml`, `libs/sudarshan_common/`, `services/reasoner/pyproject.toml`, `uv.lock`, `docs/ROADMAP.md`, `tests/` · logs/work/2026-12-24_P2-1.md
 
 2026-12-24 · P2-2 (batch 2 of the golden set) · 8 more golden cases (EO-2), 4 affected and 4 not, with new kinds of flaw; 14 in total, all waiting for Rudra's review, none counted yet. Found, not fixed: the twin's parser skips TypeScript files and `new X(...)` calls in JavaScript (DT-5). · `evals/golden/`, `tests/test_hooks.py` · logs/work/2026-12-24_P2-2-batch-2.md

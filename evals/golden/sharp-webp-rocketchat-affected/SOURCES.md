@@ -19,8 +19,7 @@ The maintainers moved to sharp 0.32.6 in release 6.5.0 (`apps/meteor/package.jso
 An administrator can switch uploads off or block `image/webp`; the answer is for the defaults in
 the code. The nearby `metadata()` calls only read the header and are not the evidence. The
 advisory has no CVE of its own; it names the libwebp advisory, whose CVE is checked above.
-`repo.json` is what our twin's parser finds; it misses one more call, in
-`server/services/image/service.ts`.
+`repo.json` lists every call our twin's parser finds outside tests.
 
 ## Lines
 - `package-lock.json:32809` sha256 811a6217579904a00036aa8bd0b08f2aa2da991650eb277ec96f928167bab9bd ([open](https://github.com/RocketChat/Rocket.Chat/blob/a4ad199f13ebdb102067463e38632fbcab02fb9b/package-lock.json#L32809))

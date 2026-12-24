@@ -12,6 +12,26 @@
       "scope": "runtime",
       "pinned": true,
       "vendored": false
+    },
+    {
+      "ecosystem": "npm",
+      "package": "ws",
+      "version": "7.5.6",
+      "manifest_path": "packages/node_modules/@node-red/nodes/package.json",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    },
+    {
+      "ecosystem": "npm",
+      "package": "ws",
+      "version": "7.5.6",
+      "manifest_path": "package.json",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
     }
   ],
   "call_sites": [
