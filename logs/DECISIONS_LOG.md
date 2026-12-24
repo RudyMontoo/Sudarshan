@@ -283,4 +283,3 @@ Format: `YYYY-MM-DD · TASK-ID · decision · reason`
 2026-12-24 · P2-2 · deliberate demo and test-fixture repos are not used as cases · they show what their author wanted to show, not what real code does
 2026-12-24 · P2-2 · `exploited` in a golden case needs a recorded check against CISA's file at a fixed commit; "not checked" is written in `SOURCES.md` · the schema has only true and false, and an unchecked `false` was wrong for CVE-2023-4863
 2026-12-24 · P2-2 · `relevant` with `unknown` is not allowed as an expected answer; from a system it counts as affected · an answer key holds only what can be proven
-2026-12-24 · P2-2 · `call_sites` in a golden case holds the real calls, added by hand where the twin's parser misses them, and `SOURCES.md` says so · an answer key must not copy our own mistakes
