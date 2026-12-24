@@ -2461,7 +2461,7 @@ TypeScript?". The code went into the same task, since that task had asked for it
 is still to do. PROP-025 was not part of this approval.
 
 ## PROP-025 · FI-4 can answer `not_reachable` when the flawed code is used through an object or a default import
-Status: open
+Status: approved (option 1, without the table change) — 2026-12-24; applied the same day
 Raised: 2026-12-24 by session a147ba56-098c-4daf-9fb4-875bf5d5d046 during FIX-dt5-new-calls
 
 Problem:
@@ -2513,5 +2513,45 @@ Option 1 gives more `unknown` answers, which means more for Rudra to read but no
 How it would be tested:
 The five rows above as tests in `tests/services/filters/test_reachability.py`, with no row
 allowed to give `not_reachable`.
+
+Rudra's answer: **approved 2026-12-24**, option 1. Rudra's words: "YES" to option 1, then "DONE" to
+the exact FI-4 text, in a message that asked Rudra to run the branch command only if they approved
+it. No schema change was needed: the package itself and a class can both be recognised from the
+symbol already stored. What stays wrong is in PROP-026.
+
+## PROP-026 · Three uses the twin does not record can still give a wrong `not_reachable`
+Status: open
+Raised: 2026-12-24 by session a147ba56-098c-4daf-9fb4-875bf5d5d046 during PROP-025
+
+Problem:
+After PROP-025, FI-4 can still answer `not_reachable` for a repo that uses the flawed code:
+1. A lowercase function that returns an object: `const c = axios.create(); c.get(u)`.
+2. A function passed or copied without being called: `xs.map(yaml.load)`, `const l = yaml.load`.
+3. A class that is only extended: `class A extends VM {}`.
+
+Cases 2 and 3 only go wrong when the repo also has another, harmless call of the package. With no
+call at all, FI-4 answers `unknown`.
+
+Evidence (test, metric, doc link):
+Run 2026-12-24 on small files; output in `logs/work/2026-12-24_PROP-025.md` §5. How often real
+repos do this is UNKNOWN. As with PROP-025, no live effect is expected while advisories name no
+symbols (PROP-016: 0 of 11,445 events).
+
+Proposed change:
+- Cases 2 and 3: DT-5 also records a *reference* to an imported name, not only a call.
+  **Recommended**, once advisories carry symbols. FI-4 would then match it as usual, but the word
+  "call site" in spec 02 and in the draft PR text would no longer be exact.
+- Case 1: follow the object inside one file (`c = axios.create()`), or accept it. There is no
+  naming convention to recognise it by.
+
+Files / docs affected:
+`specs/02-digital-twin.md` DT-5 (**frozen**), `call_sites_javascript.py`, `call_sites_python.py`
+and their tests. No table change.
+
+Impact on other parts:
+More `call_site` rows, and possibly more `proven` answers that rest on a reference, not a call.
+
+How it would be tested:
+The three cases above, for JavaScript, TypeScript and Python, from source text to FI-4's answer.
 
 Rudra's answer:
