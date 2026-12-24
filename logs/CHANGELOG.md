@@ -2,6 +2,8 @@
 
 Format: `YYYY-MM-DD · TASK-ID · summary · files · logs/work/<file>.md`
 
+2026-12-25 · P2-3 (part 1, no paid call) · The baseline eval is built and tested with a fake model: it loads only approved cases, builds one question per case without the answer or the case name, scores the answers (EO-4, EO-5), and stops before a money limit. All 40 real questions were built from public sources; no model was asked. Not yet built: the Claude client, MLflow and `make eval`. · `services/ops/src/sudarshan_ops/evals/`, `tests/services/ops/`, `tests/test_hooks.py` · logs/work/2026-12-25_P2-3-part-1.md
+
 2026-12-25 · FIX-dt5-dynamic-import · The twin now finds calls on a package that JavaScript or TypeScript loads with `await import("m")`, or uses in place with `require("m").a()` (DT-5; found while writing the Memos golden case). A module's `default` member now counts as the module itself. Not followed: `import("m").then(...)`. The twin must scan a repo again to pick these up. · `services/twin/src/sudarshan_twin/call_sites_javascript.py`, `tests/services/twin/test_call_sites.py`, `tests/test_hooks.py` · logs/work/2026-12-25_FIX-dt5-dynamic-import.md
 
 2026-12-25 · P2-2 (batch 5 of the golden set) · 8 new golden cases (EO-2), 4 affected and 4 not, all 8 reviewed and approved by Rudra, so all 40 count and the target of 40 is met. New: flaws with no fixed version, and safe repos where another package brings in the flawed one. · `evals/golden/`, `tests/test_hooks.py` · logs/work/2026-12-25_P2-2-batch-5.md
