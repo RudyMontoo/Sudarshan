@@ -8,11 +8,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from sudarshan_twin.call_sites import (
     CallSiteRow,
     extract_call_sites,
 )
 from sudarshan_twin.call_sites_javascript import extract as extract_javascript
+from sudarshan_twin.call_sites_javascript import extract_tsx, extract_typescript
 from sudarshan_twin.call_sites_python import extract as extract_python
 
 FIXTURE_REPO = (
@@ -113,6 +115,69 @@ def test_dt5_js_commonjs_destructured_require_alias_call() -> None:
     assert rows == [("yaml", "yaml.load", 2)]
 
 
+# A constructor call is a call site too: `new X(...)` is a `new_expression` in the
+# grammar, not a `call_expression`.
+
+
+def test_dt5_js_new_on_a_default_import() -> None:
+    rows = extract_javascript(b'import WebSocket from "ws";\nnew WebSocket(url);\n')
+    assert rows == [("ws", "ws", 2)]
+
+
+def test_dt5_js_new_on_a_member_of_a_default_import() -> None:
+    rows = extract_javascript(b'import ws from "ws";\nnew ws.Server({ port });\n')
+    assert rows == [("ws", "ws.Server", 2)]
+
+
+def test_dt5_js_new_on_a_named_import() -> None:
+    rows = extract_javascript(b'import { NodeVM } from "vm2";\nnew NodeVM(o);\n')
+    assert rows == [("vm2", "vm2.NodeVM", 2)]
+
+
+def test_dt5_js_new_on_a_named_import_alias() -> None:
+    rows = extract_javascript(b'import { NodeVM as V } from "vm2";\nnew V(o);\n')
+    assert rows == [("vm2", "vm2.NodeVM", 2)]
+
+
+def test_dt5_js_new_on_a_namespace_import() -> None:
+    rows = extract_javascript(b'import * as ws from "ws";\nnew ws.Server(o);\n')
+    assert rows == [("ws", "ws.Server", 2)]
+
+
+def test_dt5_js_new_on_a_commonjs_require() -> None:
+    rows = extract_javascript(
+        b'const ws = require("ws");\nconst { NodeVM } = require("vm2");\n'
+        b"new ws.Server(o);\nnew NodeVM(o);\n"
+    )
+    assert rows == [("ws", "ws.Server", 3), ("vm2", "vm2.NodeVM", 4)]
+
+
+def test_dt5_js_new_without_parentheses() -> None:
+    """`new X;` is a legal constructor call with no argument list."""
+    rows = extract_javascript(b'import { NodeVM } from "vm2";\nnew NodeVM;\n')
+    assert rows == [("vm2", "vm2.NodeVM", 2)]
+
+
+def test_dt5_js_new_followed_by_a_method_call_is_one_call_site() -> None:
+    """`new VM().run(x)` is a call wrapped around a `new`; only the `new` names an
+    import, so it must yield one row, not two."""
+    rows = extract_javascript(b'import { VM } from "vm2";\nnew VM().run(x);\n')
+    assert rows == [("vm2", "vm2.VM", 2)]
+
+
+def test_dt5_js_plain_and_new_calls_are_each_found_once() -> None:
+    rows = extract_javascript(
+        b'import * as m from "m";\nm.make(a);\nnew m.Thing(m.make(b));\n'
+    )
+    assert rows == [("m", "m.make", 2), ("m", "m.Thing", 3), ("m", "m.make", 3)]
+
+
+def test_dt5_js_new_on_a_name_never_imported_is_not_reported() -> None:
+    """The browser's own `WebSocket` is not the `ws` package."""
+    rows = extract_javascript(b'import ws from "ws";\nnew WebSocket(url);\n')
+    assert rows == []
+
+
 def test_js_package_is_the_raw_module_string_not_split() -> None:
     """`package` is the module string exactly as written — `@babel/core` and
     `lodash/debounce` are never split (same "raw, no normalisation" choice as
@@ -126,6 +191,103 @@ def test_js_package_is_the_raw_module_string_not_split() -> None:
 def test_a_require_call_itself_is_not_reported() -> None:
     rows = extract_javascript(b'require("yaml");\n')
     assert rows == []
+
+
+# ------------------------------------------------------------------- TypeScript, DT-5
+
+
+def test_dt5_ts_calls_are_found_among_type_annotations() -> None:
+    rows = extract_typescript(
+        b'import { load } from "yaml";\n'
+        b"interface Config { name: string }\n"
+        b"enum Mode { A = 1 }\n"
+        b"abstract class Loader<T> {\n"
+        b"  constructor(private readonly text: string) {}\n"
+        b"  read(): Config { return load(this.text) as Config; }\n"
+        b"}\n"
+        b"const c: Config = load(a)!;\n"
+    )
+    assert rows == [("yaml", "yaml.load", 6), ("yaml", "yaml.load", 8)]
+
+
+def test_dt5_ts_a_call_with_type_arguments_is_found() -> None:
+    """The JavaScript grammar reads `load<Config>(a)` as two comparisons and reports no
+    error, which is why `.ts` needs its own grammar."""
+    source = b'import { load } from "yaml";\nload<Config>(a);\n'
+    assert extract_typescript(source) == [("yaml", "yaml.load", 2)]
+    assert extract_javascript(source) == []
+
+
+def test_dt5_ts_new_with_type_arguments_is_found() -> None:
+    rows = extract_typescript(
+        b'import { NodeVM } from "vm2";\nconst v: NodeVM = new NodeVM<T>(o);\n'
+    )
+    assert rows == [("vm2", "vm2.NodeVM", 2)]
+
+
+def test_dt5_ts_import_equals_require_is_resolved() -> None:
+    """TypeScript's own CommonJS import form."""
+    rows = extract_typescript(b'import ws = require("ws");\nnew ws.Server(o);\n')
+    assert rows == [("ws", "ws.Server", 2)]
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        b"ws!.connect(a);",
+        b"(ws as any).connect(a);",
+        b"(ws satisfies W).connect(a);",
+        b"(<any>ws).connect(a);",
+        b"(ws as unknown as W).connect(a);",
+    ],
+)
+def test_dt5_ts_a_type_assertion_around_the_module_does_not_hide_the_call(
+    call: bytes,
+) -> None:
+    """These only change the static type; at run time the callee is still the import."""
+    rows = extract_typescript(b'import ws from "ws";\n' + call + b"\n")
+    assert rows == [("ws", "ws.connect", 2)]
+
+
+def test_dt5_ts_a_type_assertion_around_require_is_resolved() -> None:
+    rows = extract_typescript(b'const ws = require("ws") as W;\nnew ws.Server(o);\n')
+    assert rows == [("ws", "ws.Server", 2)]
+
+
+def test_dt5_ts_a_type_only_import_is_not_a_call_site() -> None:
+    rows = extract_typescript(
+        b'import type { Config } from "yaml";\nconst c: Config = make();\n'
+    )
+    assert rows == []
+
+
+def test_dt5_tsx_calls_inside_jsx_are_found() -> None:
+    rows = extract_tsx(
+        b'import { load, Parser } from "yaml";\n'
+        b"const view = (p: Props) => (\n"
+        b"  <App config={load<Config>(p.text)}>\n"
+        b"    {new Parser(p.text).name}\n"
+        b"  </App>\n"
+        b");\n"
+    )
+    assert rows == [("yaml", "yaml.load", 3), ("yaml", "yaml.Parser", 4)]
+
+
+@pytest.mark.parametrize("suffix", [".ts", ".mts", ".cts", ".tsx"])
+def test_dt5_ts_every_typescript_suffix_is_scanned(tmp_path: Path, suffix: str) -> None:
+    write(tmp_path, f"app{suffix}", 'import { load } from "yaml";\nload<C>(a);\n')
+    assert extract_call_sites(tmp_path) == [
+        CallSiteRow(package="yaml", symbol="yaml.load", file=f"app{suffix}", line=2)
+    ]
+
+
+def test_dt5_ts_an_angle_bracket_assertion_parses_in_ts_files(tmp_path: Path) -> None:
+    """`<T>x` is a type assertion in `.ts` but opens a JSX tag in `.tsx`, so the two
+    suffixes cannot share one grammar."""
+    write(tmp_path, "a.ts", 'import { load } from "yaml";\nconst c = <C>load(a);\n')
+    assert [(r.symbol, r.line) for r in extract_call_sites(tmp_path)] == [
+        ("yaml.load", 2)
+    ]
 
 
 # ------------------------------------------------------------- the walk and its caps
