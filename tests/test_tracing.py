@@ -1,4 +1,7 @@
-"""F0-9 — the ADR-008 tracing interface, with the `off` backend only."""
+"""F0-9 — the ADR-008 tracing interface and its `off` backend.
+
+The Langfuse backend (EO-1b) is tested in `tests/test_tracing_langfuse.py`.
+"""
 
 from __future__ import annotations
 
@@ -12,6 +15,7 @@ from sudarshan_common.tracing import (
     Backend,
     OffSpan,
     TracingBackendNotAvailableError,
+    TracingConfigurationError,
     llm_span,
     selected_backend,
 )
@@ -131,30 +135,28 @@ def test_f0_9_off_span_accepts_an_explicit_trace_id() -> None:
     assert OffSpan("abc123").trace_id == "abc123"
 
 
-# ------------------------------------------------- backends that P2-1 has not built yet
+# ------------------------------------------------------- the backend not built yet
 
 
-@pytest.mark.parametrize("backend", ["langfuse", "langsmith"])
-def test_f0_9_an_unbuilt_backend_refuses_and_names_the_task_that_adds_it(
-    backend: str,
-) -> None:
+def test_f0_9_langsmith_refuses_and_names_the_task_that_adds_it() -> None:
     """ADR-008 requires every call to be traceable, so this must not degrade to `off`.
 
     Silently recording nothing would type-check and violate the decision.
     """
     with (
         pytest.raises(TracingBackendNotAvailableError) as caught,
-        llm_span("judge", env={TRACING_ENV_VAR: backend}, **a_span_call()),
+        llm_span("judge", env={TRACING_ENV_VAR: "langsmith"}, **a_span_call()),
     ):
         pass
     message = str(caught.value)
-    assert "P2-1" in message
+    assert "P2-1b" in message
     assert TRACING_ENV_VAR in message
 
 
 def test_f0_9_the_default_backend_is_not_silently_treated_as_off() -> None:
+    """Unset means Langfuse, and Langfuse without settings is an error, not silence."""
     with (
-        pytest.raises(TracingBackendNotAvailableError),
+        pytest.raises(TracingConfigurationError),
         llm_span("judge", env={}, **a_span_call()),
     ):
         pass

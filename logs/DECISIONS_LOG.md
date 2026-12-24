@@ -284,3 +284,6 @@ Format: `YYYY-MM-DD · TASK-ID · decision · reason`
 2026-12-24 · P2-2 · `exploited` in a golden case needs a recorded check against CISA's file at a fixed commit; "not checked" is written in `SOURCES.md` · the schema has only true and false, and an unchecked `false` was wrong for CVE-2023-4863
 2026-12-24 · P2-2 · `relevant` with `unknown` is not allowed as an expected answer; from a system it counts as affected · an answer key holds only what can be proven
 2026-12-24 · P2-2 · `call_sites` in a golden case holds the real calls, added by hand where the twin's parser misses them, and `SOURCES.md` says so · an answer key must not copy our own mistakes
+2026-12-24 · P2-1 · the official MLflow `-full` image, not a Dockerfile of ours · it already ships both drivers, so there is no image to patch or scan (changes PROP-020's option 1, approved by Rudra)
+2026-12-24 · P2-1 · a missing Langfuse address or key raises; an unreachable server does not · a missing address would send traces to Langfuse's cloud, and a watching tool must never stop the system
+2026-12-24 · P2-1 · only an exception's type goes into a trace, never its message · the text can quote a secret or a repo's code (RULEBOOK §9)
