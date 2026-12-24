@@ -1,0 +1,10 @@
+{
+  "relevant": true,
+  "reachable": "proven",
+  "severity": "high",
+  "fix": "Upgrade gradio to 4.11.0 or later in requirements_versions.txt and requirements.txt.",
+  "must_cite": [
+    "requirements_versions.txt:11",
+    "webui.py:79"
+  ]
+}

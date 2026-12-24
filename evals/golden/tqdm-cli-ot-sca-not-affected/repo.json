@@ -1,0 +1,289 @@
+{
+  "url": "https://github.com/lowRISC/ot-sca",
+  "commit": "0383f5e24d7d0fff34be49ea029ec0f3308a0d4f",
+  "licence": "Apache-2.0 (LICENSE)",
+  "dependencies": [
+    {
+      "ecosystem": "pypi",
+      "package": "tqdm",
+      "version": "4.66.1",
+      "manifest_path": "python-requirements.txt",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": [
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm",
+      "file": "analysis/trace_preprocessing.py",
+      "line": 332
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm",
+      "file": "capture/capture_aes.py",
+      "line": 349
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm",
+      "file": "capture/capture_hmac.py",
+      "line": 331
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm",
+      "file": "capture/capture_ibex.py",
+      "line": 316
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm",
+      "file": "capture/capture_kmac.py",
+      "line": 354
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm",
+      "file": "capture/capture_otbn.py",
+      "line": 580
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm",
+      "file": "capture/capture_otbn.py",
+      "line": 668
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm",
+      "file": "capture/capture_sha3.py",
+      "line": 360
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm",
+      "file": "deprecated/cw/capture.py",
+      "line": 206
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm.write",
+      "file": "deprecated/cw/capture.py",
+      "line": 269
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm.write",
+      "file": "deprecated/cw/capture.py",
+      "line": 315
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm.write",
+      "file": "deprecated/cw/capture.py",
+      "line": 405
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm",
+      "file": "deprecated/cw/capture.py",
+      "line": 423
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm.write",
+      "file": "deprecated/cw/capture.py",
+      "line": 603
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm.write",
+      "file": "deprecated/cw/capture.py",
+      "line": 697
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm",
+      "file": "deprecated/cw/capture.py",
+      "line": 714
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm.write",
+      "file": "deprecated/cw/capture.py",
+      "line": 880
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm",
+      "file": "deprecated/cw/capture.py",
+      "line": 986
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm.write",
+      "file": "deprecated/cw/capture.py",
+      "line": 1165
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm.write",
+      "file": "deprecated/cw/capture.py",
+      "line": 1249
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm",
+      "file": "deprecated/cw/capture.py",
+      "line": 1325
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm.write",
+      "file": "deprecated/cw/capture.py",
+      "line": 1520
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm",
+      "file": "deprecated/cw/capture.py",
+      "line": 1722
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm.write",
+      "file": "deprecated/cw/capture.py",
+      "line": 1736
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm.write",
+      "file": "deprecated/cw/capture.py",
+      "line": 1737
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm.write",
+      "file": "deprecated/cw/capture.py",
+      "line": 1786
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm.write",
+      "file": "deprecated/cw/capture.py",
+      "line": 1806
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm.write",
+      "file": "deprecated/cw/capture.py",
+      "line": 1822
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm.write",
+      "file": "deprecated/cw/capture.py",
+      "line": 1823
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm",
+      "file": "deprecated/cw/capture.py",
+      "line": 1870
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm.write",
+      "file": "deprecated/cw/capture.py",
+      "line": 1906
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm.write",
+      "file": "deprecated/cw/capture.py",
+      "line": 1909
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm.write",
+      "file": "deprecated/cw/capture.py",
+      "line": 1929
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm.write",
+      "file": "deprecated/cw/capture.py",
+      "line": 1948
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm",
+      "file": "deprecated/cw/capture.py",
+      "line": 2172
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm.write",
+      "file": "deprecated/cw/capture.py",
+      "line": 2197
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm",
+      "file": "deprecated/cw/capture.py",
+      "line": 2418
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm",
+      "file": "deprecated/cw/capture.py",
+      "line": 2885
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm",
+      "file": "fault_injection/fi_crypto.py",
+      "line": 158
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm",
+      "file": "fault_injection/fi_ibex.py",
+      "line": 128
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm",
+      "file": "fault_injection/fi_otbn.py",
+      "line": 133
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm",
+      "file": "fault_injection/fi_otp.py",
+      "line": 126
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm",
+      "file": "fault_injection/fi_rng.py",
+      "line": 129
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm",
+      "file": "util/cw_to_trs.py",
+      "line": 126
+    },
+    {
+      "package": "tqdm",
+      "symbol": "tqdm.tqdm",
+      "file": "util/db_to_zarr_converter.py",
+      "line": 134
+    }
+  ]
+}

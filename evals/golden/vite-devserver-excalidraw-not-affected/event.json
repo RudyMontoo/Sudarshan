@@ -1,0 +1,53 @@
+{
+  "event_id": "0cfbfde4-5777-57a4-8567-32bec5895841",
+  "version": 1,
+  "event_type": "vulnerability",
+  "subject": {
+    "kind": "package",
+    "ecosystem": "npm",
+    "name": "vite",
+    "ranges": [
+      {
+        "introduced": "4.0.0",
+        "fixed": "6.4.6"
+      },
+      {
+        "introduced": "7.0.0",
+        "fixed": "7.3.8"
+      },
+      {
+        "introduced": "8.0.0",
+        "fixed": "8.1.7"
+      },
+      {
+        "introduced": "8.2.0",
+        "fixed": "8.2.5"
+      },
+      {
+        "introduced": "8.3.0",
+        "fixed": "8.3.7"
+      }
+    ],
+    "symbols": []
+  },
+  "aliases": [
+    "CVE-2026-140097",
+    "GHSA-p4f5-76q4-ffq7"
+  ],
+  "severity": "critical",
+  "epss": null,
+  "exploited": true,
+  "trust": 0.9,
+  "sources": [
+    {
+      "source": "osv",
+      "source_id": "GHSA-p4f5-76q4-ffq7",
+      "url": "https://osv.dev/vulnerability/GHSA-p4f5-76q4-ffq7",
+      "trust": 0.9,
+      "withdrawn": null
+    }
+  ],
+  "lane": "critical",
+  "first_seen_at": "2026-12-16T17:26:37Z",
+  "updated_at": "2026-12-16T17:30:04Z"
+}

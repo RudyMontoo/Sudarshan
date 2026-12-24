@@ -1,0 +1,151 @@
+{
+  "url": "https://github.com/BerriAI/litellm",
+  "commit": "3d2b8fed3281f60fcf6908c43df7823d6966897d",
+  "licence": "MIT outside enterprise/ (LICENSE)",
+  "dependencies": [
+    {
+      "ecosystem": "pypi",
+      "package": "starlette",
+      "version": "0.50.0",
+      "manifest_path": "uv.lock",
+      "direct": false,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": [
+    {
+      "package": "starlette",
+      "symbol": "starlette.requests.Request",
+      "file": "litellm/proxy/_experimental/mcp_server/auth/user_api_key_auth_mcp.py",
+      "line": 114
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.datastructures.Headers",
+      "file": "litellm/proxy/_experimental/mcp_server/auth/user_api_key_auth_mcp.py",
+      "line": 328
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.datastructures.Headers",
+      "file": "litellm/proxy/_experimental/mcp_server/auth/user_api_key_auth_mcp.py",
+      "line": 332
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.responses.JSONResponse",
+      "file": "litellm/proxy/_experimental/mcp_server/server.py",
+      "line": 2578
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.responses.JSONResponse",
+      "file": "litellm/proxy/_experimental/mcp_server/server.py",
+      "line": 2783
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.responses.JSONResponse",
+      "file": "litellm/proxy/_experimental/mcp_server/server.py",
+      "line": 2845
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.routing.compile_path",
+      "file": "litellm/proxy/auth/auth_checks.py",
+      "line": 780
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.requests.Request.url",
+      "file": "litellm/proxy/auth/auth_utils.py",
+      "line": 314
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.requests.Request.url",
+      "file": "litellm/proxy/auth/auth_utils.py",
+      "line": 316
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.responses.StreamingResponse",
+      "file": "litellm/proxy/proxy_server.py",
+      "line": 7365
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.responses.StreamingResponse",
+      "file": "litellm/proxy/proxy_server.py",
+      "line": 7399
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.responses.StreamingResponse",
+      "file": "litellm/proxy/proxy_server.py",
+      "line": 7547
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.responses.StreamingResponse",
+      "file": "litellm/proxy/proxy_server.py",
+      "line": 7593
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.responses.StreamingResponse",
+      "file": "litellm/proxy/proxy_server.py",
+      "line": 8009
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.responses.StreamingResponse",
+      "file": "litellm/proxy/proxy_server.py",
+      "line": 11574
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.responses.Response",
+      "file": "litellm/proxy/proxy_server.py",
+      "line": 12241
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.responses.StreamingResponse",
+      "file": "litellm/proxy/proxy_server.py",
+      "line": 14251
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.responses.Response",
+      "file": "litellm/proxy/proxy_server.py",
+      "line": 14404
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.datastructures.Headers",
+      "file": "litellm/responses/mcp/mcp_streaming_iterator.py",
+      "line": 336
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.datastructures.Headers",
+      "file": "litellm/responses/mcp/mcp_streaming_iterator.py",
+      "line": 355
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.datastructures.Headers",
+      "file": "litellm/responses/utils.py",
+      "line": 839
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.datastructures.Headers",
+      "file": "litellm/responses/utils.py",
+      "line": 857
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "event_id": "51214b30-4ad9-54d2-93e2-308fcc2d9018",
+  "version": 1,
+  "event_type": "vulnerability",
+  "subject": {
+    "kind": "package",
+    "ecosystem": "npm",
+    "name": "express",
+    "ranges": [
+      {
+        "introduced": "0",
+        "fixed": "4.20.0"
+      },
+      {
+        "introduced": "5.0.0-alpha.1",
+        "fixed": "5.0.0"
+      }
+    ],
+    "symbols": []
+  },
+  "aliases": [
+    "CVE-2024-43796",
+    "GHSA-qw6h-vgh9-j6wx"
+  ],
+  "severity": "low",
+  "epss": null,
+  "exploited": false,
+  "trust": 0.9,
+  "sources": [
+    {
+      "source": "osv",
+      "source_id": "GHSA-qw6h-vgh9-j6wx",
+      "url": "https://osv.dev/vulnerability/GHSA-qw6h-vgh9-j6wx",
+      "trust": 0.9,
+      "withdrawn": null
+    }
+  ],
+  "lane": "normal",
+  "first_seen_at": "2024-09-10T19:41:04Z",
+  "updated_at": "2026-09-10T03:50:18Z"
+}

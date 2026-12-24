@@ -1,0 +1,301 @@
+{
+  "url": "https://github.com/langflow-ai/langflow",
+  "commit": "1f095cc056628cc6c30b315a493a790fef614bab",
+  "licence": "MIT (LICENSE)",
+  "dependencies": [
+    {
+      "ecosystem": "pypi",
+      "package": "langchain",
+      "version": "0.0.131",
+      "manifest_path": "poetry.lock",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": [
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.ZeroShotAgent.create_prompt",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 55
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.LLMChain",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 62
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.ZeroShotAgent",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 66
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.tools.python.tool.PythonAstREPLTool",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 100
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.ZeroShotAgent.create_prompt",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 101
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.LLMChain",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 108
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.ZeroShotAgent",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 113
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.agent_toolkits.VectorStoreToolkit",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 141
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.ZeroShotAgent.create_prompt",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 144
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.LLMChain",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 145
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.ZeroShotAgent",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 150
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.AgentExecutor.from_agent_and_tools",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 151
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.sql_database.SQLDatabase.from_uri",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 176
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.agent_toolkits.SQLDatabaseToolkit",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 177
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.LLMChain",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 190
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.prompts.PromptTemplate",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 192
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.tools.sql_database.tool.QuerySQLDataBaseTool",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 198
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.tools.sql_database.tool.InfoSQLDatabaseTool",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 199
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.tools.sql_database.tool.ListSQLDatabaseTool",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 200
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.tools.sql_database.tool.QueryCheckerTool",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 201
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.agent_toolkits.sql.prompt.SQL_PREFIX.format",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 204
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.ZeroShotAgent.create_prompt",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 205
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.LLMChain",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 211
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.ZeroShotAgent",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 216
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.AgentExecutor.from_agent_and_tools",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 217
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.ZeroShotAgent.create_prompt",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 253
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.LLMChain",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 254
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.ZeroShotAgent",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 259
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.AgentExecutor.from_agent_and_tools",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 260
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.initialize_agent",
+      "file": "src/backend/langflow/interface/agents/custom.py",
+      "line": 283
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.ZeroShotAgent.create_prompt",
+      "file": "src/backend/langflow/interface/agents/prebuilt.py",
+      "line": 25
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.LLMChain",
+      "file": "src/backend/langflow/interface/agents/prebuilt.py",
+      "line": 32
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.ZeroShotAgent",
+      "file": "src/backend/langflow/interface/agents/prebuilt.py",
+      "line": 36
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.chains",
+      "file": "src/backend/langflow/interface/importing/utils.py",
+      "line": 120
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.ZeroShotAgent.create_prompt",
+      "file": "src/backend/langflow/interface/loading.py",
+      "line": 44
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.chains.loading.load_chain_from_config",
+      "file": "src/backend/langflow/interface/loading.py",
+      "line": 137
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.llms.loading.load_llm_from_config",
+      "file": "src/backend/langflow/interface/loading.py",
+      "line": 140
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.loading.load_agent_from_config",
+      "file": "src/backend/langflow/interface/loading.py",
+      "line": 154
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.agent.AgentExecutor.from_agent_and_tools",
+      "file": "src/backend/langflow/interface/loading.py",
+      "line": 156
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.agent.AgentExecutor.from_agent_and_tools",
+      "file": "src/backend/langflow/interface/loading.py",
+      "line": 170
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.llms.loading.load_llm_from_config",
+      "file": "src/backend/langflow/interface/loading.py",
+      "line": 196
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.load_tools._LLM_TOOLS.keys",
+      "file": "src/backend/langflow/interface/tools/base.py",
+      "line": 101
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.load_tools._EXTRA_LLM_TOOLS.keys",
+      "file": "src/backend/langflow/interface/tools/base.py",
+      "line": 103
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.load_tools._EXTRA_OPTIONAL_TOOLS.keys",
+      "file": "src/backend/langflow/interface/tools/base.py",
+      "line": 106
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.load_tools._EXTRA_LLM_TOOLS.items",
+      "file": "src/backend/langflow/interface/tools/constants.py",
+      "line": 55
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.load_tools._EXTRA_OPTIONAL_TOOLS.items",
+      "file": "src/backend/langflow/interface/tools/constants.py",
+      "line": 56
+    },
+    {
+      "package": "langchain",
+      "symbol": "langchain.agents.loading.AGENT_TO_CLASS.items",
+      "file": "src/backend/langflow/template/nodes.py",
+      "line": 12
+    }
+  ]
+}

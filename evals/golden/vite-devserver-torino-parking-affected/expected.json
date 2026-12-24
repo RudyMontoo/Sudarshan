@@ -1,0 +1,10 @@
+{
+  "relevant": true,
+  "reachable": "proven",
+  "severity": "critical",
+  "fix": "Upgrade vite to 7.3.8 or later in frontend/package-lock.json, or serve the built files instead of the development server.",
+  "must_cite": [
+    "frontend/package-lock.json:3967",
+    "frontend/vite.config.ts:7"
+  ]
+}

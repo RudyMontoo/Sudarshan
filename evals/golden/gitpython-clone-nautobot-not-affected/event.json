@@ -1,0 +1,37 @@
+{
+  "event_id": "0dd0fd82-a0f7-531e-a293-725c78c64220",
+  "version": 1,
+  "event_type": "vulnerability",
+  "subject": {
+    "kind": "package",
+    "ecosystem": "pypi",
+    "name": "gitpython",
+    "ranges": [
+      {
+        "introduced": "0",
+        "fixed": "3.1.30"
+      }
+    ],
+    "symbols": []
+  },
+  "aliases": [
+    "CVE-2022-24439",
+    "GHSA-hcpj-qp55-gfph"
+  ],
+  "severity": "critical",
+  "epss": null,
+  "exploited": false,
+  "trust": 0.9,
+  "sources": [
+    {
+      "source": "osv",
+      "source_id": "GHSA-hcpj-qp55-gfph",
+      "url": "https://osv.dev/vulnerability/GHSA-hcpj-qp55-gfph",
+      "trust": 0.9,
+      "withdrawn": null
+    }
+  ],
+  "lane": "critical",
+  "first_seen_at": "2022-12-06T06:30:17Z",
+  "updated_at": "2025-11-04T16:49:34Z"
+}

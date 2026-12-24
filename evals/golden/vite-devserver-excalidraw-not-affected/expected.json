@@ -1,0 +1,11 @@
+{
+  "relevant": true,
+  "reachable": "not_reachable",
+  "severity": null,
+  "fix": null,
+  "must_cite": [
+    "pnpm-lock.yaml:6417",
+    "excalidraw-app/vite.config.mts:156",
+    "excalidraw-app/package.json:57"
+  ]
+}

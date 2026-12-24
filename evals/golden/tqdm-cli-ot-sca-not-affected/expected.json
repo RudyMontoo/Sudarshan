@@ -1,0 +1,10 @@
+{
+  "relevant": true,
+  "reachable": "not_reachable",
+  "severity": null,
+  "fix": null,
+  "must_cite": [
+    "python-requirements.txt:23",
+    "capture/capture_aes.py:349"
+  ]
+}

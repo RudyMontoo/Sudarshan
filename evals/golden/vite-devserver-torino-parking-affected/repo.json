@@ -1,0 +1,25 @@
+{
+  "url": "https://github.com/MK023/TorinoParking",
+  "commit": "b3f999ca1cec1b40f45a5158f209a6287401be88",
+  "licence": "MIT (LICENSE)",
+  "dependencies": [
+    {
+      "ecosystem": "npm",
+      "package": "vite",
+      "version": "7.3.6",
+      "manifest_path": "frontend/package-lock.json",
+      "direct": true,
+      "scope": "dev",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": [
+    {
+      "package": "vite",
+      "symbol": "vite.defineConfig",
+      "file": "frontend/vite.config.ts",
+      "line": 4
+    }
+  ]
+}
