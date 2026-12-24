@@ -8,7 +8,7 @@ For every registered repo, know — fresh on each commit — what it depends on 
 ## Scope by release
 | Release | Facts captured |
 | --- | --- |
-| v1 | Direct + transitive packages (PyPI, npm) via Syft CycloneDX; Python + JS call sites via tree-sitter; CODEOWNERS; repo → service mapping |
+| v1 | Direct + transitive packages (PyPI, npm) via Syft CycloneDX; Python + JS/TypeScript call sites via tree-sitter; CODEOWNERS; repo → service mapping |
 | v2 | External refs (domains/URLs in code, templates, configs, CSP headers); infra facts (Docker base images, K8s manifests, Helm values, Terraform providers/regions); vendor/SaaS usage (SDK imports, env var names, IaC resources); Go + Java call sites |
 
 ## Interfaces

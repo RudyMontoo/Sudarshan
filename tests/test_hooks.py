@@ -937,9 +937,10 @@ def test_f0_7_session_start_surfaces_recent_tasks_and_open_proposals() -> None:
     # "2218 pairs" until PROP-016-decide's own CHANGELOG line pushed it out in turn.
     # Then "P1-11 (closed PARTIAL)" until P2-6's own CHANGELOG line pushed it out.
     # Then "Read-only Phase 1 gate verification" until P2-2's first batch pushed it out.
+    # Then "Closed both UNKNOWNs" until FIX-dt5-new-calls pushed it out.
     # A phrase, not a bare task id: "P1-GATE-CHECK" heads three entries in this window,
     # so the id could not tell "the 5th entry is shown" from "one of them is".
-    assert "Closed both UNKNOWNs" in result.stdout
+    assert "Marked the Phase 1 gate PASSED" in result.stdout
     assert "Open proposals waiting for Rudra:" in result.stdout
     # An *open* proposal, because that is what this half of the hook promises. The id
     # here was `PROP-003` until P1-6, which only ever passed because a CHANGELOG entry

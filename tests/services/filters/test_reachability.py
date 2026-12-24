@@ -14,7 +14,11 @@ would quietly demote a genuinely vulnerable repo on the strength of a naming bug
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from sudarshan_filters.reachability import CallSite, Reachability, reachability_of
+from sudarshan_twin.call_sites import extract_call_sites
+from sudarshan_twin.call_sites_javascript import extract as extract_javascript
 
 
 def site(symbol: str, *, file: str = "app/loader.py", line: int = 12) -> CallSite:
@@ -113,3 +117,55 @@ def test_fi4_unknown_when_the_advisory_names_only_blank_symbols() -> None:
     """`symbols: ["", "  "]` is a malformed advisory, not a symbol list."""
     result = reachability_of(["", "   "], [site("yaml.load")])
     assert result.verdict is Reachability.unknown
+
+
+# ------------------------------------------------- DT-5 constructor calls, end to end
+
+
+def test_dt5_fi4_a_vulnerable_new_beside_a_harmless_call_is_proven() -> None:
+    """A repo with one harmless call the twin always found and one vulnerable `new` it
+    used to miss.
+
+    Finding *some* call of the package is what lets FI-4 say `not_reachable`, so the
+    missed `new` did not degrade to `unknown`: it gave a wrong "checked and clear".
+    """
+    source = (
+        b'const ws = require("ws");\n'
+        b"ws.createWebSocketStream(socket);\n"
+        b"new ws.Server({ port: 8080 });\n"
+    )
+    found = [
+        CallSite(package=package, symbol=symbol, file="server.js", line=line)
+        for package, symbol, line in extract_javascript(source)
+    ]
+
+    result = reachability_of(["ws.Server"], found)
+
+    assert result.verdict is Reachability.proven
+    assert [(s.symbol, s.line) for s in result.call_sites] == [("ws.Server", 3)]
+
+    # What the twin stored before it read `new`: only the harmless call.
+    before = [s for s in found if s.symbol != "ws.Server"]
+    assert [s.symbol for s in before] == ["ws.createWebSocketStream"]
+    assert reachability_of(["ws.Server"], before).verdict is Reachability.not_reachable
+
+
+def test_dt5_fi4_a_vulnerable_typescript_file_beside_a_harmless_js_one_is_proven(
+    tmp_path: Path,
+) -> None:
+    """The same wrong `not_reachable`, one level up: a whole `.ts` file was missed."""
+    (tmp_path / "stream.js").write_text(
+        'const ws = require("ws");\nws.createWebSocketStream(socket);\n'
+    )
+    (tmp_path / "server.ts").write_text(
+        'import * as ws from "ws";\nconst s: ws.Server = new ws.Server({ port });\n'
+    )
+    found = [
+        CallSite(package=r.package, symbol=r.symbol, file=r.file, line=r.line)
+        for r in extract_call_sites(tmp_path)
+    ]
+
+    result = reachability_of(["ws.Server"], found)
+
+    assert result.verdict is Reachability.proven
+    assert [(s.file, s.line) for s in result.call_sites] == [("server.ts", 2)]
