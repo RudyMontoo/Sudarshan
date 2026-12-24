@@ -276,3 +276,5 @@ Format: `YYYY-MM-DD · TASK-ID · decision · reason`
 2026-12-24 · P2-6 · Gitleaks goes into the context and shield images when they first call it (P2-4, P2-9), not now · an unused binary only adds CVEs to triage
 2026-12-24 · P2-6 · redaction replaces a multi-line secret with the same number of lines · GS-5 checks every cited `file:line`
 2026-12-24 · P2-6 · every scan starts with a newline · Gitleaks skips input that begins with an archive or PDF signature and calls it clean
+2026-12-24 · P2-6 · supersedes "every scan starts with a newline": a canary token at both ends of every scanned file must be reported, or the scan fails · one newline did not stop every kind of silent skip, and a canary catches kinds nobody listed
+2026-12-24 · P2-6 · a snippet showing part of a private key, a Kubernetes Secret or an encoded secret is withheld whole · picking out the secret parts by hand opened a new gap with every fix
