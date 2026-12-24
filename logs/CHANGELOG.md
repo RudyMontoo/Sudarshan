@@ -2,6 +2,8 @@
 
 Format: `YYYY-MM-DD · TASK-ID · summary · files · logs/work/<file>.md`
 
+2026-12-24 · P2-1 · MLflow now keeps runs in Postgres and artifacts in the object store (EO-1, PROP-020), using the official `v3.19.0-full` image instead of one of our own; `llm_span` sends real traces to self-hosted Langfuse (EO-1b), refuses to run without its address or keys, and survives a Langfuse outage. Both round trips proven against the real servers, one at a time. Langfuse images pinned to 4.94.0 by digest; usage reporting off in both. LangSmith split out as P2-1b. · `docker-compose.yml`, `libs/sudarshan_common/`, `services/reasoner/pyproject.toml`, `uv.lock`, `docs/ROADMAP.md`, `tests/` · logs/work/2026-12-24_P2-1.md
+
 2026-12-24 · P2-2 (batch 2 of the golden set) · 8 more golden cases (EO-2), 4 affected and 4 not, with new kinds of flaw; 14 in total, all waiting for Rudra's review, none counted yet. Found, not fixed: the twin's parser skips TypeScript files and `new X(...)` calls in JavaScript (DT-5). · `evals/golden/`, `tests/test_hooks.py` · logs/work/2026-12-24_P2-2-batch-2.md
 
 2026-12-24 · PROP-025 · FI-4 now answers `unknown`, not `not_reachable`, when no call matches the advisory but the repo calls the package itself (`express()`) or a class (`new VM()`, `Environment()`), because the twin does not follow the object (spec 03 FI-4 line changed; no table change). Still wrong, see PROP-026: lowercase factories, functions passed without a call, classes only extended. · `services/filters/src/sudarshan_filters/reachability.py`, `specs/03-filters.md`, `tests/services/filters/test_reachability.py`, `tests/test_hooks.py`, `logs/PROPOSALS.md` · logs/work/2026-12-24_PROP-025.md

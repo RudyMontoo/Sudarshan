@@ -1758,7 +1758,7 @@ Rudra's answer: **approved 2026-12-18 with two amendments**, both applied in P1-
 ---
 
 ## PROP-020 · EO-1 needs MLflow on Postgres with object-store artifacts; compose runs SQLite on a local volume
-Status: approved — 2026-12-24, in the P2-2 session; not applied yet
+Status: approved — 2026-12-24, in the P2-2 session; applied the same day in P2-1, with the official `-full` image instead of a Dockerfile of ours (Rudra approved the change)
 Raised: 2026-12-23 by session 76b22def-3ca3-4a1e-9639-869008a58367 during P2-PROPS
 
 Problem:

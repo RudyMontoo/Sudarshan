@@ -319,12 +319,16 @@ def test_f0_3_object_store_buckets_are_created_before_langfuse_starts() -> None:
 
 
 def test_f0_3_stateful_services_keep_their_data_in_named_volumes() -> None:
-    """A restart must not wipe the event log, the database, the buckets or MLflow."""
+    """A restart must not wipe the event log, the database or the buckets.
+
+    MLflow left this list in P2-1: it keeps nothing of its own any more. Its rows are
+    in `postgres` and its files in `objectstore`, both above, and
+    `test_eo1_mlflow_*` below pins that.
+    """
     expected_volume = {
         "redpanda": "redpanda-data",
         "postgres": "postgres-data",
         "objectstore": "objectstore-data",
-        "mlflow": "mlflow-data",
         "prometheus": "prometheus-data",
         "grafana": "grafana-data",
     }
@@ -644,3 +648,85 @@ def test_p1_11d_the_topics_init_one_shot_aligns_every_spec_declared_topic() -> N
         assert str(waits.get("condition")) == "service_completed_successfully", (
             f"`{name}` must not start before the topics are aligned"
         )
+
+
+# ------------------------------------------------------------------ P2-1 (EO-1, EO-1b)
+
+DIGEST_PINNED = re.compile(
+    r":(?P<version>\d+\.\d+\.\d+)(?:-full)?@sha256:[0-9a-f]{64}$"
+)
+
+
+def mlflow_environment() -> dict[str, str]:
+    return dict(environment_items(compose_services()["mlflow"]))
+
+
+def test_eo1_mlflow_keeps_its_rows_in_postgres_not_sqlite() -> None:
+    uri = mlflow_environment()["MLFLOW_BACKEND_STORE_URI"]
+    assert uri.startswith("postgresql://")
+    assert uri.endswith("@postgres:5432/mlflow")
+    assert "sqlite" not in str(compose_services()["mlflow"])
+
+
+def test_eo1_mlflow_serves_artifacts_from_the_bucket_the_stack_creates() -> None:
+    """Proxied, so a client needs no object-store password of its own (PROP-020)."""
+    services = compose_services()
+    command = [str(part) for part in services["mlflow"]["command"]]
+    assert "--serve-artifacts" in command
+    assert "--artifacts-destination=s3://sudarshan/mlflow" in command
+    assert not any(part.startswith("--default-artifact-root") for part in command)
+    assert "for bucket in sudarshan " in str(services["objectstore-init"]["entrypoint"])
+
+
+def test_eo1_mlflow_writes_to_the_local_store_and_never_to_aws() -> None:
+    assert mlflow_environment()["MLFLOW_S3_ENDPOINT_URL"] == "http://objectstore:9000"
+
+
+def test_eo1_mlflow_waits_for_its_database_and_bucket() -> None:
+    dependencies = compose_services()["mlflow"]["depends_on"]
+    assert dependencies["postgres"]["condition"] == "service_healthy"
+    init = dependencies["objectstore-init"]["condition"]
+    assert init == "service_completed_successfully"
+    assert "/health" in healthcheck_test_of(compose_services()["mlflow"])
+
+
+def test_eo1_mlflow_accepts_other_containers_by_name_but_not_every_host() -> None:
+    """MLflow rejects unknown Host headers; `mlflow` is not in its default list."""
+    hosts = mlflow_environment()["MLFLOW_SERVER_ALLOWED_HOSTS"].split(",")
+    assert "mlflow:*" in hosts
+    assert "localhost:*" in hosts
+    assert "*" not in hosts
+
+
+@pytest.mark.parametrize("name", ["mlflow", "langfuse-web", "langfuse-worker"])
+def test_eo1_observability_images_are_pinned_by_digest(name: str) -> None:
+    image = str(compose_services()[name]["image"]).replace(":v", ":")
+    assert DIGEST_PINNED.search(image), f"`{name}` is not pinned: {image}"
+
+
+def test_eo1b_langfuse_server_is_new_enough_for_the_sdk_and_versions_match() -> None:
+    """SDK 5 needs a server at 4.59.0 or later; web and worker ship as a pair."""
+    versions = set()
+    for name in ("langfuse-web", "langfuse-worker"):
+        match = DIGEST_PINNED.search(str(compose_services()[name]["image"]))
+        assert match is not None
+        versions.add(tuple(int(part) for part in match["version"].split(".")))
+    assert len(versions) == 1
+    assert versions.pop() >= (4, 59, 0)
+
+
+def test_eo1b_langfuse_creates_a_local_project_with_keys_on_first_start() -> None:
+    environment = dict(environment_items(compose_services()["langfuse-web"]))
+    for key in ("ORG_ID", "PROJECT_ID", "USER_EMAIL", "USER_PASSWORD"):
+        assert f"LANGFUSE_INIT_{key}" in environment
+    public = environment["LANGFUSE_INIT_PROJECT_PUBLIC_KEY"]
+    secret = environment["LANGFUSE_INIT_PROJECT_SECRET_KEY"]
+    assert public.startswith("${LANGFUSE_PUBLIC_KEY:-pk-lf-")
+    assert secret.startswith("${LANGFUSE_SECRET_KEY:-sk-lf-")
+
+
+def test_eo1_neither_tool_reports_usage_to_its_maker() -> None:
+    """Both are on by default. Nothing about this stack should leave the machine."""
+    langfuse = dict(environment_items(compose_services()["langfuse-web"]))
+    assert mlflow_environment()["MLFLOW_DISABLE_TELEMETRY"] == "true"
+    assert langfuse["TELEMETRY_ENABLED"] == "false"

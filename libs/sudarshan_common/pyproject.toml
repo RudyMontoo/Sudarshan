@@ -15,6 +15,11 @@ dependencies = [
     "pydantic>=2.14.4",
 ]
 
+[project.optional-dependencies]
+# EO-1b: only the parts that call Claude need the tracing SDK, so the other service
+# images stay as they are. SDK 5 needs a Langfuse server at 4.59.0 or later.
+langfuse = ["langfuse>=5.3.0,<6"]
+
 [build-system]
 requires = ["uv_build>=0.11.6,<0.12.0"]
 build-backend = "uv_build"

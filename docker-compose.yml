@@ -140,23 +140,51 @@ services:
     restart: "no"
 
   # ------------------------------------------------------- observability layer
+  # EO-1 (PROP-020, P2-1): rows in Postgres, files in the object store. The official
+  # `-full` image already ships both drivers, so there is no image of ours to patch.
   mlflow:
-    image: ghcr.io/mlflow/mlflow:v3.8.1
-    # SQLite + a named volume, not Postgres + S3: this image ships neither `psycopg2` nor
-    # `boto3` (verified — see the P0-2 task log), and F0-3 only asks for MLflow in compose.
-    # EO-1's Postgres backend and object-store artifacts arrive with P2-1, which can add
-    # the two drivers in a thin image of its own.
+    image: ghcr.io/mlflow/mlflow:v3.19.0-full@sha256:12f5b73739987707dd1aad93c2d8b7d6cac0a12afd3562d183ecfc38ac4b216b
+    depends_on:
+      postgres:
+        condition: service_healthy
+      objectstore-init:
+        condition: service_completed_successfully
+    # `--artifacts-destination`, not `--default-artifact-root`: the server passes the
+    # files through, so no client needs an object-store credential, and none can write
+    # to real AWS by missing the endpoint setting below.
     command:
       - mlflow
       - server
       - --host=0.0.0.0
       - --port=5000
-      - --backend-store-uri=sqlite:////mlflow/mlflow.db
-      - --default-artifact-root=/mlflow/artifacts
+      - --workers=1
+      - --serve-artifacts
+      - --artifacts-destination=s3://sudarshan/mlflow
+    environment:
+      MLFLOW_BACKEND_STORE_URI: postgresql://${POSTGRES_USER:-sudarshan}:${POSTGRES_PASSWORD:-sudarshan}@postgres:5432/mlflow
+      MLFLOW_S3_ENDPOINT_URL: http://objectstore:9000
+      # MLflow answers 403 to a Host header it does not know (DNS-rebinding guard).
+      # Its defaults cover localhost and private IPs, not this service's own name.
+      MLFLOW_SERVER_ALLOWED_HOSTS: localhost:*,127.0.0.1:*,mlflow:*
+      # Server-side jobs (scoring and prompt tuning started from the UI) keep eight
+      # processes alive and took the container to 1.9 GB. Our evals run client-side.
+      MLFLOW_SERVER_ENABLE_JOB_EXECUTION: "false"
+      MLFLOW_DISABLE_TELEMETRY: "true"
+      AWS_ACCESS_KEY_ID: ${OBJECTSTORE_ACCESS_KEY:-sudarshandev}
+      AWS_SECRET_ACCESS_KEY: ${OBJECTSTORE_SECRET_KEY:-sudarshandevsecret}
+      AWS_DEFAULT_REGION: us-east-1
     ports:
       - "5000:5000"
-    volumes:
-      - mlflow-data:/mlflow
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen("http://127.0.0.1:5000/health", timeout=3)
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
     restart: unless-stopped
 
   prometheus:
@@ -228,11 +256,13 @@ services:
     restart: unless-stopped
 
   langfuse-web:
-    image: langfuse/langfuse:4
+    # Web and worker ship as a pair: bump both. SDK 5 needs a server >= 4.59.0.
+    image: langfuse/langfuse:4.94.0@sha256:6a08d0f90e11e05149197117602735d9aaa98c30eeeb445bc1844538f499aa67
     profiles: [tracing]
     environment: &langfuse-environment
       DATABASE_URL: postgresql://${POSTGRES_USER:-sudarshan}:${POSTGRES_PASSWORD:-sudarshan}@postgres:5432/langfuse
       NEXTAUTH_URL: http://localhost:3000
+      TELEMETRY_ENABLED: "false"
       NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-devnextauthsecret}
       SALT: ${LANGFUSE_SALT:-devsalt}
       # 32 bytes of hex. The all-zero default is Langfuse's own documented placeholder;
@@ -253,6 +283,17 @@ services:
       LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
       LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: ${OBJECTSTORE_ACCESS_KEY:-sudarshandev}
       LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${OBJECTSTORE_SECRET_KEY:-sudarshandevsecret}
+      # EO-1b: creates a local project, its API keys and a login on first start, so the
+      # stack is usable without clicking through a sign-up. Existing ones are kept.
+      LANGFUSE_INIT_ORG_ID: sudarshan
+      LANGFUSE_INIT_ORG_NAME: Sudarshan
+      LANGFUSE_INIT_PROJECT_ID: sudarshan
+      LANGFUSE_INIT_PROJECT_NAME: Sudarshan
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-pk-lf-sudarshan-dev}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-sk-lf-sudarshan-dev}
+      LANGFUSE_INIT_USER_NAME: ${LANGFUSE_INIT_USER_NAME:-dev}
+      LANGFUSE_INIT_USER_EMAIL: ${LANGFUSE_INIT_USER_EMAIL:-dev@sudarshan.local}
+      LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_INIT_USER_PASSWORD:-sudarshandev}
     ports:
       - "3000:3000"
     depends_on: &langfuse-dependencies
@@ -267,7 +308,7 @@ services:
     restart: unless-stopped
 
   langfuse-worker:
-    image: langfuse/langfuse-worker:4
+    image: langfuse/langfuse-worker:4.94.0@sha256:32b94b87c99ad51375e5dddf15c57f572e3d8a59aa602c63e68158c014caad8d
     profiles: [tracing]
     environment: *langfuse-environment
     depends_on: *langfuse-dependencies
@@ -608,7 +649,6 @@ volumes:
   postgres-data:
   objectstore-data:
   objectstore-logs:
-  mlflow-data:
   prometheus-data:
   grafana-data:
   clickhouse-data:
