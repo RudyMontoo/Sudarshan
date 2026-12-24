@@ -1,0 +1,37 @@
+{
+  "event_id": "2275a7f1-fbcb-5a30-b18f-dba5698a11c0",
+  "version": 1,
+  "event_type": "vulnerability",
+  "subject": {
+    "kind": "package",
+    "ecosystem": "npm",
+    "name": "jsonwebtoken",
+    "ranges": [
+      {
+        "introduced": "0",
+        "fixed": "9.0.0"
+      }
+    ],
+    "symbols": []
+  },
+  "aliases": [
+    "CVE-2022-23540",
+    "GHSA-qwph-4952-7xr6"
+  ],
+  "severity": "medium",
+  "epss": null,
+  "exploited": false,
+  "trust": 0.9,
+  "sources": [
+    {
+      "source": "osv",
+      "source_id": "GHSA-qwph-4952-7xr6",
+      "url": "https://osv.dev/vulnerability/GHSA-qwph-4952-7xr6",
+      "trust": 0.9,
+      "withdrawn": null
+    }
+  ],
+  "lane": "normal",
+  "first_seen_at": "2022-12-22T03:32:59Z",
+  "updated_at": "2025-02-13T18:33:13Z"
+}

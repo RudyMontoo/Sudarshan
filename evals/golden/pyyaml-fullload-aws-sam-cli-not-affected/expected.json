@@ -1,0 +1,10 @@
+{
+  "relevant": true,
+  "reachable": "not_reachable",
+  "severity": null,
+  "fix": null,
+  "must_cite": [
+    "requirements/reproducible-linux.txt:155",
+    "samcli/yamlhelper.py:94"
+  ]
+}

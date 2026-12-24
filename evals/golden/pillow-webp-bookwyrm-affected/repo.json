@@ -1,0 +1,187 @@
+{
+  "url": "https://github.com/bookwyrm-social/bookwyrm",
+  "commit": "1093e95de77e1ea59c44566c75536d7af4ac518b",
+  "licence": "ACSL-1.4 (LICENSE.md)",
+  "dependencies": [
+    {
+      "ecosystem": "pypi",
+      "package": "pillow",
+      "version": "9.4.0",
+      "manifest_path": "requirements.txt",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": [
+    {
+      "package": "pillow",
+      "symbol": "PIL.ImageFont.truetype",
+      "file": "bookwyrm/preview_images.py",
+      "line": 42
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.ImageFont.load_default",
+      "file": "bookwyrm/preview_images.py",
+      "line": 48
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.ImageDraw.Draw",
+      "file": "bookwyrm/preview_images.py",
+      "line": 74
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.Image.new",
+      "file": "bookwyrm/preview_images.py",
+      "line": 74
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.Image.new",
+      "file": "bookwyrm/preview_images.py",
+      "line": 106
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.ImageDraw.Draw",
+      "file": "bookwyrm/preview_images.py",
+      "line": 107
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.Image.open",
+      "file": "bookwyrm/preview_images.py",
+      "line": 177
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.Image.open",
+      "file": "bookwyrm/preview_images.py",
+      "line": 181
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.Image.new",
+      "file": "bookwyrm/preview_images.py",
+      "line": 185
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.ImageDraw.Draw",
+      "file": "bookwyrm/preview_images.py",
+      "line": 196
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.Image.new",
+      "file": "bookwyrm/preview_images.py",
+      "line": 203
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.ImageColor.getrgb",
+      "file": "bookwyrm/preview_images.py",
+      "line": 204
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.Image.open",
+      "file": "bookwyrm/preview_images.py",
+      "line": 214
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.Image.open",
+      "file": "bookwyrm/preview_images.py",
+      "line": 217
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.Image.open",
+      "file": "bookwyrm/preview_images.py",
+      "line": 220
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.Image.new",
+      "file": "bookwyrm/preview_images.py",
+      "line": 229
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.Image.new",
+      "file": "bookwyrm/preview_images.py",
+      "line": 232
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.Image.new",
+      "file": "bookwyrm/preview_images.py",
+      "line": 233
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.ImageOps.invert",
+      "file": "bookwyrm/preview_images.py",
+      "line": 252
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.Image.composite",
+      "file": "bookwyrm/preview_images.py",
+      "line": 254
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.Image.new",
+      "file": "bookwyrm/preview_images.py",
+      "line": 265
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.ImageDraw.Draw",
+      "file": "bookwyrm/preview_images.py",
+      "line": 268
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.Image.open",
+      "file": "bookwyrm/preview_images.py",
+      "line": 292
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.ImageColor.getrgb",
+      "file": "bookwyrm/preview_images.py",
+      "line": 300
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.ImageColor.getrgb",
+      "file": "bookwyrm/preview_images.py",
+      "line": 308
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.Image.new",
+      "file": "bookwyrm/preview_images.py",
+      "line": 328
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.Image.new",
+      "file": "bookwyrm/preview_images.py",
+      "line": 336
+    },
+    {
+      "package": "pillow",
+      "symbol": "PIL.Image.open",
+      "file": "bookwyrm/views/preferences/edit_user.py",
+      "line": 48
+    }
+  ]
+}

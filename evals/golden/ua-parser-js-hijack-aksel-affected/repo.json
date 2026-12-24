@@ -1,0 +1,18 @@
+{
+  "url": "https://github.com/navikt/aksel-website",
+  "commit": "3354bfa68750a1bd75a2484acc80f386f6747e3a",
+  "licence": "see LICENSE",
+  "dependencies": [
+    {
+      "ecosystem": "npm",
+      "package": "ua-parser-js",
+      "version": "0.7.29",
+      "manifest_path": "yarn.lock",
+      "direct": false,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": []
+}

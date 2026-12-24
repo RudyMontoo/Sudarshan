@@ -1,0 +1,10 @@
+{
+  "relevant": true,
+  "reachable": "proven",
+  "severity": "high",
+  "fix": "Upgrade Pillow to 10.0.1 or later in requirements.txt.",
+  "must_cite": [
+    "requirements.txt:18",
+    "bookwyrm/views/preferences/edit_user.py:48"
+  ]
+}
