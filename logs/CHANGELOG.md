@@ -2,6 +2,8 @@
 
 Format: `YYYY-MM-DD · TASK-ID · summary · files · logs/work/<file>.md`
 
+2026-12-25 · P2-3 (part 2, no paid call yet) · `make eval` works (EO-4): it asks Claude each question once, saves every answer on arrival, never buys one twice, stops before `LIMIT_USD`, and stores the scores in MLflow. Without a limit it refuses to start; `DRY_RUN=1` is free. The new packages are an eval-only extra, so the service image is unchanged. There is no baseline score yet. · `services/ops/`, `pyproject.toml`, `uv.lock`, `Makefile`, `tests/` · logs/work/2026-12-25_P2-3-part-2.md
+
 2026-12-25 · P2-3 (part 1, no paid call) · The baseline eval is built and tested with a fake model: it loads only approved cases, builds one question per case without the answer or the case name, scores the answers (EO-4, EO-5), and stops before a money limit. All 40 real questions were built from public sources; no model was asked. Not yet built: the Claude client, MLflow and `make eval`. · `services/ops/src/sudarshan_ops/evals/`, `tests/services/ops/`, `tests/test_hooks.py` · logs/work/2026-12-25_P2-3-part-1.md
 
 2026-12-25 · FIX-dt5-dynamic-import · The twin now finds calls on a package that JavaScript or TypeScript loads with `await import("m")`, or uses in place with `require("m").a()` (DT-5; found while writing the Memos golden case). A module's `default` member now counts as the module itself. Not followed: `import("m").then(...)`. The twin must scan a repo again to pick these up. · `services/twin/src/sudarshan_twin/call_sites_javascript.py`, `tests/services/twin/test_call_sites.py`, `tests/test_hooks.py` · logs/work/2026-12-25_FIX-dt5-dynamic-import.md

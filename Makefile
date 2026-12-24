@@ -66,9 +66,13 @@ db-schema:  ## Apply pending database migrations to SUDARSHAN_POSTGRES_DSN
 compose-up:  ## Start the local stack in the background (F0-3)
 	docker compose up -d --build
 
-eval:  ## (P2-2) Golden-set eval run — not implemented yet
-	@echo "make eval: not implemented yet. P2-1 brings the MLflow server and P2-2 (EO-2) the golden set." >&2
-	@exit 1
+# Costs money and calls the internet, so it refuses to start without a limit:
+#   make eval DRY_RUN=1                        builds the questions, asks nothing
+#   make eval LIMIT_USD=5                      the full golden set
+#   make eval LIMIT_USD=1 EVAL_ARGS="--case <id>"
+# Needs MLflow and Langfuse running, and Claude credentials.
+eval:  ## Golden-set eval run (EO-4): PAID, needs LIMIT_USD=<dollars> or DRY_RUN=1
+	$(RUN) python -m sudarshan_ops.evals $(if $(LIMIT_USD),--limit-usd $(LIMIT_USD)) $(if $(DRY_RUN),--dry-run) $(EVAL_ARGS)
 
 kind-up:  ## (P3-1) Create the local kind cluster — not implemented yet
 	@echo "make kind-up: not implemented yet. P3-1 brings the kind cluster config." >&2

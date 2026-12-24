@@ -7,6 +7,8 @@ import shutil
 from pathlib import Path
 
 import pytest
+from sudarshan_common.tracing import TracingConfigurationError
+from sudarshan_ops.evals.answers import AnswerFile, Reply
 from sudarshan_ops.evals.cases import (
     CallSite,
     Case,
@@ -16,13 +18,14 @@ from sudarshan_ops.evals.cases import (
 )
 from sudarshan_ops.evals.evidence import (
     MAX_CODE_CHARS,
+    Fetch,
     SourceGone,
     code_around_calls,
     manifest_lines,
     redact_all,
 )
 from sudarshan_ops.evals.question import Question, Safety, build_question
-from sudarshan_ops.evals.runner import Price, Reply, Run, run
+from sudarshan_ops.evals.runner import Model, Price, Run, run
 from sudarshan_ops.evals.scoring import Answer, CaseScore, score, summarise
 from sudarshan_shield.isolation import UNTRUSTED_NOTICE, wrap_untrusted
 from sudarshan_shield.secret_scan import _reason_to_withhold
@@ -61,12 +64,34 @@ class FakeModel:
     def ask(self, question: Question, *, max_output_tokens: int) -> Reply:
         self.asked.append(question)
         text = self.replies[(len(self.asked) - 1) % len(self.replies)]
-        return Reply(text, self.stop_reason, 1_000, 1_000)
+        return Reply(text, self.stop_reason, 1_000, 1_000, 2.0)
 
 
-def start(cases: list[Case], model: FakeModel, limit_usd: float = 100.0) -> Run:
+@pytest.fixture(autouse=True)
+def _no_tracing_and_a_folder_of_its_own(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("SUDARSHAN_TRACING", "off")
+
+
+def start(
+    cases: list[Case],
+    model: Model,
+    limit_usd: float = 100.0,
+    *,
+    fetch: Fetch = fake_fetch,
+    answers: Path = Path("answers.jsonl"),
+) -> Run:
     return run(
-        cases, model, fetch=fake_fetch, safety=SAFETY, price=OPUS, limit_usd=limit_usd
+        cases,
+        model,
+        model_name="fake",
+        fetch=fetch,
+        safety=SAFETY,
+        price=OPUS,
+        limit_usd=limit_usd,
+        saved=AnswerFile(answers, "fake"),
     )
 
 
@@ -331,9 +356,10 @@ def test_p2_3_the_limit_stops_the_run_before_the_call_that_could_pass_it() -> No
 
 def test_p2_3_a_run_cut_short_has_no_score() -> None:
     model = FakeModel(right_answer(AFFECTED.expected).model_dump_json())
-    outcome = start([AFFECTED] * 40, model, limit_usd=0.5)
-    assert 0 < len(outcome.results) < 40
-    assert len(outcome.results) + len(outcome.not_asked) == 40
+    cases = list(CASES.values())
+    outcome = start(cases, model, limit_usd=0.5)
+    assert 0 < len(outcome.results) < len(cases)
+    assert len(outcome.results) + len(outcome.not_asked) == len(cases)
     assert outcome.spent_usd <= 0.5
     assert outcome.summary is None
 
@@ -361,14 +387,7 @@ def test_eo2_a_case_whose_repo_is_gone_is_reported_and_not_counted() -> None:
         return fake_fetch(url)
 
     model = FakeModel(right_answer(NOT_AFFECTED.expected).model_dump_json())
-    outcome = run(
-        [AFFECTED, NOT_AFFECTED],
-        model,
-        fetch=gone,
-        safety=SAFETY,
-        price=OPUS,
-        limit_usd=100.0,
-    )
+    outcome = start([AFFECTED, NOT_AFFECTED], model, fetch=gone)
     assert outcome.stale == [AFFECTED.case_id]
     assert outcome.summary is not None and outcome.summary.cases == 1
 
@@ -381,12 +400,62 @@ def test_p2_3_a_lost_connection_is_found_before_any_money_is_spent() -> None:
 
     model = FakeModel(right_answer(AFFECTED.expected).model_dump_json())
     with pytest.raises(OSError, match="unreachable"):
-        run(
-            [AFFECTED, NOT_AFFECTED],
-            model,
-            fetch=fails_on_the_second_case,
-            safety=SAFETY,
-            price=OPUS,
-            limit_usd=100.0,
-        )
+        start([AFFECTED, NOT_AFFECTED], model, fetch=fails_on_the_second_case)
+    assert model.asked == []
+
+
+# --------------------------------------------------------------- answers are kept, P2-3
+
+
+def test_p2_3_a_paid_answer_is_never_bought_twice(tmp_path: Path) -> None:
+    answers = tmp_path / "new" / "answers.jsonl"
+    model = FakeModel(right_answer(AFFECTED.expected).model_dump_json())
+    trial = start([AFFECTED], model, answers=answers)
+    full = start([AFFECTED, NOT_AFFECTED], model, answers=answers)
+    assert len(model.asked) == 2
+    assert [result.reused for result in full.results] == [True, False]
+    assert full.spent_usd == pytest.approx(trial.spent_usd)
+    # Reused or not, the score knows what each answer cost.
+    assert full.results[0].cost_usd == trial.results[0].cost_usd > 0
+
+
+def test_p2_3_answers_before_a_crash_survive_it(tmp_path: Path) -> None:
+    class Crashes(FakeModel):
+        def ask(self, question: Question, *, max_output_tokens: int) -> Reply:
+            if self.asked:
+                raise ConnectionError
+            return super().ask(question, max_output_tokens=max_output_tokens)
+
+    answers = tmp_path / "answers.jsonl"
+    text = right_answer(AFFECTED.expected).model_dump_json()
+    with pytest.raises(ConnectionError):
+        start([AFFECTED, NOT_AFFECTED], Crashes(text), answers=answers)
+    with answers.open("a") as file:
+        file.write('\n{"settings": "fake", "ques')  # died while writing
+
+    model = FakeModel(text)
+    outcome = start([AFFECTED, NOT_AFFECTED], model, answers=answers)
+    assert (len(outcome.results), len(model.asked)) == (2, 1)
+    # The line after the broken one can be read as well.
+    start([AFFECTED, NOT_AFFECTED], model, answers=answers)
+    assert len(model.asked) == 1
+
+
+def test_p2_3_other_settings_do_not_share_answers(tmp_path: Path) -> None:
+    path, question = tmp_path / "answers.jsonl", Question("s", "u")
+    AnswerFile(path, "opus medium").put(question, Reply("{}", "end_turn", 1, 1, 1.0))
+    assert AnswerFile(path, "opus medium").get(question) is not None
+    assert AnswerFile(path, "opus high").get(question) is None
+    assert AnswerFile(path, "opus medium").get(Question("s", "other")) is None
+
+
+def test_cr14_missing_tracing_stops_the_run_before_money_is_spent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("SUDARSHAN_TRACING", "langfuse")
+    for name in ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL"):
+        monkeypatch.delenv(name, raising=False)
+    model = FakeModel("{}")
+    with pytest.raises(TracingConfigurationError):
+        start([AFFECTED], model)
     assert model.asked == []

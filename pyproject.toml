@@ -10,7 +10,7 @@ dependencies = [
     "sudarshan-delivery",
     "sudarshan-filters",
     "sudarshan-forge",
-    "sudarshan-ops",
+    "sudarshan-ops[evals]",
     "sudarshan-reasoner",
     "sudarshan-sensor-mesh",
     "sudarshan-shield",

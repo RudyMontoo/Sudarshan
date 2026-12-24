@@ -1,7 +1,7 @@
-"""EO-2 — the approved golden cases, split into what a model may see and what it may not.
+"""EO-2 — the approved golden cases: what a model may see, and what it may not.
 
-`Case.event` and `Case.repo` become the question. `Case.expected` is the answer key, and
-`Case.case_id` gives the answer away too (`…-not-affected`), so neither may reach a prompt.
+`Case.event` and `Case.repo` become the question. `Case.expected` is the answer key and
+`Case.case_id` gives the answer away too (`…-not-affected`): neither may reach a prompt.
 """
 
 from __future__ import annotations
@@ -71,7 +71,7 @@ def _hash(folder: Path) -> str:
 
 
 def load_approved_cases(root: Path) -> list[Case]:
-    """Every case in `approved.json`. One that changed since its approval is an error."""
+    """Every case in `approved.json`. One that changed since then is an error."""
     approved: dict[str, str] = json.loads((root / "approved.json").read_text("utf-8"))
     cases = []
     for case_id, approved_hash in sorted(approved.items()):

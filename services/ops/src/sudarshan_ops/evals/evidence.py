@@ -1,7 +1,7 @@
 """EO-4 — the advisory text and the code around each call, read when a run starts.
 
-The golden set holds no source code, only file names and line numbers, so a run reads the
-code from GitHub at the case's pinned commit. That address can never show other content.
+The golden set holds no source code, only file names and line numbers. A run reads the
+code from GitHub at the case's pinned commit; that address can never show other content.
 The advisory text can change; each result therefore keeps a hash of its question.
 """
 
@@ -76,8 +76,8 @@ def advisory_text(case: Case, fetch: Fetch) -> str:
 def _read_lines(case: Case, file: str, fetch: Fetch, redact: Redact) -> list[str]:
     """One file at the pinned commit, redacted whole.
 
-    Cutting comes afterwards: the middle of a key, without its BEGIN line, looks like any
-    other text. A key hides its own file (or piece of it), no other.
+    Cutting comes afterwards: the middle of a key, without its BEGIN line, looks like
+    any other text. A key hides its own file (or piece of it), no other.
     """
     match = _GITHUB.fullmatch(case.repo.url)
     if match is None:
@@ -90,7 +90,7 @@ def _read_lines(case: Case, file: str, fetch: Fetch, redact: Redact) -> list[str
 def manifest_lines(case: Case, fetch: Fetch, redact: Redact) -> str:
     """The numbered manifest lines that name the package, with the two lines below them.
 
-    A lock file names a package once for itself and once for every package that needs it.
+    A lock file names a package for itself and again for every package that needs it.
     Places that show the installed version come first, its own entry before all others.
     """
     files: dict[str, list[str]] = {}
