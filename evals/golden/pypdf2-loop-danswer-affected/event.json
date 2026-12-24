@@ -1,0 +1,37 @@
+{
+  "event_id": "06573110-9990-52c1-9eed-169186d916f5",
+  "version": 1,
+  "event_type": "vulnerability",
+  "subject": {
+    "kind": "package",
+    "ecosystem": "pypi",
+    "name": "pypdf2",
+    "ranges": [
+      {
+        "introduced": "2.2.0",
+        "last_affected": "3.0.1"
+      }
+    ],
+    "symbols": []
+  },
+  "aliases": [
+    "CVE-2023-36464",
+    "GHSA-4vvm-4w3v-6mr8"
+  ],
+  "severity": "medium",
+  "epss": null,
+  "exploited": false,
+  "trust": 0.9,
+  "sources": [
+    {
+      "source": "osv",
+      "source_id": "GHSA-4vvm-4w3v-6mr8",
+      "url": "https://osv.dev/vulnerability/GHSA-4vvm-4w3v-6mr8",
+      "trust": 0.9,
+      "withdrawn": null
+    }
+  ],
+  "lane": "normal",
+  "first_seen_at": "2023-06-30T20:33:57Z",
+  "updated_at": "2026-09-10T03:50:01Z"
+}

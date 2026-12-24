@@ -1,0 +1,12 @@
+{
+  "relevant": true,
+  "reachable": "not_reachable",
+  "severity": null,
+  "fix": null,
+  "must_cite": [
+    "yarn.lock:6004",
+    "core/server/services/mail/utils.js:23",
+    "core/server/services/mail/utils.js:20",
+    "core/frontend/services/themes/handlebars/template.js:28"
+  ]
+}
