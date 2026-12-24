@@ -1,7 +1,7 @@
 """P2-3 — the simple prompt that every later prompt has to beat.
 
-It is deliberately plain: no examples, no staged questions, no retrieval. Improving it is
-P2-4 and P2-7's work, and doing it here would hide what that work is worth.
+It is deliberately plain: no examples, no staged questions, no retrieval. Improving it
+is P2-4 and P2-7's work, and doing it here would hide what that work is worth.
 """
 
 from __future__ import annotations
@@ -65,7 +65,10 @@ def build_question(case: Case, fetch: Fetch, safety: Safety) -> Question:
     # Everything a stranger wrote goes into the one block: the advisory, the code, and
     # also file and function names, which the owner of a repo chooses freely.
     manifests = manifest_lines(case, fetch, safety.redact)
-    code_part = f"MANIFEST LINES\n{manifests}\n\nCODE AROUND CALLS ({left_out} calls not shown)\n{code}"
+    code_part = (
+        f"MANIFEST LINES\n{manifests}\n\n"
+        f"CODE AROUND CALLS ({left_out} calls not shown)\n{code}"
+    )
     others = [
         f"ADVISORY\n{advisory_text(case, fetch)}",
         "INSTALLED\n"

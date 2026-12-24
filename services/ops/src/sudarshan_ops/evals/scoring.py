@@ -15,7 +15,7 @@ _FILE_LINE = re.compile(r"[^\s:`'\"()]+:[1-9][0-9]*")
 
 
 class Answer(BaseModel):
-    """What the baseline asks for: the Reasoner's output without `action` and `patch`."""
+    """What the baseline asks for: the Reasoner's output minus `action` and `patch`."""
 
     model_config = ConfigDict(extra="forbid")
 

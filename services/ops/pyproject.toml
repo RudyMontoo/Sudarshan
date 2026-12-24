@@ -12,9 +12,22 @@ dependencies = [
     "uvicorn>=0.55.0",
 ]
 
+[project.optional-dependencies]
+# EO-4: only `make eval` needs these, so the service image stays as it is. The skinny
+# package runs `mlflow.genai.evaluate` too, at a quarter of the size, and its version
+# matches the server's in docker-compose.yml.
+evals = [
+    "anthropic>=2.25.0,<3",
+    "mlflow-skinny==3.19.0",
+    "pandas>=2.3.0,<4",
+    "sudarshan-common[langfuse]",
+    "sudarshan-shield",
+]
+
 [build-system]
 requires = ["uv_build>=0.11.6,<0.12.0"]
 build-backend = "uv_build"
 
 [tool.uv.sources]
 sudarshan-common = { workspace = true }
+sudarshan-shield = { workspace = true }

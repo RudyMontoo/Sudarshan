@@ -31,7 +31,6 @@ REQUIRED_TARGETS: tuple[str, ...] = (
 # Targets whose real work belongs to a later roadmap task. Each must refuse loudly and
 # name that task, so "exit 0 having done nothing" can never read as success.
 UNIMPLEMENTED_TARGETS: dict[str, str] = {
-    "eval": "P2-2",
     "kind-up": "P3-1",
     "deploy": "P3-1",
 }
