@@ -105,6 +105,24 @@ def test_f0_4_check_runs_ruff_format_ruff_check_mypy_strict_and_pytest() -> None
     assert "pytest" in printed
 
 
+def test_f0_4_ruff_skips_no_python_file_of_ours() -> None:
+    """An exclude without a slash matches at any depth: `evals` once hid a package."""
+    listed = subprocess.run(
+        [sys.executable, "-m", "ruff", "check", "--show-files", "."],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.splitlines()
+    ours = {
+        str(path)
+        for folder in ("libs", "services", "tests")
+        for path in (REPO_ROOT / folder).rglob("*.py")
+        if not {".venv", "node_modules"} & set(path.parts)
+    }
+    assert ours - set(listed) == set()
+
+
 @pytest.mark.parametrize("command", INFRA_COMMANDS)
 def test_f0_4_check_starts_no_infrastructure(command: str) -> None:
     printed = run_make("--dry-run", "check").stdout
