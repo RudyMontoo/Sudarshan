@@ -1758,7 +1758,7 @@ Rudra's answer: **approved 2026-12-18 with two amendments**, both applied in P1-
 ---
 
 ## PROP-020 · EO-1 needs MLflow on Postgres with object-store artifacts; compose runs SQLite on a local volume
-Status: open
+Status: approved — 2026-12-24, in the P2-2 session; not applied yet
 Raised: 2026-12-23 by session 76b22def-3ca3-4a1e-9639-869008a58367 during P2-PROPS
 
 Problem:
@@ -1959,12 +1959,13 @@ on `postgres: service_healthy` and `objectstore-init: service_completed_successf
 back through the API, and the artifact visible in the bucket — all of which need
 `docker compose` (ASK, RULEBOOK §3b) in the implementing task.
 
-Rudra's answer: pending
+Rudra's answer: **approved 2026-12-24**, option as recommended: MLflow on Postgres with object-storage artifacts. Rudra's words: "okk go hed" (2026-12-24 06:48 UTC, project chat), in reply to a message that named this
+option and asked for approval. Design only: the diff of each frozen file is still shown first.
 
 ---
 
 ## PROP-021 · CR-9 names `reasoner_output.json`; the file does not exist, and the schema it must transcribe is ambiguous in two places
-Status: open
+Status: approved — 2026-12-24, in the P2-2 session; not applied yet
 Raised: 2026-12-23 by session 76b22def-3ca3-4a1e-9639-869008a58367 during P2-PROPS
 
 Problem:
@@ -2134,12 +2135,13 @@ Round-trip tests for each resolved ambiguity: a three-valued `reachable` includi
 bounds and 1.01 outside; the ARCHITECTURE.md example itself parsing (a regression test
 against the frozen doc). The gate-side tests belong to P2-9 under GS-4/GS-5.
 
-Rudra's answer: pending
+Rudra's answer: **approved 2026-12-24**, option 2 with the `docs/ARCHITECTURE.md` correction of option 4: `confidence` and `evidence` per answer, `reachable` as `proven` / `not_reachable` / `unknown`. Rudra's words: "okk go hed" (2026-12-24 06:48 UTC, project chat), in reply to a message that named this
+option and asked for approval. Design only: the diff of each frozen file is still shown first.
 
 ---
 
 ## PROP-022 · CR-3 fixes `decision_memory.embedding` at `vector(1024)`; CR-6 makes the dimension configuration
-Status: open
+Status: approved — 2026-12-24, in the P2-2 session; not applied yet
 Raised: 2026-12-23 by session 76b22def-3ca3-4a1e-9639-869008a58367 during P2-PROPS
 
 Problem:
@@ -2263,12 +2265,13 @@ and an empty table returns an empty result that the caller can tell apart from a
 Under option 1, a startup test that a mismatched config fails fast with a message naming
 both numbers.
 
-Rudra's answer: pending
+Rudra's answer: **approved 2026-12-24**, option 1: keep `vector(1024)`, on condition that the local embedding model that is picked emits 1024 dimensions. Rudra's words: "okk go hed" (2026-12-24 06:48 UTC, project chat), in reply to a message that named this
+option and asked for approval. Design only: the diff of each frozen file is still shown first.
 
 ---
 
 ## PROP-023 · Two frozen documents name two different red-team folders, and neither exists
-Status: open
+Status: approved — 2026-12-24, in the P2-2 session; not applied yet
 Raised: 2026-12-23 by session 76b22def-3ca3-4a1e-9639-869008a58367 during P2-PROPS
 
 Problem:
@@ -2396,4 +2399,5 @@ move lost nothing. The suite's own content — spec 06's edge cases (nested extr
 traversal, Cyrillic homoglyph `.gіthub`, test-file-only evidence, single low-trust source) —
 is P2-9/P2-10's work, not this proposal's.
 
-Rudra's answer: pending
+Rudra's answer: **approved 2026-12-24**, option 1: `tests/redteam/`. Rudra's words: "okk go hed" (2026-12-24 06:48 UTC, project chat), in reply to a message that named this
+option and asked for approval. Design only: the diff of each frozen file is still shown first.
