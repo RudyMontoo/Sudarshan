@@ -2401,3 +2401,157 @@ is P2-9/P2-10's work, not this proposal's.
 
 Rudra's answer: **approved 2026-12-24**, option 1: `tests/redteam/`. Rudra's words: "okk go hed" (2026-12-24 06:48 UTC, project chat), in reply to a message that named this
 option and asked for approval. Design only: the diff of each frozen file is still shown first.
+
+## PROP-024 · The twin cannot read TypeScript: spec 02 names only JavaScript, and no TypeScript grammar is installed
+Status: approved — 2026-12-24, in the FIX-dt5-new-calls session; applied the same day
+Raised: 2026-12-24 by session a147ba56-098c-4daf-9fb4-875bf5d5d046 during FIX-dt5-new-calls
+
+Problem:
+`_SUFFIX_EXTRACTORS` in `services/twin/src/sudarshan_twin/call_sites.py` has no `.ts`, `.tsx`,
+`.mts` or `.cts`, so TypeScript files are never opened. A pure TypeScript repo gets no call
+sites, so FI-4 answers `unknown`: safe, but it can never be `proven`. A repo that mixes both
+languages is worse: a harmless call in a `.js` file plus a vulnerable call in a `.ts` file
+gives `not_reachable`, which tells Rudra the repo was checked and is clear.
+
+Two frozen items stand in the way:
+- Spec 02 §Scope, v1: "Python + JS call sites via tree-sitter". TypeScript is not named in v1
+  or v2.
+- A new dependency. Only `tree-sitter-python` and `tree-sitter-javascript` are installed.
+
+Evidence (test, metric, doc link):
+- n8n (TypeScript, `new NodeVM`) gave no call sites during golden set batch 2 (P2-2).
+- Reading `.ts` with the JavaScript grammar already installed is not a safe shortcut. Run
+  2026-12-24 on tree-sitter-javascript 0.25.0: `load<Config>(a)` parses as two comparisons,
+  with `has_error` False, and the call is lost without any sign. Type annotations such as
+  `const x: string = load(a)` do recover, so this would look as if it worked. Output in
+  `logs/work/2026-12-24_FIX-dt5-new-calls.md` §5.
+
+Proposed change:
+1. Spec 02 §Scope, v1: "Python + JS/TypeScript call sites via tree-sitter".
+2. Add `tree-sitter-typescript` to `services/twin/pyproject.toml`, pinned exactly like the
+   other grammars.
+3. Reuse the JavaScript extractor with a different parser per suffix: `.ts`, `.mts`, `.cts` on
+   the TypeScript grammar, `.tsx` on the TSX one.
+
+UNKNOWN until the package can be looked up (internet, RULEBOOK §3b): the version to pin,
+whether it works with `tree-sitter==0.25.0`, and its exact API and node names. Nothing about
+the package here has been checked.
+
+Files / docs affected:
+- `specs/02-digital-twin.md`, `services/twin/pyproject.toml`, `uv.lock`. **Frozen or ask-first.**
+- `services/twin/src/sudarshan_twin/{call_sites,call_sites_javascript}.py` and their tests.
+- The twin image has to be rebuilt.
+
+Impact on other parts:
+No topic, table or payload changes. More `call_site` rows. FI-4 can answer `proven` for
+TypeScript repos, and see PROP-025 for the wrong `not_reachable` answers that more rows can
+bring. Scans of large TypeScript repos will take longer, inside the same 120 s budget.
+
+How it would be tested:
+`test_dt5_ts_*`: a `.ts` file with type annotations, `load<T>(a)`, `new NodeVM(...)`,
+`import type` giving no row, TypeScript's `import x = require("m")`, a `.tsx` file with JSX,
+and one test per suffix. Then a rerun on n8n at the commit its golden case pins.
+
+Looked up after approval: `tree-sitter-typescript` 0.23.2 (MIT, latest on PyPI, 2024-11-11). It
+loads on `tree-sitter==0.25.0` and exposes `language_typescript()` and `language_tsx()`.
+
+Rudra's answer: **approved 2026-12-24**. Rudra's word: "yes", in reply to "Do you approve looking
+up and adding `tree-sitter-typescript`, and changing the v1 line in spec 02 to include
+TypeScript?". The code went into the same task, since that task had asked for it. The n8n rerun
+is still to do. PROP-025 was not part of this approval.
+
+## PROP-025 · FI-4 can answer `not_reachable` when the flawed code is used through an object or a default import
+Status: approved (option 1, without the table change) — 2026-12-24; applied the same day
+Raised: 2026-12-24 by session a147ba56-098c-4daf-9fb4-875bf5d5d046 during FIX-dt5-new-calls
+
+Problem:
+FI-4 answers `not_reachable` as soon as the twin has found any call of the package and none
+of them matches the advisory's symbol. The twin misses two common ways to reach that symbol:
+- **A method on an object.** `const v = new NodeVM(); v.run(x)` stores `vm2.NodeVM` only. An
+  advisory naming `NodeVM.run` gets `not_reachable`.
+- **A default import.** `import WebSocket from "ws"; new WebSocket(u)` stores the symbol `ws`.
+  An advisory naming `WebSocket` gets `not_reachable`.
+
+This was already true for plain calls (`const app = express(); app.use(x)`).
+FIX-dt5-new-calls makes it reach further: a repo whose only use is a `new` had no call sites
+and got `unknown`; it now has one, so in these two cases it gets `not_reachable`.
+
+Evidence (test, metric, doc link):
+Run 2026-12-24 (`logs/work/2026-12-24_FIX-dt5-new-calls.md` §5):
+
+| Repo code | Advisory names | Before the fix | After |
+| --- | --- | --- | --- |
+| harmless call + `new ws.Server` | `ws.Server` | `not_reachable` (wrong) | `proven` |
+| `new NodeVM()` | `NodeVM` | `unknown` | `proven` |
+| `new NodeVM()`, then `v.run(x)` | `NodeVM.run` | `unknown` | `not_reachable` (wrong) |
+| `new WebSocket(u)`, default import | `WebSocket` | `unknown` | `not_reachable` (wrong) |
+| `express()`, then `app.use(x)` | `express.use` | `not_reachable` (wrong) | same |
+
+No effect on live advisories is expected today: PROP-016 found no symbol name in any of
+11,445 events, and without a symbol FI-4 always answers `unknown`. It matters once symbols
+arrive.
+
+Proposed change (pick one):
+1. **Recommended:** answer `unknown` when no symbol matches but the package's object may have
+   been used in a way the twin cannot follow: a found `new`, or a call of the package itself.
+   Needs a way to tell those rows apart, which `call_site` does not have today, so it is
+   likely a schema change too.
+2. Follow objects inside a file in the twin (`const v = new NodeVM()` makes `v.run` the symbol
+   `vm2.NodeVM.run`). More `proven` answers, no schema change, but objects passed between
+   files stay missed, and default imports are not solved.
+3. Keep FI-4 as it is and accept the risk while advisories name no symbols.
+
+Files / docs affected:
+- Option 1: `specs/03-filters.md` FI-4, `docs/ARCHITECTURE.md` (`call_site`), a new numbered SQL
+  file, twin and filters code. **Frozen or ask-first.**
+- Option 2: `specs/02-digital-twin.md` DT-5, `call_sites_javascript.py`, `call_sites_python.py`.
+
+Impact on other parts:
+Ranking (FI-5) puts `not_reachable` last, so each wrong answer hides a repo that needs the fix.
+Option 1 gives more `unknown` answers, which means more for Rudra to read but none hidden.
+
+How it would be tested:
+The five rows above as tests in `tests/services/filters/test_reachability.py`, with no row
+allowed to give `not_reachable`.
+
+Rudra's answer: **approved 2026-12-24**, option 1. Rudra's words: "YES" to option 1, then "DONE" to
+the exact FI-4 text, in a message that asked Rudra to run the branch command only if they approved
+it. No schema change was needed: the package itself and a class can both be recognised from the
+symbol already stored. What stays wrong is in PROP-026.
+
+## PROP-026 · Three uses the twin does not record can still give a wrong `not_reachable`
+Status: open
+Raised: 2026-12-24 by session a147ba56-098c-4daf-9fb4-875bf5d5d046 during PROP-025
+
+Problem:
+After PROP-025, FI-4 can still answer `not_reachable` for a repo that uses the flawed code:
+1. A lowercase function that returns an object: `const c = axios.create(); c.get(u)`.
+2. A function passed or copied without being called: `xs.map(yaml.load)`, `const l = yaml.load`.
+3. A class that is only extended: `class A extends VM {}`.
+
+Cases 2 and 3 only go wrong when the repo also has another, harmless call of the package. With no
+call at all, FI-4 answers `unknown`.
+
+Evidence (test, metric, doc link):
+Run 2026-12-24 on small files; output in `logs/work/2026-12-24_PROP-025.md` §5. How often real
+repos do this is UNKNOWN. As with PROP-025, no live effect is expected while advisories name no
+symbols (PROP-016: 0 of 11,445 events).
+
+Proposed change:
+- Cases 2 and 3: DT-5 also records a *reference* to an imported name, not only a call.
+  **Recommended**, once advisories carry symbols. FI-4 would then match it as usual, but the word
+  "call site" in spec 02 and in the draft PR text would no longer be exact.
+- Case 1: follow the object inside one file (`c = axios.create()`), or accept it. There is no
+  naming convention to recognise it by.
+
+Files / docs affected:
+`specs/02-digital-twin.md` DT-5 (**frozen**), `call_sites_javascript.py`, `call_sites_python.py`
+and their tests. No table change.
+
+Impact on other parts:
+More `call_site` rows, and possibly more `proven` answers that rest on a reference, not a call.
+
+How it would be tested:
+The three cases above, for JavaScript, TypeScript and Python, from source text to FI-4's answer.
+
+Rudra's answer:

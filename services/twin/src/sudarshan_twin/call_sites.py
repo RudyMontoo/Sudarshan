@@ -38,13 +38,17 @@ SKIP_DIRECTORIES = frozenset(
 
 Extractor = Callable[[bytes], list[tuple[str, str, int]]]
 
-# suffix -> extractor. Python first, then JS, per DT-5's own ordering of the two.
+# suffix -> extractor. Python first, then JS and TypeScript, per DT-5's own ordering.
 _SUFFIX_EXTRACTORS: dict[str, Extractor] = {
     ".py": call_sites_python.extract,
     ".js": call_sites_javascript.extract,
     ".jsx": call_sites_javascript.extract,
     ".mjs": call_sites_javascript.extract,
     ".cjs": call_sites_javascript.extract,
+    ".ts": call_sites_javascript.extract_typescript,
+    ".mts": call_sites_javascript.extract_typescript,
+    ".cts": call_sites_javascript.extract_typescript,
+    ".tsx": call_sites_javascript.extract_tsx,
 }
 
 

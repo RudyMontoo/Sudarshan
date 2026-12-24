@@ -14,7 +14,13 @@ would quietly demote a genuinely vulnerable repo on the strength of a naming bug
 
 from __future__ import annotations
 
+from pathlib import Path
+
+import pytest
 from sudarshan_filters.reachability import CallSite, Reachability, reachability_of
+from sudarshan_twin.call_sites import Extractor, extract_call_sites
+from sudarshan_twin.call_sites_javascript import extract as extract_javascript
+from sudarshan_twin.call_sites_python import extract as extract_python
 
 
 def site(symbol: str, *, file: str = "app/loader.py", line: int = 12) -> CallSite:
@@ -113,3 +119,140 @@ def test_fi4_unknown_when_the_advisory_names_only_blank_symbols() -> None:
     """`symbols: ["", "  "]` is a malformed advisory, not a symbol list."""
     result = reachability_of(["", "   "], [site("yaml.load")])
     assert result.verdict is Reachability.unknown
+
+
+# ------------------------------------------------- DT-5 constructor calls, end to end
+
+
+def test_dt5_fi4_a_vulnerable_new_beside_a_harmless_call_is_proven() -> None:
+    """A repo with one harmless call the twin always found and one vulnerable `new` it
+    used to miss.
+
+    Finding *some* call of the package is what lets FI-4 say `not_reachable`, so the
+    missed `new` did not degrade to `unknown`: it gave a wrong "checked and clear".
+    """
+    source = (
+        b'const ws = require("ws");\n'
+        b"ws.createWebSocketStream(socket);\n"
+        b"new ws.Server({ port: 8080 });\n"
+    )
+    found = [
+        CallSite(package=package, symbol=symbol, file="server.js", line=line)
+        for package, symbol, line in extract_javascript(source)
+    ]
+
+    result = reachability_of(["ws.Server"], found)
+
+    assert result.verdict is Reachability.proven
+    assert [(s.symbol, s.line) for s in result.call_sites] == [("ws.Server", 3)]
+
+    # What the twin stored before it read `new`: only the harmless call.
+    before = [s for s in found if s.symbol != "ws.Server"]
+    assert [s.symbol for s in before] == ["ws.createWebSocketStream"]
+    assert reachability_of(["ws.Server"], before).verdict is Reachability.not_reachable
+
+
+def test_dt5_fi4_a_vulnerable_typescript_file_beside_a_harmless_js_one_is_proven(
+    tmp_path: Path,
+) -> None:
+    """The same wrong `not_reachable`, one level up: a whole `.ts` file was missed."""
+    (tmp_path / "stream.js").write_text(
+        'const ws = require("ws");\nws.createWebSocketStream(socket);\n'
+    )
+    (tmp_path / "server.ts").write_text(
+        'import * as ws from "ws";\nconst s: ws.Server = new ws.Server({ port });\n'
+    )
+    found = [
+        CallSite(package=r.package, symbol=r.symbol, file=r.file, line=r.line)
+        for r in extract_call_sites(tmp_path)
+    ]
+
+    result = reachability_of(["ws.Server"], found)
+
+    assert result.verdict is Reachability.proven
+    assert [(s.file, s.line) for s in result.call_sites] == [("server.ts", 2)]
+
+
+# --------------------------- PROP-025: the twin does not follow the returned object
+
+
+def sites_in(source: bytes, extractor: Extractor) -> list[CallSite]:
+    return [
+        CallSite(package=package, symbol=symbol, file="app", line=line)
+        for package, symbol, line in extractor(source)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("source", "extractor", "advisory_symbol"),
+    [
+        pytest.param(
+            b'const { VM } = require("vm2");\nconst v = new VM();\nv.run(x);\n',
+            extract_javascript,
+            "VM.run",
+            id="js-method-on-a-new-object",
+        ),
+        pytest.param(
+            b'import WebSocket from "ws";\nnew WebSocket(url);\n',
+            extract_javascript,
+            "WebSocket",
+            id="js-default-import",
+        ),
+        pytest.param(
+            b'const express = require("express");\nconst app = express();\n'
+            b"app.use(x);\n",
+            extract_javascript,
+            "express.use",
+            id="js-calling-the-package-itself",
+        ),
+        pytest.param(
+            b"from jinja2 import Environment\ne = Environment()\ne.from_string(x)\n",
+            extract_python,
+            "Environment.from_string",
+            id="python-method-on-an-object",
+        ),
+        pytest.param(
+            b"import yaml\nyaml._Reader(a)\n",
+            extract_python,
+            "yaml.load",
+            id="python-private-class",
+        ),
+    ],
+)
+def test_fi4_prop025_unknown_when_an_object_the_twin_cannot_follow_was_made(
+    source: bytes, extractor: Extractor, advisory_symbol: str
+) -> None:
+    """The flawed method may be called on an object the twin loses track of, so "no
+    call matches" is not proof that the repo is clear."""
+    sites = sites_in(source, extractor)
+    assert sites, "the twin must find a call here, or this tests the empty case"
+
+    result = reachability_of([advisory_symbol], sites)
+
+    assert result.verdict is Reachability.unknown
+    assert result.checked is False
+    assert result.call_sites == ()
+
+
+def test_fi4_prop025_one_unfollowed_object_is_enough_for_unknown() -> None:
+    result = reachability_of(
+        ["yaml.load"], [site("yaml.safe_load"), site("yaml.Loader")]
+    )
+    assert result.verdict is Reachability.unknown
+
+
+def test_fi4_prop025_a_matching_call_still_wins_over_an_unfollowed_object() -> None:
+    matching = site("yaml.load", line=9)
+    result = reachability_of(["yaml.load"], [site("yaml.Loader"), matching])
+    assert result.verdict is Reachability.proven
+    assert result.call_sites == (matching,)
+
+
+def test_fi4_prop025_plain_function_calls_can_still_be_not_reachable() -> None:
+    """The guard must not turn every `not_reachable` into `unknown`. A capital letter
+    inside the name, or in an earlier part, does not make the call a class."""
+    result = reachability_of(
+        ["yaml.load"],
+        [site("yaml.safe_load"), site("yaml.parseDocument"), site("yaml.Loader.parse")],
+    )
+    assert result.verdict is Reachability.not_reachable

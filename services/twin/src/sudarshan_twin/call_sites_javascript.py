@@ -1,4 +1,4 @@
-"""DT-5 — JS call sites via tree-sitter.
+"""DT-5 — JS and TypeScript call sites via tree-sitter.
 
 Same two-pass shape as `call_sites_python.py`: build an alias table from every import
 form, then resolve every call's callee against it. Unlike Python's bare `import a.b.c`,
@@ -15,6 +15,17 @@ DT-5):
 * `const x = require('m')`       → `x` -> module `m`
 * `const { a } = require('m')`   → `a` -> `m.a`
 * `const { a: b } = require('m')`→ `b` -> `m.a`
+* `import x = require('m')`      → `x` -> module `m` (TypeScript only)
+
+Both `f(...)` and `new F(...)` are call sites, and are stored the same way: a flaw in a
+class is reached by constructing it, and FI-4 matches on the symbol, not on how it was
+invoked.
+
+TypeScript shares this code because its grammar extends the JavaScript one and keeps
+the node names used here. It needs its own parsers all the same: the JavaScript grammar
+reads `load<T>(a)` as two comparisons and reports no error, so the call would vanish
+silently. `.tsx` is a third grammar because `<T>x` is a type assertion in `.ts` and a
+JSX tag there.
 
 `package` is the module string exactly as written (`"@babel/core"`, `"lodash/debounce"`)
 — never split on `/`, because npm's own package identity includes scope and subpath,
@@ -25,17 +36,45 @@ extractor, for symmetry).
 from __future__ import annotations
 
 import tree_sitter_javascript as tsjavascript
+import tree_sitter_typescript as tstypescript
 from tree_sitter import Language, Node, Parser
 
 JAVASCRIPT_LANGUAGE = Language(tsjavascript.language())
 _PARSER = Parser(JAVASCRIPT_LANGUAGE)
+_TYPESCRIPT_PARSER = Parser(Language(tstypescript.language_typescript()))
+_TSX_PARSER = Parser(Language(tstypescript.language_tsx()))
 
 CallSite = tuple[str, str, int]  # (package, symbol, 1-based line)
 Binding = tuple[str, str]  # (package, qualified symbol prefix)
 
+# Node type -> the grammar's field holding what is being called or constructed.
+_CALLEE_FIELD = {"call_expression": "function", "new_expression": "constructor"}
+
+# Wrappers that leave the run-time value alone: `(x)`, `x!`, `x as T`, `x satisfies T`.
+_VALUE_FIRST_WRAPPERS = frozenset(
+    {
+        "parenthesized_expression",
+        "non_null_expression",
+        "as_expression",
+        "satisfies_expression",
+    }
+)
+
 
 def _text(node: Node) -> str:
     return node.text.decode("utf-8", errors="replace") if node.text is not None else ""
+
+
+def _unwrap(node: Node) -> Node:
+    """The expression inside any parentheses and type assertions around it."""
+    while True:
+        inner = [c for c in node.named_children if c.type != "comment"]
+        if node.type in _VALUE_FIRST_WRAPPERS and inner:
+            node = inner[0]
+        elif node.type == "type_assertion" and inner:
+            node = inner[-1]  # `<T>x`: the type comes first
+        else:
+            return node
 
 
 def _module_string(string_node: Node) -> str | None:
@@ -72,7 +111,10 @@ def _bind_import_clause(
 
 def _bind_require_declarator(bindings: dict[str, Binding], declarator: Node) -> None:
     value = declarator.child_by_field_name("value")
-    if value is None or value.type != "call_expression":
+    if value is None:
+        return
+    value = _unwrap(value)
+    if value.type != "call_expression":
         return
     func = value.child_by_field_name("function")
     if func is None or func.type != "identifier" or _text(func) != "require":
@@ -109,6 +151,17 @@ def _bind_require_declarator(bindings: dict[str, Binding], declarator: Node) -> 
                 bindings[member] = (module, f"{module}.{member}")
 
 
+def _bind_import_require(bindings: dict[str, Binding], clause: Node) -> None:
+    # `import x = require('m')`
+    source_node = clause.child_by_field_name("source")
+    name_node = next((c for c in clause.children if c.type == "identifier"), None)
+    if source_node is None or name_node is None:
+        return
+    module = _module_string(source_node)
+    if module is not None:
+        bindings[_text(name_node)] = (module, module)
+
+
 def _import_bindings(root: Node) -> dict[str, Binding]:
     bindings: dict[str, Binding] = {}
 
@@ -120,6 +173,8 @@ def _import_bindings(root: Node) -> dict[str, Binding]:
                 module = _module_string(source_node)
                 if module is not None:
                     _bind_import_clause(bindings, clause, module)
+        elif node.type == "import_require_clause":
+            _bind_import_require(bindings, node)
         elif node.type == "variable_declarator":
             _bind_require_declarator(bindings, node)
         for child in node.children:
@@ -130,6 +185,7 @@ def _import_bindings(root: Node) -> dict[str, Binding]:
 
 
 def _dotted_call_path(func: Node) -> tuple[str, list[str]] | None:
+    func = _unwrap(func)
     if func.type == "identifier":
         return _text(func), []
     if func.type == "member_expression":
@@ -145,17 +201,17 @@ def _dotted_call_path(func: Node) -> tuple[str, list[str]] | None:
     return None
 
 
-def extract(source: bytes) -> list[CallSite]:
-    """DT-5: every `(package, symbol, line)` this file's imports can explain."""
-    tree = _PARSER.parse(source)
+def _extract(source: bytes, parser: Parser) -> list[CallSite]:
+    tree = parser.parse(source)
     bindings = _import_bindings(tree.root_node)
     rows: list[CallSite] = []
 
     def walk(node: Node) -> None:
-        if node.type == "call_expression":
-            func = node.child_by_field_name("function")
-            if func is not None:
-                resolved = _dotted_call_path(func)
+        callee_field = _CALLEE_FIELD.get(node.type)
+        if callee_field is not None:
+            callee = node.child_by_field_name(callee_field)
+            if callee is not None:
+                resolved = _dotted_call_path(callee)
                 if resolved is not None:
                     base_name, attrs = resolved
                     binding = bindings.get(base_name)
@@ -168,3 +224,18 @@ def extract(source: bytes) -> list[CallSite]:
 
     walk(tree.root_node)
     return rows
+
+
+def extract(source: bytes) -> list[CallSite]:
+    """DT-5: every `(package, symbol, line)` this file's imports can explain."""
+    return _extract(source, _PARSER)
+
+
+def extract_typescript(source: bytes) -> list[CallSite]:
+    """`extract` for `.ts`, `.mts` and `.cts`."""
+    return _extract(source, _TYPESCRIPT_PARSER)
+
+
+def extract_tsx(source: bytes) -> list[CallSite]:
+    """`extract` for `.tsx`."""
+    return _extract(source, _TSX_PARSER)
