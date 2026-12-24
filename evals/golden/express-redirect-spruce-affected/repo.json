@@ -1,0 +1,107 @@
+{
+  "url": "https://github.com/dan-divy/spruce",
+  "commit": "230a94979617f3a11f2eae722ed6717ccfaeec7e",
+  "licence": "MIT (LICENSE)",
+  "dependencies": [
+    {
+      "ecosystem": "npm",
+      "package": "express",
+      "version": "4.16.4",
+      "manifest_path": "package-lock.json",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    },
+    {
+      "ecosystem": "npm",
+      "package": "express",
+      "version": "4.16.4",
+      "manifest_path": "yarn.lock",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": [
+    {
+      "package": "express",
+      "symbol": "express",
+      "file": "app.js",
+      "line": 21
+    },
+    {
+      "package": "express",
+      "symbol": "express.static",
+      "file": "app.js",
+      "line": 54
+    },
+    {
+      "package": "express",
+      "symbol": "express.Router",
+      "file": "routes/api/v1/index.js",
+      "line": 2
+    },
+    {
+      "package": "express",
+      "symbol": "express.Router",
+      "file": "routes/auth.js",
+      "line": 2
+    },
+    {
+      "package": "express",
+      "symbol": "express.response.redirect",
+      "file": "routes/auth.js",
+      "line": 42
+    },
+    {
+      "package": "express",
+      "symbol": "express.response.redirect",
+      "file": "routes/auth.js",
+      "line": 59
+    },
+    {
+      "package": "express",
+      "symbol": "express.Router",
+      "file": "routes/category.js",
+      "line": 2
+    },
+    {
+      "package": "express",
+      "symbol": "express.Router",
+      "file": "routes/chat.js",
+      "line": 2
+    },
+    {
+      "package": "express",
+      "symbol": "express.Router",
+      "file": "routes/developer/api.js",
+      "line": 2
+    },
+    {
+      "package": "express",
+      "symbol": "express.Router",
+      "file": "routes/extras/wordbeater/main.js",
+      "line": 2
+    },
+    {
+      "package": "express",
+      "symbol": "express.Router",
+      "file": "routes/index.js",
+      "line": 2
+    },
+    {
+      "package": "express",
+      "symbol": "express.Router",
+      "file": "routes/settings.js",
+      "line": 2
+    },
+    {
+      "package": "express",
+      "symbol": "express.Router",
+      "file": "routes/users.js",
+      "line": 2
+    }
+  ]
+}

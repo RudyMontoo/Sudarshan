@@ -1,0 +1,83 @@
+{
+  "url": "https://github.com/letuswerss/werss",
+  "commit": "0862aab90d7aea91e776bcdab4b495a727f12051",
+  "licence": "MIT (LICENSE)",
+  "dependencies": [
+    {
+      "ecosystem": "pypi",
+      "package": "starlette",
+      "version": "0.44.0",
+      "manifest_path": "requirements.txt",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    },
+    {
+      "ecosystem": "pypi",
+      "package": "starlette",
+      "version": "0.44.0",
+      "manifest_path": "uv.lock",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": [
+    {
+      "package": "starlette",
+      "symbol": "starlette.background.BackgroundTask",
+      "file": "apis/export.py",
+      "line": 58
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.background.BackgroundTask",
+      "file": "apis/export.py",
+      "line": 204
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.background.BackgroundTask",
+      "file": "apis/export.py",
+      "line": 257
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.background.BackgroundTask",
+      "file": "apis/tools.py",
+      "line": 545
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.requests.Request.url",
+      "file": "core/middleware.py",
+      "line": 70
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.requests.Request.url",
+      "file": "web.py",
+      "line": 189
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.staticfiles.StaticFiles",
+      "file": "web.py",
+      "line": 302
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.staticfiles.StaticFiles",
+      "file": "web.py",
+      "line": 308
+    },
+    {
+      "package": "starlette",
+      "symbol": "starlette.staticfiles.StaticFiles",
+      "file": "web.py",
+      "line": 311
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "event_id": "0b3cdec8-0b49-5a33-83d9-a73e4eaf93b5",
+  "version": 1,
+  "event_type": "vulnerability",
+  "subject": {
+    "kind": "package",
+    "ecosystem": "pypi",
+    "name": "starlette",
+    "ranges": [
+      {
+        "introduced": "0",
+        "fixed": "1.0.1"
+      }
+    ],
+    "symbols": []
+  },
+  "aliases": [
+    "CVE-2026-48710",
+    "GHSA-86qp-5c8j-p5mr"
+  ],
+  "severity": "medium",
+  "epss": null,
+  "exploited": true,
+  "trust": 0.9,
+  "sources": [
+    {
+      "source": "osv",
+      "source_id": "GHSA-86qp-5c8j-p5mr",
+      "url": "https://osv.dev/vulnerability/GHSA-86qp-5c8j-p5mr",
+      "trust": 0.9,
+      "withdrawn": null
+    }
+  ],
+  "lane": "critical",
+  "first_seen_at": "2026-06-04T13:15:17Z",
+  "updated_at": "2026-09-10T03:51:08Z"
+}

@@ -1,0 +1,37 @@
+{
+  "event_id": "930e1d4e-3844-573f-99e5-b975d450299a",
+  "version": 1,
+  "event_type": "vulnerability",
+  "subject": {
+    "kind": "package",
+    "ecosystem": "pypi",
+    "name": "tqdm",
+    "ranges": [
+      {
+        "introduced": "4.4.0",
+        "fixed": "4.66.3"
+      }
+    ],
+    "symbols": []
+  },
+  "aliases": [
+    "CVE-2024-34062",
+    "GHSA-g7vv-2v7x-gj9p"
+  ],
+  "severity": "low",
+  "epss": null,
+  "exploited": false,
+  "trust": 0.9,
+  "sources": [
+    {
+      "source": "osv",
+      "source_id": "GHSA-g7vv-2v7x-gj9p",
+      "url": "https://osv.dev/vulnerability/GHSA-g7vv-2v7x-gj9p",
+      "trust": 0.9,
+      "withdrawn": null
+    }
+  ],
+  "lane": "normal",
+  "first_seen_at": "2024-05-03T19:33:28Z",
+  "updated_at": "2026-09-10T03:50:13Z"
+}

@@ -2,6 +2,8 @@
 
 Format: `YYYY-MM-DD · TASK-ID · summary · files · logs/work/<file>.md`
 
+2026-12-25 · P2-2 (batch 4 of the golden set) · 10 new golden cases (EO-2), 5 affected and 5 not; all 10 reviewed and approved by Rudra, so 32 of 40 count. New: the first two low-severity flaws, two flaws used in real attacks with an affected and a safe repo each, and a repo that is safe because its version is older. · `evals/golden/`, `tests/test_hooks.py` · logs/work/2026-12-25_P2-2-batch-4.md
+
 2026-12-24 · P2-2 (batch 3 of the golden set) · 8 new golden cases (EO-2), 4 affected and 4 not; all 8 reviewed and approved by Rudra, so 22 of 40 count. New situations: a flaw behind one option, a package only used by developers, malware pulled in by another package, and a repo that already has the fix. · `evals/golden/`, `tests/test_hooks.py` · logs/work/2026-12-24_P2-2-batch-3.md
 
 2026-12-24 · SEC-clone-token · Security fix. The twin sent its GitHub token to any server named in `POST /repos`, which needs no login (reproduced with a fake token). Now only `https://github.com/<owner>/<repo>` is registered or cloned, the askpass helper answers github.com's prompt only (so a redirect gets nothing), and a branch name that git could read as an option is refused (DT-1, DT-2). Every compose port is published on 127.0.0.1 only (F0-3). Also fixed: a push was ignored when the repo was registered without `.git`. The twin images must be rebuilt and the stack recreated. · `services/twin/src/sudarshan_twin/{clone_source,clone,api}.py`, `docker-compose.yml`, `tests/services/twin/`, `tests/test_compose.py` · logs/work/2026-12-24_SEC-clone-token.md

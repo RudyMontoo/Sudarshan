@@ -1,0 +1,10 @@
+{
+  "relevant": true,
+  "reachable": "proven",
+  "severity": "medium",
+  "fix": "Upgrade starlette to 1.0.1 or later in uv.lock, or take the path from `request.scope` instead of `request.url` in the login check.",
+  "must_cite": [
+    "uv.lock:7058",
+    "litellm/proxy/auth/auth_utils.py:314"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "url": "https://github.com/nautobot/nautobot",
+  "commit": "5e7fcd258041a05b83f23654217c1ce561a5a3a0",
+  "licence": "Apache-2.0 (LICENSE.txt)",
+  "dependencies": [
+    {
+      "ecosystem": "pypi",
+      "package": "gitpython",
+      "version": "3.1.29",
+      "manifest_path": "poetry.lock",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": [
+    {
+      "package": "gitpython",
+      "symbol": "git.Repo",
+      "file": "nautobot/utilities/git.py",
+      "line": 63
+    },
+    {
+      "package": "gitpython",
+      "symbol": "git.Repo.clone_from",
+      "file": "nautobot/utilities/git.py",
+      "line": 65
+    },
+    {
+      "package": "gitpython",
+      "symbol": "git.Repo.init",
+      "file": "nautobot/utilities/git.py",
+      "line": 67
+    }
+  ]
+}

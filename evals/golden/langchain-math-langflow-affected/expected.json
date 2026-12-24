@@ -1,0 +1,11 @@
+{
+  "relevant": true,
+  "reachable": "proven",
+  "severity": "critical",
+  "fix": "Upgrade langchain to 0.0.142 or later in poetry.lock (0.0.132 is not enough), or take LLMMathChain off the list in config.yaml.",
+  "must_cite": [
+    "poetry.lock:1644",
+    "src/backend/langflow/config.yaml:3",
+    "src/backend/langflow/interface/importing/utils.py:120"
+  ]
+}

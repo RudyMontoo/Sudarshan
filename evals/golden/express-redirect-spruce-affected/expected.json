@@ -1,0 +1,10 @@
+{
+  "relevant": true,
+  "reachable": "proven",
+  "severity": "low",
+  "fix": "Upgrade express to 4.20.0 or later in package.json, package-lock.json and yarn.lock, and allow only addresses of the site itself in `redirect_uri`.",
+  "must_cite": [
+    "package-lock.json:721",
+    "routes/auth.js:59"
+  ]
+}

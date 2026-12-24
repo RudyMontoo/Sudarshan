@@ -1,0 +1,37 @@
+{
+  "event_id": "38269cc3-ab4c-5414-bd89-31172e462821",
+  "version": 1,
+  "event_type": "vulnerability",
+  "subject": {
+    "kind": "package",
+    "ecosystem": "pypi",
+    "name": "gradio",
+    "ranges": [
+      {
+        "introduced": "0",
+        "fixed": "4.11.0"
+      }
+    ],
+    "symbols": []
+  },
+  "aliases": [
+    "CVE-2023-51449",
+    "GHSA-6qm2-wpxq-7qh2"
+  ],
+  "severity": "high",
+  "epss": null,
+  "exploited": false,
+  "trust": 0.9,
+  "sources": [
+    {
+      "source": "osv",
+      "source_id": "GHSA-6qm2-wpxq-7qh2",
+      "url": "https://osv.dev/vulnerability/GHSA-6qm2-wpxq-7qh2",
+      "trust": 0.9,
+      "withdrawn": null
+    }
+  ],
+  "lane": "normal",
+  "first_seen_at": "2023-12-21T18:24:28Z",
+  "updated_at": "2026-09-10T03:49:59Z"
+}
