@@ -1,0 +1,11 @@
+{
+  "relevant": true,
+  "reachable": "proven",
+  "severity": "medium",
+  "fix": "Upgrade sqlparse to 0.4.4 or later in requirements.txt.",
+  "must_cite": [
+    "requirements.txt:32",
+    "redash/handlers/queries.py:65",
+    "redash/handlers/queries.py:68"
+  ]
+}

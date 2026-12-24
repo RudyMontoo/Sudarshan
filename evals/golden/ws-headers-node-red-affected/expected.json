@@ -1,0 +1,11 @@
+{
+  "relevant": true,
+  "reachable": "proven",
+  "severity": "high",
+  "fix": "Upgrade ws to 7.5.10 or later in package.json and in the package.json of each @node-red package that lists it.",
+  "must_cite": [
+    "packages/node_modules/@node-red/editor-api/package.json:35",
+    "packages/node_modules/@node-red/editor-api/lib/editor/comms.js:201",
+    "packages/node_modules/@node-red/editor-api/lib/editor/comms.js:230"
+  ]
+}
