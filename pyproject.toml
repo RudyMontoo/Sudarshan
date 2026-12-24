@@ -64,7 +64,7 @@ line-length = 88
 # there is seven shims that forward to those tests (the specs still name the paths), and
 # each runs as a loose script — `from _shim import main` resolves through the script's
 # own directory, which is not an import path mypy or ruff can see.
-extend-exclude = ["sim", "docs", "specs", "evals", "*.md"]
+extend-exclude = ["sim", "docs", "specs", "*.md"]
 # Respect the excludes even when a path is passed explicitly, so no hook or command
 # line can reformat a frozen file by naming it.
 force-exclude = true
