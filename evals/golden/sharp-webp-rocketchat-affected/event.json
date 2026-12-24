@@ -1,0 +1,36 @@
+{
+  "event_id": "1d8554ec-a8fd-5bd2-ad20-5ed23c177425",
+  "version": 1,
+  "event_type": "vulnerability",
+  "subject": {
+    "kind": "package",
+    "ecosystem": "npm",
+    "name": "sharp",
+    "ranges": [
+      {
+        "introduced": "0",
+        "fixed": "0.32.6"
+      }
+    ],
+    "symbols": []
+  },
+  "aliases": [
+    "GHSA-54xq-cgqr-rpm3"
+  ],
+  "severity": "high",
+  "epss": null,
+  "exploited": true,
+  "trust": 0.9,
+  "sources": [
+    {
+      "source": "osv",
+      "source_id": "GHSA-54xq-cgqr-rpm3",
+      "url": "https://osv.dev/vulnerability/GHSA-54xq-cgqr-rpm3",
+      "trust": 0.9,
+      "withdrawn": null
+    }
+  ],
+  "lane": "critical",
+  "first_seen_at": "2023-11-16T17:14:15Z",
+  "updated_at": "2023-11-16T17:14:15Z"
+}

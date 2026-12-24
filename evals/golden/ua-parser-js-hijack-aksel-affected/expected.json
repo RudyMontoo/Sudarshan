@@ -1,0 +1,10 @@
+{
+  "relevant": true,
+  "reachable": "proven",
+  "severity": "high",
+  "fix": "Move the lock to ua-parser-js 0.7.30 or later. Treat every machine that installed 0.7.29 as compromised and change its secrets.",
+  "must_cite": [
+    "yarn.lock:12208",
+    "yarn.lock:5671"
+  ]
+}

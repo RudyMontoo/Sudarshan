@@ -1,0 +1,25 @@
+{
+  "url": "https://github.com/godaddy/sellbot",
+  "commit": "97186b5a03cb864927bf32f98853d0ba850fa388",
+  "licence": "see LICENSE",
+  "dependencies": [
+    {
+      "ecosystem": "npm",
+      "package": "jsonwebtoken",
+      "version": "8.5.1",
+      "manifest_path": "package-lock.json",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": [
+    {
+      "package": "jsonwebtoken",
+      "symbol": "jsonwebtoken.verify",
+      "file": "routes/link.js",
+      "line": 47
+    }
+  ]
+}

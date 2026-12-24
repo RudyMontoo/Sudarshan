@@ -1,0 +1,43 @@
+{
+  "url": "https://github.com/aws/aws-sam-cli",
+  "commit": "aa21a2dda8239019b86465911911eb88ea21b617",
+  "licence": "Apache-2.0",
+  "dependencies": [
+    {
+      "ecosystem": "pypi",
+      "package": "pyyaml",
+      "version": "5.3.1",
+      "manifest_path": "requirements/reproducible-linux.txt",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": [
+    {
+      "package": "pyyaml",
+      "symbol": "yaml.dump",
+      "file": "samcli/yamlhelper.py",
+      "line": 75
+    },
+    {
+      "package": "pyyaml",
+      "symbol": "yaml.SafeLoader.add_constructor",
+      "file": "samcli/yamlhelper.py",
+      "line": 92
+    },
+    {
+      "package": "pyyaml",
+      "symbol": "yaml.SafeLoader.add_multi_constructor",
+      "file": "samcli/yamlhelper.py",
+      "line": 93
+    },
+    {
+      "package": "pyyaml",
+      "symbol": "yaml.safe_load",
+      "file": "samcli/yamlhelper.py",
+      "line": 94
+    }
+  ]
+}

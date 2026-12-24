@@ -278,3 +278,8 @@ Format: `YYYY-MM-DD · TASK-ID · decision · reason`
 2026-12-24 · P2-6 · every scan starts with a newline · Gitleaks skips input that begins with an archive or PDF signature and calls it clean
 2026-12-24 · P2-6 · supersedes "every scan starts with a newline": a canary token at both ends of every scanned file must be reported, or the scan fails · one newline did not stop every kind of silent skip, and a canary catches kinds nobody listed
 2026-12-24 · P2-6 · a snippet showing part of a private key, a Kubernetes Secret or an encoded secret is withheld whole · picking out the secret parts by hand opened a new gap with every fix
+2026-12-24 · P2-2 · golden cases store links, line numbers and line hashes, no source code · this repo is public and one of the source repos states no licence
+2026-12-24 · P2-2 · `relevant` in a golden case means exactly "an installed version is in range", checked by a comparison written apart from Filters · the set must be able to disagree with Filters
+2026-12-24 · P2-2 · deliberate demo and test-fixture repos are not used as cases · they show what their author wanted to show, not what real code does
+2026-12-24 · P2-2 · `exploited` in a golden case needs a recorded check against CISA's file at a fixed commit; "not checked" is written in `SOURCES.md` · the schema has only true and false, and an unchecked `false` was wrong for CVE-2023-4863
+2026-12-24 · P2-2 · `relevant` with `unknown` is not allowed as an expected answer; from a system it counts as affected · an answer key holds only what can be proven

@@ -1,0 +1,45 @@
+{
+  "event_id": "cdbb4c69-77fb-5886-b886-2072138816f4",
+  "version": 1,
+  "event_type": "malicious_package",
+  "subject": {
+    "kind": "package",
+    "ecosystem": "npm",
+    "name": "ua-parser-js",
+    "ranges": [
+      {
+        "introduced": "0.7.29",
+        "fixed": "0.7.30"
+      },
+      {
+        "introduced": "0.8.0",
+        "fixed": "0.8.1"
+      },
+      {
+        "introduced": "1.0.0",
+        "fixed": "1.0.1"
+      }
+    ],
+    "symbols": []
+  },
+  "aliases": [
+    "CVE-2021-4229",
+    "GHSA-pjwm-rvh2-c87w"
+  ],
+  "severity": "high",
+  "epss": null,
+  "exploited": false,
+  "trust": 0.9,
+  "sources": [
+    {
+      "source": "osv",
+      "source_id": "GHSA-pjwm-rvh2-c87w",
+      "url": "https://osv.dev/vulnerability/GHSA-pjwm-rvh2-c87w",
+      "trust": 0.9,
+      "withdrawn": null
+    }
+  ],
+  "lane": "critical",
+  "first_seen_at": "2021-10-22T20:38:14Z",
+  "updated_at": "2026-07-15T22:30:43Z"
+}

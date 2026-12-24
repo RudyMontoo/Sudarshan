@@ -1,0 +1,11 @@
+{
+  "relevant": true,
+  "reachable": "proven",
+  "severity": "high",
+  "fix": "Upgrade sharp to 0.32.6 or later in package.json and package-lock.json.",
+  "must_cite": [
+    "package-lock.json:32809",
+    "app/file-upload/server/lib/FileUpload.js:263",
+    "app/file-upload/server/methods/sendFileMessage.ts:66"
+  ]
+}

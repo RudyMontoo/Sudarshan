@@ -1,0 +1,61 @@
+{
+  "url": "https://github.com/RocketChat/Rocket.Chat",
+  "commit": "a4ad199f13ebdb102067463e38632fbcab02fb9b",
+  "licence": "MIT outside ee/ (LICENSE)",
+  "dependencies": [
+    {
+      "ecosystem": "npm",
+      "package": "sharp",
+      "version": "0.22.1",
+      "manifest_path": "package-lock.json",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": [
+    {
+      "package": "sharp",
+      "symbol": "sharp",
+      "file": "app/assets/server/assets.js",
+      "line": 503
+    },
+    {
+      "package": "sharp",
+      "symbol": "sharp",
+      "file": "app/emoji-custom/server/methods/uploadEmojiCustom.js",
+      "line": 16
+    },
+    {
+      "package": "sharp",
+      "symbol": "sharp",
+      "file": "app/file-upload/server/lib/FileUpload.js",
+      "line": 217
+    },
+    {
+      "package": "sharp",
+      "symbol": "sharp",
+      "file": "app/file-upload/server/lib/FileUpload.js",
+      "line": 263
+    },
+    {
+      "package": "sharp",
+      "symbol": "sharp",
+      "file": "app/file-upload/server/lib/FileUpload.js",
+      "line": 289
+    },
+    {
+      "package": "sharp",
+      "symbol": "sharp",
+      "file": "app/file-upload/server/lib/FileUpload.js",
+      "line": 320
+    },
+    {
+      "package": "sharp",
+      "symbol": "sharp",
+      "file": "server/routes/avatar/utils.js",
+      "line": 18
+    }
+  ]
+}

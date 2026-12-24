@@ -1,0 +1,38 @@
+{
+  "event_id": "f932d41a-bc36-5aad-b767-de517c61f4c3",
+  "version": 1,
+  "event_type": "vulnerability",
+  "subject": {
+    "kind": "package",
+    "ecosystem": "pypi",
+    "name": "pillow",
+    "ranges": [
+      {
+        "introduced": "0",
+        "fixed": "10.0.1"
+      }
+    ],
+    "symbols": []
+  },
+  "aliases": [
+    "CVE-2023-4863",
+    "CVE-2023-5129",
+    "GHSA-j7hp-h8jx-5ppr"
+  ],
+  "severity": "high",
+  "epss": null,
+  "exploited": true,
+  "trust": 0.9,
+  "sources": [
+    {
+      "source": "osv",
+      "source_id": "GHSA-j7hp-h8jx-5ppr",
+      "url": "https://osv.dev/vulnerability/GHSA-j7hp-h8jx-5ppr",
+      "trust": 0.9,
+      "withdrawn": null
+    }
+  ],
+  "lane": "critical",
+  "first_seen_at": "2023-09-12T15:30:20Z",
+  "updated_at": "2026-09-10T03:50:01Z"
+}
