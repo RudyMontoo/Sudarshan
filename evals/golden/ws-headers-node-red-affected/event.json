@@ -1,0 +1,49 @@
+{
+  "event_id": "cf3b9eb2-1959-5bde-b116-1232fe351975",
+  "version": 1,
+  "event_type": "vulnerability",
+  "subject": {
+    "kind": "package",
+    "ecosystem": "npm",
+    "name": "ws",
+    "ranges": [
+      {
+        "introduced": "2.1.0",
+        "fixed": "5.2.4"
+      },
+      {
+        "introduced": "6.0.0",
+        "fixed": "6.2.3"
+      },
+      {
+        "introduced": "7.0.0",
+        "fixed": "7.5.10"
+      },
+      {
+        "introduced": "8.0.0",
+        "fixed": "8.17.1"
+      }
+    ],
+    "symbols": []
+  },
+  "aliases": [
+    "CVE-2024-37890",
+    "GHSA-3h5v-q93c-6h6q"
+  ],
+  "severity": "high",
+  "epss": null,
+  "exploited": false,
+  "trust": 0.9,
+  "sources": [
+    {
+      "source": "osv",
+      "source_id": "GHSA-3h5v-q93c-6h6q",
+      "url": "https://osv.dev/vulnerability/GHSA-3h5v-q93c-6h6q",
+      "trust": 0.9,
+      "withdrawn": null
+    }
+  ],
+  "lane": "normal",
+  "first_seen_at": "2024-06-17T19:09:10Z",
+  "updated_at": "2026-09-10T03:50:14Z"
+}
