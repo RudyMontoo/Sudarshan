@@ -1,0 +1,11 @@
+{
+  "relevant": true,
+  "reachable": "proven",
+  "severity": "high",
+  "fix": "Upgrade aiohttp to 3.9.2 or later in requirements.txt, and remove `follow_symlinks=True`.",
+  "must_cite": [
+    "requirements.txt:2",
+    "kubeonoff/main.py:504",
+    "kubeonoff/main.py:508"
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "url": "https://github.com/danny-avila/LibreChat",
+  "commit": "9c70d1db969949a5f2f427f447899151e7055638",
+  "licence": "MIT (LICENSE)",
+  "dependencies": [
+    {
+      "ecosystem": "npm",
+      "package": "multer",
+      "version": "2.0.1",
+      "manifest_path": "package-lock.json",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": [
+    {
+      "package": "multer",
+      "symbol": "multer",
+      "file": "api/server/routes/convos.js",
+      "line": 159
+    },
+    {
+      "package": "multer",
+      "symbol": "multer.diskStorage",
+      "file": "api/server/routes/files/multer.js",
+      "line": 9
+    },
+    {
+      "package": "multer",
+      "symbol": "multer",
+      "file": "api/server/routes/files/multer.js",
+      "line": 74
+    },
+    {
+      "package": "multer",
+      "symbol": "multer",
+      "file": "api/server/routes/files/speech/tts.js",
+      "line": 9
+    }
+  ]
+}

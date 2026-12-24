@@ -1,0 +1,37 @@
+{
+  "event_id": "99b4e248-a22f-5a13-bcec-c1f60ba04164",
+  "version": 1,
+  "event_type": "vulnerability",
+  "subject": {
+    "kind": "package",
+    "ecosystem": "npm",
+    "name": "multer",
+    "ranges": [
+      {
+        "introduced": "0",
+        "fixed": "2.0.0"
+      }
+    ],
+    "symbols": []
+  },
+  "aliases": [
+    "CVE-2025-47935",
+    "GHSA-44fp-w29j-9vj5"
+  ],
+  "severity": "high",
+  "epss": null,
+  "exploited": false,
+  "trust": 0.9,
+  "sources": [
+    {
+      "source": "osv",
+      "source_id": "GHSA-44fp-w29j-9vj5",
+      "url": "https://osv.dev/vulnerability/GHSA-44fp-w29j-9vj5",
+      "trust": 0.9,
+      "withdrawn": null
+    }
+  ],
+  "lane": "normal",
+  "first_seen_at": "2025-05-19T22:04:17Z",
+  "updated_at": "2026-09-10T03:50:24Z"
+}

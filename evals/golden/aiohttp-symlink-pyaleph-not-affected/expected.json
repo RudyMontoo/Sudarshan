@@ -1,0 +1,10 @@
+{
+  "relevant": true,
+  "reachable": "not_reachable",
+  "severity": null,
+  "fix": null,
+  "must_cite": [
+    "setup.cfg:40",
+    "src/aleph/web/controllers/routes.py:22"
+  ]
+}

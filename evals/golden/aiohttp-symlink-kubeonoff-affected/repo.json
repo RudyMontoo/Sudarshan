@@ -1,0 +1,157 @@
+{
+  "url": "https://github.com/GambitResearch/kubeonoff",
+  "commit": "ffaee305931b0c1c1ee15b0c5b9cf39a3b2884fd",
+  "licence": "MIT (LICENSE)",
+  "dependencies": [
+    {
+      "ecosystem": "pypi",
+      "package": "aiohttp",
+      "version": "3.1.3",
+      "manifest_path": "requirements.txt",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": [
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.Response",
+      "file": "kubeonoff/main.py",
+      "line": 231
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "kubeonoff/main.py",
+      "line": 232
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.Response",
+      "file": "kubeonoff/main.py",
+      "line": 251
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.Response",
+      "file": "kubeonoff/main.py",
+      "line": 253
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.Response",
+      "file": "kubeonoff/main.py",
+      "line": 306
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "kubeonoff/main.py",
+      "line": 308
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.Response",
+      "file": "kubeonoff/main.py",
+      "line": 320
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.Response",
+      "file": "kubeonoff/main.py",
+      "line": 328
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "kubeonoff/main.py",
+      "line": 330
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.Response",
+      "file": "kubeonoff/main.py",
+      "line": 362
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "kubeonoff/main.py",
+      "line": 364
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.Response",
+      "file": "kubeonoff/main.py",
+      "line": 392
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "kubeonoff/main.py",
+      "line": 394
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.Response",
+      "file": "kubeonoff/main.py",
+      "line": 415
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "kubeonoff/main.py",
+      "line": 417
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "kubeonoff/main.py",
+      "line": 438
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.Response",
+      "file": "kubeonoff/main.py",
+      "line": 447
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.json_response",
+      "file": "kubeonoff/main.py",
+      "line": 475
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.Application",
+      "file": "kubeonoff/main.py",
+      "line": 479
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.TCPConnector",
+      "file": "kubeonoff/main.py",
+      "line": 484
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.ClientSession",
+      "file": "kubeonoff/main.py",
+      "line": 485
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.UrlDispatcher.add_static",
+      "file": "kubeonoff/main.py",
+      "line": 504
+    },
+    {
+      "package": "aiohttp",
+      "symbol": "aiohttp.web.run_app",
+      "file": "kubeonoff/main.py",
+      "line": 532
+    }
+  ]
+}

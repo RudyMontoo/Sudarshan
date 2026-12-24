@@ -1,0 +1,37 @@
+{
+  "event_id": "64ed0a6a-159e-5cdb-b639-14d8aa40136c",
+  "version": 1,
+  "event_type": "vulnerability",
+  "subject": {
+    "kind": "package",
+    "ecosystem": "pypi",
+    "name": "aiohttp",
+    "ranges": [
+      {
+        "introduced": "1.0.5",
+        "fixed": "3.9.2"
+      }
+    ],
+    "symbols": []
+  },
+  "aliases": [
+    "CVE-2024-23334",
+    "GHSA-5h86-8mv2-jq9f"
+  ],
+  "severity": "high",
+  "epss": null,
+  "exploited": false,
+  "trust": 0.9,
+  "sources": [
+    {
+      "source": "osv",
+      "source_id": "GHSA-5h86-8mv2-jq9f",
+      "url": "https://osv.dev/vulnerability/GHSA-5h86-8mv2-jq9f",
+      "trust": 0.9,
+      "withdrawn": null
+    }
+  ],
+  "lane": "normal",
+  "first_seen_at": "2024-01-29T22:31:03Z",
+  "updated_at": "2026-09-10T03:50:04Z"
+}

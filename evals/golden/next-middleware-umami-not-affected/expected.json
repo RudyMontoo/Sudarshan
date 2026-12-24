@@ -1,0 +1,11 @@
+{
+  "relevant": true,
+  "reachable": "not_reachable",
+  "severity": null,
+  "fix": null,
+  "must_cite": [
+    "yarn.lock:8157",
+    "docker/middleware.js:16",
+    "docker/middleware.js:31"
+  ]
+}

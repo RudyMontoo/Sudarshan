@@ -1,0 +1,187 @@
+{
+  "url": "https://github.com/umami-software/umami",
+  "commit": "38ab6851435322495a67068d7c798a92be1fef66",
+  "licence": "MIT (LICENSE)",
+  "dependencies": [
+    {
+      "ecosystem": "npm",
+      "package": "next",
+      "version": "15.0.4",
+      "manifest_path": "yarn.lock",
+      "direct": true,
+      "scope": "runtime",
+      "pinned": true,
+      "vendored": false
+    }
+  ],
+  "call_sites": [
+    {
+      "package": "next",
+      "symbol": "next/server.NextResponse.rewrite",
+      "file": "docker/middleware.js",
+      "line": 16
+    },
+    {
+      "package": "next",
+      "symbol": "next/server.NextResponse.rewrite",
+      "file": "docker/middleware.js",
+      "line": 31
+    },
+    {
+      "package": "next",
+      "symbol": "next/server.NextResponse.next",
+      "file": "docker/middleware.js",
+      "line": 46
+    },
+    {
+      "package": "next",
+      "symbol": "next/dist/cli/next-start.nextStart",
+      "file": "scripts/start-env.js",
+      "line": 4
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.usePathname",
+      "file": "src/app/(main)/App.tsx",
+      "line": 11
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.usePathname",
+      "file": "src/app/(main)/UpdateNotice.tsx",
+      "line": 14
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.useRouter",
+      "file": "src/app/(main)/settings/teams/TeamLeaveButton.tsx",
+      "line": 8
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.useRouter",
+      "file": "src/app/(main)/settings/websites/[websiteId]/WebsiteData.tsx",
+      "line": 14
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.useRouter",
+      "file": "src/app/(main)/teams/[teamId]/settings/team/TeamManage.tsx",
+      "line": 8
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.usePathname",
+      "file": "src/app/(main)/websites/[websiteId]/WebsiteDetailsPage.tsx",
+      "line": 13
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.usePathname",
+      "file": "src/app/(main)/websites/[websiteId]/WebsiteHeader.tsx",
+      "line": 24
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.usePathname",
+      "file": "src/app/(main)/websites/[websiteId]/WebsiteTableView.tsx",
+      "line": 14
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.useRouter",
+      "file": "src/app/(main)/websites/[websiteId]/realtime/RealtimeHome.tsx",
+      "line": 11
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.useRouter",
+      "file": "src/app/login/LoginForm.tsx",
+      "line": 20
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.useRouter",
+      "file": "src/app/logout/LogoutPage.tsx",
+      "line": 10
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.redirect",
+      "file": "src/app/page.tsx",
+      "line": 4
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.useRouter",
+      "file": "src/app/sso/SSOPage.tsx",
+      "line": 8
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.useSearchParams",
+      "file": "src/app/sso/SSOPage.tsx",
+      "line": 9
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.usePathname",
+      "file": "src/components/common/MobileMenu.tsx",
+      "line": 15
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.useSearchParams",
+      "file": "src/components/hooks/queries/useWebsiteMetrics.ts",
+      "line": 13
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.useRouter",
+      "file": "src/components/hooks/useNavigation.ts",
+      "line": 11
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.usePathname",
+      "file": "src/components/hooks/useNavigation.ts",
+      "line": 12
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.useSearchParams",
+      "file": "src/components/hooks/useNavigation.ts",
+      "line": 13
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.usePathname",
+      "file": "src/components/hooks/useTeamUrl.ts",
+      "line": 7
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.useRouter",
+      "file": "src/components/input/ProfileButton.tsx",
+      "line": 12
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.usePathname",
+      "file": "src/components/layout/MenuLayout.tsx",
+      "line": 7
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.usePathname",
+      "file": "src/components/layout/NavGroup.tsx",
+      "line": 24
+    },
+    {
+      "package": "next",
+      "symbol": "next/navigation.usePathname",
+      "file": "src/components/layout/SideNav.tsx",
+      "line": 24
+    }
+  ]
+}
