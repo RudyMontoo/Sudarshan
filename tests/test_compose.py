@@ -198,6 +198,17 @@ def test_f0_3_every_sudarshan_service_publishes_its_own_host_port(service: str) 
     )
 
 
+@pytest.mark.parametrize("name", sorted(compose_services()))
+def test_f0_3_every_published_port_is_for_this_computer_only(name: str) -> None:
+    """A bare `"5432:5432"` listens on every network the laptop joins, and Docker's own
+    firewall rules let it past ufw. These services have development passwords or none.
+    """
+    for entry in compose_services()[name].get("ports", []):
+        assert str(entry).startswith("127.0.0.1:"), (
+            f"`{name}` publishes {entry!r} to the whole network"
+        )
+
+
 def test_f0_3_host_ports_are_unique_across_the_whole_file() -> None:
     """Edge case: Grafana, MinIO, Redpanda and the 9 services must not collide."""
     seen: dict[int, str] = {}

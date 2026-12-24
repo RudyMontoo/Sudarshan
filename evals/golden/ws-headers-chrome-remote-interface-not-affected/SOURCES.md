@@ -17,8 +17,8 @@ None needed for this advisory. The lock moved to ws 7.5.10 in v0.33.1 anyway.
 ## Doubts
 A program that uses this library shares its copy of ws and could open a server with it. That
 would be a finding about that program. `lib/websocket-wrapper.js` uses the browser's own
-WebSocket, not this package. The call site was added by hand, because our twin's parser does
-not count `new X(...)` as a call; `ws.WebSocket` names the class that the package exports.
+WebSocket, not this package. `ws.WebSocket` names the class that the
+package exports; our twin's parser records the same call as `ws`.
 
 ## Lines
 - `package-lock.json:5020` sha256 2e7ee74ddc316f59d944075033085192c69c0c62073445d0266b15ab4e039f09 ([open](https://github.com/cyrus-and/chrome-remote-interface/blob/294ce8c1b5b76981397110847733fb5413e7acf0/package-lock.json#L5020))

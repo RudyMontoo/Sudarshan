@@ -941,9 +941,10 @@ def test_f0_7_session_start_surfaces_recent_tasks_and_open_proposals() -> None:
     # Then "Marked the Phase 1 gate PASSED" until PROP-025 pushed it out.
     # Then "Drafted the four Phase 2 blockers" until P2-2's second batch pushed it out.
     # Then "Shield library for untrusted text" until P2-1 pushed it out.
+    # Then "First 6 golden cases" until the P2-2 review pushed it out.
     # A phrase, not a bare task id: "P1-GATE-CHECK" heads three entries in this window,
     # so the id could not tell "the 5th entry is shown" from "one of them is".
-    assert "First 6 golden cases" in result.stdout
+    assert "the twin does not follow the object" in result.stdout
     assert "Open proposals waiting for Rudra:" in result.stdout
     # An *open* proposal, because that is what this half of the hook promises. The id
     # here was `PROP-003` until P1-6, which only ever passed because a CHANGELOG entry

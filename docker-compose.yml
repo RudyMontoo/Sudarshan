@@ -29,6 +29,9 @@ x-sudarshan-service: &sudarshan-service
     retries: 5
     start_period: 15s
 
+# Every port below is published on 127.0.0.1, so only this computer can reach it. A bare
+# "5432:5432" listens on every network, and Docker lets that past ufw. The passwords here
+# are development defaults, and some of these services have none.
 services:
   # ---------------------------------------------------------------- data layer
   redpanda:
@@ -51,10 +54,10 @@ services:
       - --memory 1G
       - --overprovisioned
     ports:
-      - "19092:19092" # Kafka API
-      - "18081:18081" # Schema Registry
-      - "18082:18082" # HTTP Proxy
-      - "19644:9644" # Admin API + Prometheus metrics
+      - "127.0.0.1:19092:19092" # Kafka API
+      - "127.0.0.1:18081:18081" # Schema Registry
+      - "127.0.0.1:18082:18082" # HTTP Proxy
+      - "127.0.0.1:19644:9644" # Admin API + Prometheus metrics
     volumes:
       - redpanda-data:/var/lib/redpanda/data
     healthcheck:
@@ -79,7 +82,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sudarshan}
       POSTGRES_DB: sudarshan
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
       # Runs once on an empty data directory: the `vector` extension and the mlflow /
@@ -103,8 +106,8 @@ services:
       RUSTFS_ACCESS_KEY: ${OBJECTSTORE_ACCESS_KEY:-sudarshandev}
       RUSTFS_SECRET_KEY: ${OBJECTSTORE_SECRET_KEY:-sudarshandevsecret}
     ports:
-      - "9000:9000" # S3 API
-      - "9001:9001" # console
+      - "127.0.0.1:9000:9000" # S3 API
+      - "127.0.0.1:9001:9001" # console
     volumes:
       - objectstore-data:/data
       - objectstore-logs:/logs
@@ -174,7 +177,7 @@ services:
       AWS_SECRET_ACCESS_KEY: ${OBJECTSTORE_SECRET_KEY:-sudarshandevsecret}
       AWS_DEFAULT_REGION: us-east-1
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     healthcheck:
       test:
         - CMD
@@ -193,7 +196,7 @@ services:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     volumes:
       - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
@@ -206,7 +209,7 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
     # 3001, because Langfuse owns 3000.
     ports:
-      - "3001:3000"
+      - "127.0.0.1:3001:3000"
     volumes:
       - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
       - grafana-data:/var/lib/grafana
@@ -295,7 +298,7 @@ services:
       LANGFUSE_INIT_USER_EMAIL: ${LANGFUSE_INIT_USER_EMAIL:-dev@sudarshan.local}
       LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_INIT_USER_PASSWORD:-sudarshandev}
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on: &langfuse-dependencies
       postgres:
         condition: service_healthy
@@ -390,7 +393,7 @@ services:
       dockerfile: services/sensor_mesh/Dockerfile
     image: sudarshan/sensor-mesh:dev
     ports:
-      - "8001:8000"
+      - "127.0.0.1:8001:8000"
     # SM-13's backfill CLI needs Postgres (`collector_cursor`, `raw_seen`) and the
     # object store (raw-report blobs) — same gap twin-worker had before P1-9d fixed it
     # for *that* service: this block never got the equivalent wiring (found by P1-11
@@ -484,7 +487,7 @@ services:
       dockerfile: services/twin/Dockerfile
     image: sudarshan/twin:dev
     ports:
-      - "8002:8000"
+      - "127.0.0.1:8002:8000"
     # Spelled out rather than merged: a `depends_on` key in a service *replaces* the
     # anchor's, so the two infrastructure conditions have to be repeated to add a third.
     depends_on:
@@ -556,7 +559,7 @@ services:
       dockerfile: services/filters/Dockerfile
     image: sudarshan/filters:dev
     ports:
-      - "8003:8000"
+      - "127.0.0.1:8003:8000"
 
   # FI-1 … FI-9 as a process (P1-11d): consumes `events.canonical.critical` (always
   # first, ADR-004) under `filters-critical` and `events.canonical.normal` under
@@ -597,7 +600,7 @@ services:
       dockerfile: services/context/Dockerfile
     image: sudarshan/context:dev
     ports:
-      - "8004:8000"
+      - "127.0.0.1:8004:8000"
 
   reasoner:
     <<: *sudarshan-service
@@ -606,7 +609,7 @@ services:
       dockerfile: services/reasoner/Dockerfile
     image: sudarshan/reasoner:dev
     ports:
-      - "8005:8000"
+      - "127.0.0.1:8005:8000"
 
   forge:
     <<: *sudarshan-service
@@ -615,7 +618,7 @@ services:
       dockerfile: services/forge/Dockerfile
     image: sudarshan/forge:dev
     ports:
-      - "8006:8000"
+      - "127.0.0.1:8006:8000"
 
   shield:
     <<: *sudarshan-service
@@ -624,7 +627,7 @@ services:
       dockerfile: services/shield/Dockerfile
     image: sudarshan/shield:dev
     ports:
-      - "8007:8000"
+      - "127.0.0.1:8007:8000"
 
   ops:
     <<: *sudarshan-service
@@ -633,7 +636,7 @@ services:
       dockerfile: services/ops/Dockerfile
     image: sudarshan/ops:dev
     ports:
-      - "8008:8000"
+      - "127.0.0.1:8008:8000"
 
   delivery:
     <<: *sudarshan-service
@@ -642,7 +645,7 @@ services:
       dockerfile: services/delivery/Dockerfile
     image: sudarshan/delivery:dev
     ports:
-      - "8009:8000"
+      - "127.0.0.1:8009:8000"
 
 volumes:
   redpanda-data:

@@ -1,1 +1,16 @@
-{}
+{
+  "jsonwebtoken-none-sellbot-not-affected": "551365b0e82a691bd987eba3a76ff804d5f20e7b974ccbfdbba2962d874c9e2e",
+  "lodash-template-ghost-not-affected": "0b9284a280c82917b4001568a86eebbe90f7581a7e475095c7321941d4e50644",
+  "lxml-cleaner-searx-not-affected": "02e08a8aa396f8cd96a30a6a2318a452b106b5ae360a614d683ed555cb46036d",
+  "node-ipc-malware-stream-json-rpc-not-affected": "1550c5a9ec998b09a9cf63ccccc503476f075d84c25a5bf30a1733ef045c054d",
+  "pillow-webp-bookwyrm-affected": "a498f6c9fd60eed4361106fdd0b41254bbe14add2164ffcdfeb2d82b188fe69b",
+  "pyjwt-confusion-home-assistant-not-affected": "3ebbbaed6346452eabc90b17f04f6c11d240472a1c6a891d3ea04ba1432209e6",
+  "pypdf2-loop-danswer-affected": "f54c77aa60ca479e942896f5a6616f085b1e0e89554dfebe0862bb7259cb62dc",
+  "pyyaml-fullload-aws-sam-cli-not-affected": "eef8cc7b427070d9cb3da8642e7129cd6b10f9ce5b1817bc26553b4688631d89",
+  "sharp-webp-rocketchat-affected": "fb0377a4bd6b23cb1206aa56a1873ee17f27dd6aaca5e82f0a221e1a079e0d34",
+  "sqlparse-redos-redash-affected": "ab9228ea665adffd620dedbfe56fc7d5eb1d38db2e43a843ba0b553f926a8787",
+  "ua-parser-js-hijack-aksel-affected": "84bd09de185fa8faf67ce44781d36d0ad5b00fa6d97a582d97ec513a8322c77a",
+  "vm2-escape-n8n-affected": "c8ebe866d4f2a0fd62e4121597540f690a55114b22728c7f412046f02d665600",
+  "ws-headers-chrome-remote-interface-not-affected": "d6c34b18f2ec91f323c327d969e9ff97e2eaa65037263b0fa773e84b48763806",
+  "ws-headers-node-red-affected": "7657dec574be15bb6aecb4667c30fc630feebb3a0e2e9b287fe2b4a654d6dbc5"
+}

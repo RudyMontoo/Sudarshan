@@ -273,3 +273,118 @@ def test_scrub_with_no_token_is_a_no_op() -> None:
     would otherwise rewrite the whole message into `<redacted>`."""
     assert scrub("fatal: repository not found", None) == "fatal: repository not found"
     assert scrub("fatal: repository not found", "") == "fatal: repository not found"
+
+
+# ------------------------------------------- DT-1/DT-2 · where a clone may go, and what
+#                                             may be asked of git (SEC-clone-token)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://evil.example/o/r",
+        "https://github.com.evil.example/o/r",
+        "https://github.com:8443/o/r",
+        "https://github.com@evil.example/o/r",
+        "http://github.com/o/r",
+        "https://github.com/o/..",
+        "https://github.com/o/r/../../x",
+        "https://github.com/o/r?x=1",
+        "https://github.com/o/r\n",
+        "https://github.com/o",
+        "https://169.254.169.254/o/r",
+        "ssh://git@github.com/o/r",
+        "git@github.com:o/r.git",
+        "file:///etc",
+        "ext::sh -c id",
+        "--upload-pack=id",
+        "",
+    ],
+)
+def test_dt2_a_url_that_is_not_a_github_repo_never_reaches_git(
+    url: str, tmp_path: Path
+) -> None:
+    """The token goes to whichever server git talks to, so the server is not a choice
+    the caller gets. Refused before git runs, not after it fails."""
+    run = RecordingRun()
+
+    with pytest.raises(CloneFailed):
+        cloner(run, token=TOKEN).clone(url=url, commit=COMMIT, into=tmp_path)
+
+    assert run.commands == []
+
+
+@pytest.mark.parametrize("url", [URL, f"{URL}.git", "https://github.com/a_b/c-d.e_f"])
+def test_dt2_a_github_repo_url_is_cloned(url: str, tmp_path: Path) -> None:
+    run = RecordingRun()
+    cloner(run, token=TOKEN).clone(url=url, commit=COMMIT, into=tmp_path)
+
+    assert url in run.flat
+
+
+BAD_REFS = [
+    "--upload-pack=touch /tmp/x",
+    "-q",
+    "",
+    "main:refs/heads/other",
+    "+main",
+    "a b",
+    "a\nb",
+    "a..b",
+    "main\x00",
+    "x" * 256,
+]
+
+
+@pytest.mark.parametrize("ref", BAD_REFS)
+def test_dt2_a_ref_that_git_could_read_as_an_option_never_reaches_git(
+    ref: str, tmp_path: Path
+) -> None:
+    """`default_branch` comes from the caller of `POST /repos`, and git reads options
+    after positional arguments too."""
+    run = RecordingRun()
+
+    with pytest.raises(CloneFailed):
+        cloner(run).clone(url=URL, commit=ref, into=tmp_path)
+
+    assert run.commands == []
+
+
+@pytest.mark.parametrize("ref", ["main", "release/2.x", "fix-#12", "é", COMMIT])
+def test_dt2_an_ordinary_ref_is_fetched(ref: str, tmp_path: Path) -> None:
+    run = RecordingRun()
+    cloner(run).clone(url=URL, commit=ref, into=tmp_path)
+
+    assert any(command[-1] == ref for command in run.commands)
+
+
+@pytest.mark.parametrize(
+    ("prompt", "answered"),
+    [
+        ("Username for 'https://github.com': ", True),
+        ("Password for 'https://user@github.com': ", True),
+        ("Username for 'https://evil.example': ", False),
+        ("Username for 'http://github.com': ", False),
+        ("Username for 'https://github.com.evil.example': ", False),
+        ("Username for 'https://github.com:8443': ", False),
+        ("Password for 'https://github.com@evil.example': ", False),
+        ("", False),
+    ],
+)
+def test_dt2_the_askpass_helper_answers_github_only(
+    prompt: str, answered: bool, tmp_path: Path
+) -> None:
+    """A redirect can move git to another server after the URL was checked. git names
+    the server in its prompt, so the helper itself is the last check. Really runs it."""
+    helper = GitCloner(token=TOKEN)._write_askpass(tmp_path)
+
+    result = subprocess.run(
+        [str(helper), prompt],
+        env={"PATH": "/usr/bin:/bin", "SUDARSHAN_CLONE_TOKEN": TOKEN},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.stdout == (TOKEN if answered else "")
+    assert (result.returncode == 0) is answered

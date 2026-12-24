@@ -27,6 +27,7 @@ from uuid import UUID
 from fastapi import APIRouter, FastAPI, Header, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
+from sudarshan_twin.clone_source import check_clone_source
 from sudarshan_twin.names import ECOSYSTEMS, normalise_package
 from sudarshan_twin.stores import (
     CallSiteStore,
@@ -34,6 +35,7 @@ from sudarshan_twin.stores import (
     RepoAlreadyRegistered,
     RepoStore,
     SnapshotQueueStore,
+    check_url_carries_no_credential,
 )
 from sudarshan_twin.webhook import (
     SIGNATURE_HEADER,
@@ -116,6 +118,8 @@ def build_router(services: TwinServices) -> APIRouter:
         it by fetching that branch.
         """
         try:
+            check_url_carries_no_credential(body.url)  # first: the clearer message
+            check_clone_source(url=body.url, ref=body.default_branch)
             repo = services.repos.register(
                 url=body.url,
                 default_branch=body.default_branch,
@@ -128,8 +132,7 @@ def build_router(services: TwinServices) -> APIRouter:
                 detail=f"{body.url} is already registered",
             ) from error
         except ValueError as error:
-            # `check_url_carries_no_credential` — a token in the URL (§9a.1). The
-            # message is the store's own and carries no secret.
+            # Both messages are ours and carry no secret (§9a.1).
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)
             ) from error
@@ -167,7 +170,10 @@ def build_router(services: TwinServices) -> APIRouter:
                 status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)
             ) from error
 
-        repo = services.repos.by_url(push.clone_url)
+        # GitHub always sends `….git`; people register the address without it too.
+        repo = services.repos.by_url(push.clone_url) or services.repos.by_url(
+            push.clone_url.removesuffix(".git")
+        )
         if repo is None:
             # Not an error on our side: GitHub will happily deliver for a repo nobody
             # registered. 202 with `queued: false` says "received, nothing to do", which

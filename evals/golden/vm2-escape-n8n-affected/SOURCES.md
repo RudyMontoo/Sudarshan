@@ -18,8 +18,8 @@ The maintainers moved to vm2 3.9.15 in release 0.224.0; 0.223.0 still had 3.9.11
 The attacker needs an account that can edit workflows. n8n supports several users, and the
 sandbox is the only thing between their code and the server, so the flaw matters there. On an
 installation with one trusted user the risk is small. vm2 has had many later escapes, so
-3.9.15 fixes this advisory only. The call sites were added by hand: our twin's parser does not
-read TypeScript files.
+3.9.15 fixes this advisory only. The Code step extends `NodeVM`
+(`Sandbox.ts:16`); our twin's parser records calls only, so `repo.json` does not show it.
 
 ## Lines
 - `pnpm-lock.yaml:21107` sha256 c813510f831a3e78e8bb46838162e5b2b56dacc5cceff5279cbc9e107687307b ([open](https://github.com/n8n-io/n8n/blob/5dd92c6b9490b02243ab2eeedee4b06006555460/pnpm-lock.yaml#L21107))

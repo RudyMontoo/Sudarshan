@@ -412,3 +412,43 @@ def test_dt6_call_sites_can_be_filtered_by_package_and_symbol(
 
 def test_call_sites_of_an_unknown_repo_is_404(client: TestClient) -> None:
     assert client.get(f"/repos/{uuid4()}/call-sites").status_code == 404
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"url": "https://evil.example/o/r"},
+        {"url": "http://github.com/o/r"},
+        {"url": "file:///etc"},
+        {"url": URL, "default_branch": "--upload-pack=id"},
+        {"url": URL, "default_branch": ""},
+    ],
+)
+def test_dt1_registering_anything_but_a_github_repo_is_rejected(
+    body: dict[str, str], client: TestClient, services: TwinServices
+) -> None:
+    """The worker clones what is registered here, with our token (SEC-clone-token)."""
+    response = client.post("/repos", json=body)
+
+    assert response.status_code == 400
+    assert isinstance(services.queue, InMemorySnapshotQueueStore)
+    assert services.queue.depth() == 0
+
+
+def test_dt1_a_push_reaches_a_repo_registered_without_dot_git(
+    client: TestClient, services: TwinServices
+) -> None:
+    """GitHub's `clone_url` always ends in `.git`. An exact match would ignore every
+    push to a repo registered by its ordinary address."""
+    client.post("/repos", json={"url": "https://github.com/o/plain"})
+    body = json.dumps(
+        {
+            "ref": "refs/heads/main",
+            "after": "c" * 40,
+            "repository": {"clone_url": "https://github.com/o/plain.git"},
+        }
+    ).encode()
+
+    response = client.post("/webhooks/github", content=body, headers=signed(body))
+
+    assert response.json()["queued"] is True

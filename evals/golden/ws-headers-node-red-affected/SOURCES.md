@@ -18,7 +18,8 @@ The maintainers moved to ws 7.5.10 in releases 3.1.11 and 4.0.0; 3.1.10 still ha
 No code here changes the two Node.js header limits the advisory gives as workarounds. An
 operator could set them from outside, or switch the editor off. The WebSocket nodes open a
 second server when a flow uses them; it is not needed for the answer. The call sites were
-added by hand: our twin's parser does not count `new X(...)` as a call.
+added by hand: our twin skips every folder named `node_modules`, and Node-RED keeps its own
+code in one.
 
 ## Lines
 - `packages/node_modules/@node-red/editor-api/package.json:35` sha256 8a6448c0a855dff594b2c2a2d92de8f3ef65fce0d8d6042811224701a978572d ([open](https://github.com/node-red/node-red/blob/29ed5b27925e51185098a7fe3180faa4c8a734d7/packages/node_modules/@node-red/editor-api/package.json#L35))
