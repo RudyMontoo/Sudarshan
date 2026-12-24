@@ -287,3 +287,8 @@ Format: `YYYY-MM-DD · TASK-ID · decision · reason`
 2026-12-24 · P2-1 · the official MLflow `-full` image, not a Dockerfile of ours · it already ships both drivers, so there is no image to patch or scan (changes PROP-020's option 1, approved by Rudra)
 2026-12-24 · P2-1 · a missing Langfuse address or key raises; an unreachable server does not · a missing address would send traces to Langfuse's cloud, and a watching tool must never stop the system
 2026-12-24 · P2-1 · only an exception's type goes into a trace, never its message · the text can quote a secret or a repo's code (RULEBOOK §9)
+
+2026-12-24 · SEC-clone-token · only github.com repos can be registered or cloned · the token is GitHub's and the webhook is GitHub's, so no other host can work today; another host needs its own credential first
+2026-12-24 · SEC-clone-token · the check runs at registration and again before git · rows stored before this check existed are still in the table
+2026-12-24 · SEC-clone-token · the askpass helper reads the server name from git's prompt · it is the only check that also holds after a redirect
+2026-12-24 · SEC-clone-token · compose ports bind to 127.0.0.1, not a firewall rule · Docker's own rules let published ports past ufw

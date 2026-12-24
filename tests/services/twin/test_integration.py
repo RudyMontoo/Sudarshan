@@ -130,6 +130,14 @@ def test_dt3_a_dev_dependency_is_labelled_dev() -> None:
     assert {row.scope for row in rows} <= {"runtime", "dev"}
 
 
+@pytest.fixture
+def any_source(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Lets a test clone from this computer. `check_clone_source` refuses that before
+    git runs (test_clone.py proves it), and these tests are about git itself."""
+    monkeypatch.setattr("sudarshan_twin.clone.check_clone_source", lambda **_: None)
+
+
+@pytest.mark.usefixtures("any_source")
 def test_the_hardening_really_does_block_a_local_transport(tmp_path: Path) -> None:
     """`protocol.file.allow=never` against the real git binary.
 
@@ -159,7 +167,7 @@ def test_the_hardening_really_does_block_a_local_transport(tmp_path: Path) -> No
 
     from sudarshan_twin.clone import CloneFailed, GitCloner
 
-    with pytest.raises(CloneFailed):
+    with pytest.raises(CloneFailed, match="transport 'file' not allowed"):
         GitCloner().clone(
             url=f"file://{origin}", commit=commit, into=tmp_path / "checkout"
         )
@@ -214,6 +222,7 @@ def _git_daemon(git: str, base_path: Path) -> Iterator[int]:
         process.wait(timeout=5)
 
 
+@pytest.mark.usefixtures("any_source")
 def test_dt2_a_real_clone_resolves_depth_caps_and_never_runs_a_hook(
     tmp_path: Path,
 ) -> None:

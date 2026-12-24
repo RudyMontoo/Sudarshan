@@ -36,6 +36,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from sudarshan_twin.clone_source import CloneSourceRefused, check_clone_source
+
 DEFAULT_TIMEOUT_SECONDS = 600.0  # §Edge cases: "snapshot times out at 10 min"
 DEFAULT_MAX_BYTES = 1_000_000_000  # §Edge cases: "Huge repo (> 1 GB)"
 
@@ -159,10 +161,21 @@ class GitCloner:
         return env
 
     def _write_askpass(self, directory: Path) -> Path:
-        """A one-line helper that echoes the token from the environment."""
+        """A helper that echoes the token from the environment, for github.com only.
+
+        git names the server in the prompt it passes as `$1`. After a redirect that is
+        the new server, which `check_clone_source` never saw, so the helper checks it.
+        """
         helper = directory / "askpass.sh"
         helper.write_text(
-            '#!/bin/sh\nprintf "%s" "$SUDARSHAN_CLONE_TOKEN"\n', encoding="utf-8"
+            "#!/bin/sh\n"
+            'case "$1" in\n'
+            "  \"Username for 'https://github.com': \") ;;\n"
+            '  "Password for \'https://"*"@github.com\': ") ;;\n'
+            "  *) exit 1 ;;\n"
+            "esac\n"
+            'printf "%s" "$SUDARSHAN_CLONE_TOKEN"\n',
+            encoding="utf-8",
         )
         helper.chmod(0o700)
         return helper
@@ -205,10 +218,14 @@ class GitCloner:
     def clone(self, *, url: str, commit: str, into: Path) -> Checkout:
         """Put the tree of `commit` into `into`. Returns the `Checkout`.
 
-        `url` and `commit` are already shape-validated by `webhook.py`; they are passed
-        as separate argv entries (never a shell string), so even a validation gap could
-        not become a command.
+        Both are checked here, whatever the caller already did: `url` decides who is
+        sent our token, and git reads a `commit` that starts with `-` as an option.
         """
+        try:
+            check_clone_source(url=url, ref=commit)
+        except CloneSourceRefused as error:
+            raise CloneFailed(str(error)) from error
+
         into.mkdir(parents=True, exist_ok=True)
         askpass = self._write_askpass(into) if self._token else None
         env = self._env(askpass)
