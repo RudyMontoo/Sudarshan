@@ -948,9 +948,10 @@ def test_f0_7_session_start_surfaces_recent_tasks_and_open_proposals() -> None:
     # Then "All 14 golden cases are approved" until FIX-dt5-dynamic-import did.
     # Then "The twin sent its GitHub token" until P2-3's first part pushed it out.
     # Then "a flaw behind one option" until P2-3's second part pushed it out.
+    # Then "the first two low-severity flaws" until P2-4's first part pushed it out.
     # A phrase, not a bare task id: "P1-GATE-CHECK" heads three entries in this window,
     # so the id could not tell "the 5th entry is shown" from "one of them is".
-    assert "the first two low-severity flaws" in result.stdout
+    assert "flaws with no fixed version" in result.stdout
     assert "Open proposals waiting for Rudra:" in result.stdout
     # An *open* proposal, because that is what this half of the hook promises. The id
     # here was `PROP-003` until P1-6, which only ever passed because a CHANGELOG entry

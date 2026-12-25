@@ -10,6 +10,11 @@ requires-python = ">=3.13"
 dependencies = [
     "sudarshan-common",
     "uvicorn>=0.55.0",
+    # The same versions as the twin's: both read a repo's code, and must read it alike.
+    "tree-sitter==0.25.0",
+    "tree-sitter-python==0.25.0",
+    "tree-sitter-javascript==0.25.0",
+    "tree-sitter-typescript==0.23.2",
 ]
 
 [build-system]

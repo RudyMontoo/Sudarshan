@@ -1970,12 +1970,20 @@ version = "0.1.0"
 source = { editable = "services/context" }
 dependencies = [
     { name = "sudarshan-common" },
+    { name = "tree-sitter" },
+    { name = "tree-sitter-javascript" },
+    { name = "tree-sitter-python" },
+    { name = "tree-sitter-typescript" },
     { name = "uvicorn" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "sudarshan-common", editable = "libs/sudarshan_common" },
+    { name = "tree-sitter", specifier = "==0.25.0" },
+    { name = "tree-sitter-javascript", specifier = "==0.25.0" },
+    { name = "tree-sitter-python", specifier = "==0.25.0" },
+    { name = "tree-sitter-typescript", specifier = "==0.23.2" },
     { name = "uvicorn", specifier = ">=0.55.0" },
 ]
 
