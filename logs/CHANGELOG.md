@@ -2,6 +2,8 @@
 
 Format: `YYYY-MM-DD · TASK-ID · summary · files · logs/work/<file>.md`
 
+2026-12-25 · P2-4 (part 1, no model) · The Context Engine ranks a repo's lines and fits them into 6,000 tokens (CR-1, CR-2, CR-4, CR-5, without vectors and change dates). It reads code with the twin's parser. On 24 golden cases kept for testing (not fully unseen) it shows 47 of 57 required lines at 4,000 tokens, where the baseline's order shows 46; on the 16 tuning cases 35 of 38 against 30, so ranking has not proved much yet. Not connected to anything yet: where it reads code in production is an open question. · `services/context/`, `uv.lock`, `tests/services/context/`, `tests/_measure_p2_4.py` · logs/work/2026-12-25_P2-4-part-1.md
+
 2026-12-25 · P2-3 (part 2, no paid call yet) · `make eval` works (EO-4): it asks Claude each question once, saves every answer on arrival, never buys one twice, stops before `LIMIT_USD`, and stores the scores in MLflow. Without a limit it refuses to start; `DRY_RUN=1` is free. The new packages are an eval-only extra, so the service image is unchanged. There is no baseline score yet. · `services/ops/`, `pyproject.toml`, `uv.lock`, `Makefile`, `tests/` · logs/work/2026-12-25_P2-3-part-2.md
 
 2026-12-25 · P2-3 (part 1, no paid call) · The baseline eval is built and tested with a fake model: it loads only approved cases, builds one question per case without the answer or the case name, scores the answers (EO-4, EO-5), and stops before a money limit. All 40 real questions were built from public sources; no model was asked. Not yet built: the Claude client, MLflow and `make eval`. · `services/ops/src/sudarshan_ops/evals/`, `tests/services/ops/`, `tests/test_hooks.py` · logs/work/2026-12-25_P2-3-part-1.md

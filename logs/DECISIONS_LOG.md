@@ -293,3 +293,6 @@ Format: `YYYY-MM-DD · TASK-ID · decision · reason`
 2026-12-24 · SEC-clone-token · the askpass helper reads the server name from git's prompt · it is the only check that also holds after a redirect
 2026-12-24 · SEC-clone-token · compose ports bind to 127.0.0.1, not a firewall rule · Docker's own rules let published ports past ufw
 2026-12-24 · P2-2 · a call through a renamed import is left out of a golden case and named in `SOURCES.md` · the online test looks for the real name on the cited line, and loosening it would let wrong lines through
+2026-12-25 · P2-4 · a long advisory is cut so that 2,000 tokens stay for code · 2,000 is the lower end of CR-2's evidence range; otherwise one long advisory pushes out every snippet
+2026-12-25 · P2-4 · facts over the 6,000 token limit raise an error · CR-2 forbids both dropping a fact and going over the limit, so a person has to look
+2026-12-25 · P2-4 · golden cases are split for tuning by a hash of the package name · two cases about one flaw share an advisory and must not sit on both sides
