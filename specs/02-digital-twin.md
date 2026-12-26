@@ -48,6 +48,7 @@ CREATE INDEX infra_fact_by_value ON infra_fact (kind, value);
 CREATE INDEX vendor_use_by_vendor ON vendor_use (vendor);
 ```
 SBOMs stored in object storage at `sbom/{repo_id}/{commit}.cdx.json`.
+Code of public repos stored in object storage at `code/{repo_id}/{commit}.json.gz` (DT-12, PROP-027).
 
 ## Requirements
 - DT-1 Registration + GitHub webhook (HMAC check). Initial full snapshot on register.
@@ -61,6 +62,7 @@ SBOMs stored in object storage at `sbom/{repo_id}/{commit}.cdx.json`.
 - DT-9 Test command detection: from `Makefile` `test` target, `pyproject` (`pytest`), `package.json` `scripts.test`; overridable in registration. Stored in `repo.test_command` for Fix Forge.
 - DT-10 v2 extractors: URL/domain regex + tree-sitter string literals; Dockerfile `FROM`; K8s `image:`; Terraform `provider`/`region`; vendor detection by SDK import map in `services/twin/vendors.yaml`.
 - DT-11 Secrets never stored: snippets that Gitleaks flags are replaced by `<redacted>` before any row or object write.
+- DT-12 Code copy: the text files the Context Engine can use, without secrets, written before the rows are replaced. Files left out are listed with the reason. If the secret scan fails, no copy is written. Only for repos that GitHub shows without a token; for any other repo, existing copies are deleted. Kept: the newest copy and the one before.
 
 ## Metrics
 `sudarshan_twin_snapshot_seconds`, `sudarshan_twin_snapshot_failures_total`, `sudarshan_twin_repos_total`, `sudarshan_twin_staleness_seconds{repo}` (now − last snapshot), `sudarshan_twin_rows{table}`.

@@ -296,3 +296,5 @@ Format: `YYYY-MM-DD · TASK-ID · decision · reason`
 2026-12-25 · P2-4 · a long advisory is cut so that 2,000 tokens stay for code · 2,000 is the lower end of CR-2's evidence range; otherwise one long advisory pushes out every snippet
 2026-12-25 · P2-4 · facts over the 6,000 token limit raise an error · CR-2 forbids both dropping a fact and going over the limit, so a person has to look
 2026-12-25 · P2-4 · golden cases are split for tuning by a hash of the package name · two cases about one flaw share an advisory and must not sit on both sides
+2026-12-26 · P2-4 · a file with a key or an encoded secret is left out of a stored copy whole · such secrets have no reliable edges (P2-6)
+2026-12-26 · P2-4 · reading and deleting objects is a protocol of its own · callers that only write should not be handed a way to delete

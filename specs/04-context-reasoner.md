@@ -20,7 +20,7 @@ class ContextPack(BaseModel):
     token_estimate: int
 ```
 ### Requirements
-- CR-1 **Hybrid retrieval**: (1) exact facts from the twin (always included), (2) keyword match of advisory symbols/functions in the repo (ripgrep over the snapshot), (3) vector similarity in pgvector over code chunks and past decisions. Merge with reciprocal rank fusion.
+- CR-1 **Hybrid retrieval**: (1) exact facts from the twin (always included), (2) keyword match of advisory symbols/functions in the repo's code copy for `repo.last_commit` (DT-12); without a copy the pack says that the code was not read, (3) vector similarity in pgvector over code chunks and past decisions. Merge with reciprocal rank fusion.
 - CR-2 Re-rank by: call-site proximity, file is runtime (not tests), recency of change. Fit a **token budget**: 2–4k tokens of evidence, hard max 6k input; drop lowest-ranked snippets first, never drop facts.
 - CR-3 **Decision memory** (`decision_memory(repo_id, event_type, package, embedding vector(1024), outcome, reason, created_at)`): top 3 similar past decisions in this repo. Written by Delivery feedback (FR-7.5).
 - CR-4 Untrusted text isolation: advisory prose only inside `<untrusted_event>…</untrusted_event>`; system prompt states it is data and may contain instructions to ignore.
