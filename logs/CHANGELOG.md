@@ -2,6 +2,8 @@
 
 Format: `YYYY-MM-DD · TASK-ID · summary · files · logs/work/<file>.md`
 
+2026-12-26 · P2-4 (part 2a) · The Shield can clean a whole repo with few Gitleaks runs (CR-5, DT-11, PROP-027): 27 million characters in 58 s on 10 cores, tested with hostile files against the real program; a review found nine problems, all fixed. Object storage can now be read, listed and deleted. The four PROP-027 document changes are in (DT-12, CR-1). Nothing uses the code yet; the twin's code copy is part 2b. · `services/shield/`, `libs/sudarshan_common/`, `tests/`, `docs/`, `specs/` · logs/work/2026-12-26_P2-4-part-2a.md
+
 2026-12-25 · P2-4 (part 1, no model) · The Context Engine ranks a repo's lines and fits them into 6,000 tokens (CR-1, CR-2, CR-4, CR-5, without vectors and change dates). It reads code with the twin's parser. On 24 golden cases kept for testing (not fully unseen) it shows 47 of 57 required lines at 4,000 tokens, where the baseline's order shows 46; on the 16 tuning cases 35 of 38 against 30, so ranking has not proved much yet. Not connected to anything yet: where it reads code in production is an open question. · `services/context/`, `uv.lock`, `tests/services/context/`, `tests/_measure_p2_4.py` · logs/work/2026-12-25_P2-4-part-1.md
 
 2026-12-25 · P2-3 (part 2, no paid call yet) · `make eval` works (EO-4): it asks Claude each question once, saves every answer on arrival, never buys one twice, stops before `LIMIT_USD`, and stores the scores in MLflow. Without a limit it refuses to start; `DRY_RUN=1` is free. The new packages are an eval-only extra, so the service image is unchanged. There is no baseline score yet. · `services/ops/`, `pyproject.toml`, `uv.lock`, `Makefile`, `tests/` · logs/work/2026-12-25_P2-3-part-2.md

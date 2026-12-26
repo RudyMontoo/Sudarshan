@@ -36,6 +36,7 @@ flowchart LR
 | **T**ampering | Attacker edits a patch between Shield and Forge | Patches are content-hashed at the gate; Forge verifies the hash |
 | **R**epudiation | "Who suggested this change?" | Audit trail FR-8.5; immutable logs in object storage |
 | **I**nformation disclosure | Private code or secrets sent to the LLM or logged | Minimal context; Gitleaks redaction; no secrets in sandbox; log redaction; data-residency option |
+| **I**nformation disclosure | A stored code copy holds a secret or private code | Secret scan before the write, nothing stored if it fails; public repos only, until copies have a bucket and credentials of their own; old copies deleted |
 | **D**enial of service | 1M-event flood; huge advisory text | Priority lanes; size limits; KEDA autoscaling; spend caps |
 | **E**levation of privilege | Agent pushes to main or changes CI | GitHub App without merge/admin/workflow scopes; branch protection; policy rules block `.github/` |
 

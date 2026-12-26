@@ -35,7 +35,7 @@ flowchart LR
 | Language / services | Python 3.13, FastAPI, Pydantic v2, uv, ruff, mypy, pytest, Hypothesis | All services | v1 |
 | Event log | Redpanda (Kafka API) | Raw + canonical events, lanes, work topics | v1 |
 | Database | Postgres 16 + pgvector | Twin, dedup, matches, delivery keys, decision memory, embeddings | v1 |
-| Object storage | MinIO locally; S3 / GCS in cloud | Raw payloads, SBOMs, contexts, sandbox logs, eval artifacts | v1 |
+| Object storage | MinIO locally; S3 / GCS in cloud | Raw payloads, SBOMs, code copies of public repos, contexts, sandbox logs, eval artifacts | v1 |
 | Supply-chain analysis | Syft (CycloneDX), tree-sitter, OpenSSF Scorecard | Twin, new-dependency trust | v1 |
 | Version rules | `packaging` (PyPI), `semver` (npm) | Filters | v1 |
 | LLM | Claude API: `claude-haiku-5-5` triage, `claude-opus-5-5` judgment; structured outputs; Batch API; prompt caching | Impact Reasoner, LLM judge | v1 |

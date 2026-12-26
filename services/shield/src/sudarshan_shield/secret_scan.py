@@ -66,6 +66,10 @@ _LEAKS_FOUND: Final = 42
 # clean. This only bounds text that never does.
 _MAX_PASSES: Final = 10
 
+# Texts in one run: about 18 MB of files, inside the 64 MB that a container's `/dev/shm`
+# has by default, and a few seconds, inside the timeout.
+TEXTS_IN_A_RUN: Final = 40
+
 # Memory-backed where the system has it, so a killed process leaves nothing on disk.
 _SCRATCH: Final = "/dev/shm" if os.access("/dev/shm", os.W_OK) else None
 
@@ -76,6 +80,7 @@ _MANIFEST_RULE: Final = "kubernetes-secret-yaml"
 # Accepts any `password = "word"`. Fair in Terraform, but in other files it would reject
 # ordinary patches, and Gitleaks itself would not apply it there.
 _TERRAFORM_RULE: Final = "hashicorp-tf-password"
+_TERRAFORM_FILES: Final = (".tf", ".hcl", ".tfvars")
 
 # Gitleaks' generic rule ignores a line that holds one of these. Changing one character,
 # in the scanned copy only, means such a phrase cannot shelter a secret beside it.
@@ -122,6 +127,14 @@ class SecretScanFailed(Exception):
     """The text was not proven free of secrets, so it must not be used."""
 
 
+class TextNotScanned(SecretScanFailed):
+    """The scanner works, but it could not deal with this text."""
+
+
+class ScanTooSlow(SecretScanFailed):
+    """The caller's time was up before the text was scanned."""
+
+
 @dataclass(frozen=True)
 class Redaction:
     """Text that is safe to send, and why it was withheld if it was.
@@ -151,7 +164,7 @@ def _parse(stdout: bytes) -> list[_Finding] | None:
             _Finding(
                 rule=str(item["RuleID"]),
                 secret=str(item["Secret"]),
-                file=Path(item["File"]).name,
+                file=Path(item["File"]).as_posix(),
             )
             for item in report
         ]
@@ -214,10 +227,33 @@ def _remove(text: str, found: set[str]) -> tuple[str, int]:
         else:
             merged.append((start, end))
 
-    for start, end in reversed(merged):
-        kept = "\n" * text.count("\n", start, end)
-        text = text[:start] + REDACTED + kept + text[end:]
-    return text, len(merged)
+    parts, done = [], 0
+    for start, end in merged:
+        parts += [text[done:start], REDACTED, "\n" * text.count("\n", start, end)]
+        done = end
+    return "".join([*parts, text[done:]]), len(merged)
+
+
+def _is_ignored(finding: _Finding, path: str) -> bool:
+    """Whether a finding in the file at `path` does not count.
+
+    An unknown path keeps the Terraform rule: leaving it out must hide nothing.
+    """
+    # Some rules take any value, so also the marker a redaction left there.
+    if not finding.secret.replace(REDACTED, "").strip():
+        return True
+    terraform = not path or path.lower().endswith(_TERRAFORM_FILES)
+    return finding.rule == _TERRAFORM_RULE and not terraform
+
+
+def _new_canary() -> str:
+    return "gh" + "p_" + secrets.token_hex(18)
+
+
+def _without_excuses(text: str) -> str:
+    for excuse, changed in _LINE_EXCUSES:
+        text = excuse.sub(changed, text)
+    return text
 
 
 def _check_size(text: str) -> None:
@@ -248,6 +284,22 @@ class Gitleaks:
         middle of a key, with no marker in view, is not recognisable.
         """
         _check_size(text)
+        return self._redact_in_pieces(text, path, lambda whole: [whole])
+
+    def _redact_in_pieces(
+        self,
+        text: str,
+        path: str,
+        cut: Callable[[str], list[str] | None],
+        *,
+        in_time: Callable[[], bool] = lambda: True,
+        found: set[str] | None = None,
+    ) -> Redaction:
+        """`redact` for text of any size. `cut` gives pieces that are small enough.
+
+        `found` collects the values that are secrets wherever they stand. What the
+        Terraform rule finds can be an everyday word, so that is not one of them.
+        """
         original = text
         reason = _reason_to_withhold(text)
         for _ in range(_MAX_PASSES):
@@ -255,7 +307,16 @@ class Gitleaks:
                 self.counts["context"] += 1
                 lines = original.count("\n") + 1
                 return Redaction("\n".join([REDACTED] * lines), reason)
-            findings = self._scan(text, path)
+            pieces = cut(text)
+            if pieces is None:
+                raise TextNotScanned("text could not be cut into pieces")
+            findings: set[_Finding] = set()
+            for at in range(0, len(pieces), TEXTS_IN_A_RUN):
+                if not in_time():
+                    raise ScanTooSlow("no time left to scan the text")
+                findings |= self._scan(pieces[at : at + TEXTS_IN_A_RUN], path)
+            if found is not None:
+                found |= {f.secret for f in findings if f.rule != _TERRAFORM_RULE}
             if not findings:
                 return Redaction(text)
             for finding in findings:
@@ -267,7 +328,7 @@ class Gitleaks:
             if not reason:
                 text, places = _remove(text, {finding.secret for finding in findings})
                 self.counts["context"] += places
-        raise SecretScanFailed(f"still not clean after {_MAX_PASSES} passes")
+        raise TextNotScanned(f"still not clean after {_MAX_PASSES} passes")
 
     def scan_patch(self, patch: str, *, path: str = "") -> list[str]:
         """GS-3: the rule ids that fired. Anything but `[]` means reject the patch.
@@ -284,7 +345,7 @@ class Gitleaks:
         yaml = not path or path.lower().endswith((".yaml", ".yml"))
         rules: Counter[str] = Counter()
         for text in (patch, result):
-            found = Counter(finding.rule for finding in self._scan(text, path))
+            found = Counter(finding.rule for finding in self._scan([text], path))
             # Diff markers hide the `---` between two YAML documents, and a Secret then
             # seems to own the values of the next one. So only the result counts here.
             if not yaml or text is patch:
@@ -295,34 +356,36 @@ class Gitleaks:
         self.counts["patch"] += rules.total()
         return sorted(rules)
 
-    def _scan(self, text: str, path: str) -> set[_Finding]:
-        """What Gitleaks finds in `text`, once each."""
-        for excuse, changed in _LINE_EXCUSES:
-            text = excuse.sub(changed, text)
-        data = text.encode("utf-8", errors="replace")
-        if len(data) > _MAX_GROWN_BYTES:
-            raise SecretScanFailed("text grew too long while it was redacted")
+    def _scan(self, texts: list[str], path: str) -> set[_Finding]:
+        """What Gitleaks finds in `texts`, all from the file at `path`, once each."""
+        files: dict[str, bytes] = {}
+        canaries: set[str] = set()
+        expected: set[tuple[str, str]] = set()
+        for number, text in enumerate(texts):
+            data = _without_excuses(text).encode("utf-8", errors="replace")
+            if len(data) > _MAX_GROWN_BYTES:
+                raise TextNotScanned("text grew too long while it was redacted")
+            marks = [_new_canary(), _new_canary()]
+            canaries.update(marks)
+            first, last = (mark.encode() for mark in marks)
+            content = b"%s%s\n\n%s\n\n%s\n" % (_LEAD, first, data, last)
+            for name in _FILE_NAMES:
+                file = f"{number}/{name}" if number else name
+                files[file] = content
+                expected.update((file, mark) for mark in marks)
+        findings = self._run_gitleaks(files)
 
-        first, last = ("gh" + "p_" + secrets.token_hex(18) for _ in range(2))
-        content = b"%s%s\n\n%s\n\n%s\n" % (_LEAD, first.encode(), data, last.encode())
-        findings = self._run_gitleaks(content)
+        if not expected <= {(finding.file, finding.secret) for finding in findings}:
+            raise TextNotScanned("gitleaks did not read all of the text")
 
-        reported = {(finding.file, finding.secret) for finding in findings}
-        if any((n, c) not in reported for n in _FILE_NAMES for c in (first, last)):
-            raise SecretScanFailed("gitleaks did not read all of the text")
-
-        # An unknown path keeps the Terraform rule: leaving it out must hide nothing.
-        terraform = not path or path.lower().endswith((".tf", ".hcl"))
         return {
             _Finding(finding.rule, finding.secret)
             for finding in findings
-            if finding.secret not in (first, last)
-            # Some rules take any value, so also the marker a redaction left there.
-            and finding.secret.replace(REDACTED, "").strip()
-            and (terraform or finding.rule != _TERRAFORM_RULE)
+            if finding.secret not in canaries and not _is_ignored(finding, path)
         }
 
-    def _run_gitleaks(self, content: bytes) -> list[_Finding]:
+    def _run_gitleaks(self, files: dict[str, bytes]) -> list[_Finding]:
+        """Everything Gitleaks reports for `files`, by names that we chose."""
         command = [
             self.path,
             "dir",
@@ -347,8 +410,10 @@ class Gitleaks:
         try:
             # Readable by this user only, and removed afterwards.
             with tempfile.TemporaryDirectory(dir=_SCRATCH) as directory:
-                for name in _FILE_NAMES:
-                    Path(directory, name).write_bytes(content)
+                for name, content in files.items():
+                    file = Path(directory, name)
+                    file.parent.mkdir(exist_ok=True)
+                    file.write_bytes(content)
                 completed = self._run(
                     command,
                     stdin=subprocess.DEVNULL,

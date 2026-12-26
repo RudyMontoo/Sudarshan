@@ -27,6 +27,7 @@ forgets to set the variable.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 from collections.abc import Mapping
@@ -78,9 +79,43 @@ class BlobStore(Protocol):
     def put_json(self, key: str, payload: object) -> str: ...
 
 
+class ObjectTooLarge(Exception):
+    """The object is over the size the caller is ready to hold in memory."""
+
+
+@runtime_checkable
+class ObjectStore(BlobStore, Protocol):
+    """`BlobStore` that also reads back, lists and deletes (PROP-027).
+
+    Apart from `BlobStore`, because most callers only write and should not be handed a
+    way to delete.
+    """
+
+    def put_bytes(self, key: str, data: bytes, content_type: str) -> str: ...
+
+    def get_bytes(self, key: str, *, max_bytes: int) -> bytes | None:
+        """The object, or None when there is none. Over the limit it raises."""
+        ...
+
+    def keys(self, prefix: str) -> list[str]:
+        """All keys in the folder `prefix`, which ends in `/`."""
+        ...
+
+    def delete(self, key: str) -> None:
+        """Deleting what is not there is not an error."""
+        ...
+
+
 def _check_key(key: str) -> None:
     if not key:
         raise ValueError("key must not be empty")
+
+
+def _check_prefix(prefix: str) -> None:
+    # An empty one lists the whole bucket, and `code/1` also what belongs to `code/12`.
+    # What is listed may be deleted next.
+    if not prefix.strip("/") or not prefix.endswith("/"):
+        raise ValueError("a key prefix must name a folder and end in '/'")
 
 
 class InMemoryBlobStore:
@@ -95,6 +130,26 @@ class InMemoryBlobStore:
         self.objects[key] = payload
         return f"s3://{self.bucket}/{key}"
 
+    def put_bytes(self, key: str, data: bytes, content_type: str) -> str:
+        return self.put_json(key, data)
+
+    def get_bytes(self, key: str, *, max_bytes: int) -> bytes | None:
+        _check_key(key)
+        if key not in self.objects:
+            return None
+        data = canonical_json(self.objects[key])
+        if len(data) > max_bytes:
+            raise ObjectTooLarge(key)
+        return data
+
+    def keys(self, prefix: str) -> list[str]:
+        _check_prefix(prefix)
+        return [key for key in self.objects if key.startswith(prefix)]
+
+    def delete(self, key: str) -> None:
+        _check_key(key)
+        self.objects.pop(key, None)
+
     def __len__(self) -> int:
         return len(self.objects)
 
@@ -107,14 +162,45 @@ class S3BlobStore:
         self.bucket = bucket
 
     def put_json(self, key: str, payload: object) -> str:
+        return self.put_bytes(key, canonical_json(payload), JSON_CONTENT_TYPE)
+
+    def put_bytes(self, key: str, data: bytes, content_type: str) -> str:
         _check_key(key)
         self._client.put_object(
-            Bucket=self.bucket,
-            Key=key,
-            Body=canonical_json(payload),
-            ContentType=JSON_CONTENT_TYPE,
+            Bucket=self.bucket, Key=key, Body=data, ContentType=content_type
         )
         return f"s3://{self.bucket}/{key}"
+
+    def get_bytes(self, key: str, *, max_bytes: int) -> bytes | None:
+        _check_key(key)
+        try:
+            response = self._client.get_object(Bucket=self.bucket, Key=key)
+        except self._client.exceptions.NoSuchKey:
+            return None
+        with contextlib.closing(response["Body"]) as body:
+            # One byte more than allowed is enough to know it is too large. Read until
+            # nothing comes: only then does botocore notice that the connection was
+            # dropped halfway.
+            data = b""
+            while len(data) <= max_bytes:
+                chunk: bytes = body.read(max_bytes + 1 - len(data))
+                if not chunk:
+                    break
+                data += chunk
+        if len(data) > max_bytes:
+            raise ObjectTooLarge(key)
+        return data
+
+    def keys(self, prefix: str) -> list[str]:
+        _check_prefix(prefix)
+        pages = self._client.get_paginator("list_objects_v2").paginate(
+            Bucket=self.bucket, Prefix=prefix
+        )
+        return [item["Key"] for page in pages for item in page.get("Contents", [])]
+
+    def delete(self, key: str) -> None:
+        _check_key(key)
+        self._client.delete_object(Bucket=self.bucket, Key=key)
 
 
 def s3_client(env: Mapping[str, str] | None = None) -> Any:

@@ -2555,3 +2555,157 @@ How it would be tested:
 The three cases above, for JavaScript, TypeScript and Python, from source text to FI-4's answer.
 
 Rudra's answer:
+
+## PROP-027 · The Context Engine has no place to read a repo's code from
+Status: approved, option C (2026-12-26); the text for the four frozen documents approved 2026-12-26 10:02 UTC and applied
+Raised: 2026-12-25 by session 767023bf-2ffb-4228-b060-bd81341bb023 during P2-4
+
+Problem:
+P2-4 part 1 is handed the files of a repo by its caller. In production there is no such caller: the twin
+deletes its clone after each snapshot, and spec 04 (CR-1, "ripgrep over the snapshot") does not say where
+the snapshot is. Storing only the lines that matter does not work, because an advisory arrives after the
+scan, and nobody knows before it which lines matter.
+
+Evidence (test, metric, doc link):
+Measured 2026-12-25 on the 40 golden repos, only the files that the engine can use (code, settings,
+manifests), text only:
+
+| | Middle repo | 90% are below | Largest | All 40 |
+| --- | --- | --- | --- | --- |
+| Characters | 2.1 million | 18.3 million | 71.3 million | 243 million |
+| Files | 290 | 3,320 | 5,580 | 38,827 |
+| Compressed | 0.4 MB | 3.1 MB | 14.2 MB | 48 MB |
+
+Cleaning out secrets, which DT-11 asks for before anything is stored:
+- File by file with the Shield as it is: 174 files in 30 s, about 0.17 s for each file. At that rate the
+  repo with 5,580 files needs about 16 minutes. Spec 02 wants the twin up to date within 2 minutes of a push.
+- One Gitleaks run over all the text of a repo: 2.1 million characters in 2.1 s, 26.9 million (the 5,580
+  files) in 27.6 s. **Corrected 2026-12-26: that run had none of the Shield's protections** (canaries, five
+  file names, blank lead, decoding), so it is not a usable number. With all of them, 27.0 million
+  characters in 2,520 files took 63 s, the careful redaction of the flagged files included.
+- UNKNOWN: the time for the repo with 71 million characters. At the same rate it is about 170 s, which is
+  over the 2 minutes of spec 02. Not run.
+
+What exists: `BlobStore` can only write (`put_json`). `repo.last_commit` already says which commit the
+twin's rows belong to. No code that removes a repo from the twin was found.
+
+Options:
+- A. Pieces of code in Postgres. One place for text and vectors, but a new table, and private code in the
+  database and in all its backups. This was the recommendation in the P2-4 plan; the numbers above and the
+  missing table in C changed it.
+- B. Clone again for each item. Nothing is stored, but the engine then needs a GitHub token, every item
+  waits for a clone, and an outage of GitHub stops the reasoning.
+- C. **Recommended.** One cleaned, compressed copy of each repo in the object storage that we already run.
+
+Proposed change (option C):
+1. While the twin has the clone, it collects the usable files, removes secrets, and writes
+   `code/{repo_id}/{commit}.json.gz`. The files that were left out are listed in it with the reason.
+2. Secrets: one Gitleaks run for the whole repo finds the files that need care, together with the Shield's own
+   checks for keys. Only those files go through the careful redaction. If the scan fails, nothing is stored.
+3. Order: write the object, then the twin's rows with `last_commit`, then delete older copies. The copy
+   before the newest one is kept, for an item that is being worked on.
+4. The engine reads the copy of `repo.last_commit`. If it is missing, the pack holds the facts and says that
+   the code was not read. It never guesses.
+5. `BlobStore` gets `put_bytes`, `get_bytes` and `delete`.
+6. Removing a repo removes its copies. That needs a way to remove a repo, which the twin does not have yet.
+7. **Public repos only**, until the copies have a bucket and credentials of their own. Today every service
+   shares one bucket, so each of them could read the code of a private repo.
+
+No new table, topic, message or third-party package.
+
+Files / docs affected:
+- Frozen: `specs/02-digital-twin.md` (the object, the order, the removal), `specs/04-context-reasoner.md` (CR-1:
+  where the snapshot is), `docs/ARCHITECTURE.md` (what object storage holds), `docs/THREAT_MODEL.md` (stored
+  code as something to protect).
+- `services/twin/pyproject.toml` and `uv.lock`: the twin would use `sudarshan-shield`, a package of this repo.
+  The twin's image needs the Gitleaks program, pinned as elsewhere.
+- Code: `blobstore.py`, the twin's `snapshot.py`, a scan of many files in the Shield, a reader in the engine.
+
+Impact on other parts:
+- Twin: a snapshot takes longer, by about 5 s for the middle repo and a minute for one with 27 million
+  characters (corrected 2026-12-26).
+- Shield: one new function. GS-3 and `redact` stay as they are.
+- Part 3 (vectors): Postgres can then hold a file name and line numbers beside each vector, and no code.
+- Fix Forge keeps its own clone (FF-4).
+
+How it would be tested:
+- A repo with fake secrets, a key across several lines and an encoded one: none of them is in the object.
+- The careful way and the fast way give the same result on the same files.
+- A failed scan or a failed write leaves the old copy and the old rows. The same commit twice changes nothing.
+- Integration, against the local object storage: write, read, replace, delete.
+- The engine without a copy says so, and never answers that a call is absent.
+- Time for the largest golden repo, against the 2 minutes of spec 02.
+
+Decisions asked of Rudra:
+1. Option C, A or B?
+2. With C: may cleaned copies of **public** repos be stored now, and private ones only after point 7?
+
+Rudra's answer: **C: cleaned copy in our storage** (decision card, 2026-12-26 09:47 UTC). The card said: "One
+copy per public repo, secrets removed first. Changes the twin's packages and image. You see the edits to 4
+frozen docs before they're applied."
+
+Does one scan for many files keep what P2-6 guarantees? (checked 2026-12-26, real Gitleaks 8.30.1)
+
+| Guarantee | Kept by |
+| --- | --- |
+| Proof that each text was read | A canary before, between and after the files, under all five names |
+| Files that look binary | The same blank lead, plus the canaries |
+| Rules that need a file name | The same five names |
+| Size limit | A group stays under it; longer files are cut into overlapping pieces |
+| Cut keys, manifests, encoded values | The same checks on the whole file; the file is left out |
+| A failed scan is never "clean" | It raises, and there is nothing to store |
+| The repo cannot configure the scanner | Same flags, environment and private folder |
+
+A code review on the same day found nine problems in the first version. Three could store a secret: a short
+overlap, a secret in a file name, and a value that stands alone in a second file. All are fixed. The engine also scans again when
+it reads, so a stored copy is never the last check.
+
+How a repo is known to be public: the twin asks GitHub for the branch list **without a token**. GitHub answers
+only for a public repo. No answer, or any error, means no copy is stored and existing copies are deleted.
+
+### Known limits of the scan for a whole repo
+1. A secret that is spread over more than 4,000 characters, and is not a key, can be missed in a file longer
+   than about 45,000 bytes.
+2. A value that is only a secret because of the name beside it is removed from the other files too, but only
+   when it has 10 or more characters. A shorter one can be an everyday word.
+3. Time: 27.0 million characters take 58 s here, **with about 10 processor cores busy** (588 s of processor
+   time). The largest golden repo (71 million) needs about 155 s at that rate, over the 2 minutes of spec 02.
+   A machine with 2 cores would need about 5 minutes for the 27 million. Both are estimates, not run.
+
+How to meet the 2 minutes (not built, for Rudra to decide):
+- **Recommended: scan only what changed.** The previous copy is already clean, so a file with the same content
+  as before is taken from it. A normal push changes few files. The copy then also needs the hash of each
+  original file and the version of the scanner; a new version means a full scan. Hashes only of files that had
+  no secret, because the hash of a short file with a secret could help to guess it.
+- The first snapshot of a very large repo stays slow. For that, an exception in spec 02: the first copy may take
+  longer, and until it exists the engine says that the code was not read.
+- Parallel scans do not help: Gitleaks already uses all cores.
+
+### Text for the frozen documents (applied 2026-12-26)
+Rudra chose "Approve all four" on the decision card (2026-12-26 10:02 UTC). Applied word for word.
+
+1. `specs/02-digital-twin.md`, after the line on SBOMs, and a new requirement after DT-11. Why: the twin
+   writes the copy, so its spec must say what is in it and when it goes away.
+```diff
+ SBOMs stored in object storage at `sbom/{repo_id}/{commit}.cdx.json`.
++Code of public repos stored in object storage at `code/{repo_id}/{commit}.json.gz` (DT-12, PROP-027).
+```
+```diff
+ - DT-11 Secrets never stored: snippets that Gitleaks flags are replaced by `<redacted>` before any row or object write.
++- DT-12 Code copy: the text files the Context Engine can use, without secrets, written before the rows are replaced. Files left out are listed with the reason. If the secret scan fails, no copy is written. Only for repos that GitHub shows without a token; for any other repo, existing copies are deleted. Kept: the newest copy and the one before.
+```
+2. `specs/04-context-reasoner.md`, CR-1. Why: "the snapshot" gets a place.
+```diff
+-(2) keyword match of advisory symbols/functions in the repo (ripgrep over the snapshot)
++(2) keyword match of advisory symbols/functions in the repo's code copy for `repo.last_commit` (DT-12); without a copy the pack says that the code was not read
+```
+3. `docs/ARCHITECTURE.md`, the object storage row. Why: it lists what is stored there.
+```diff
+-| Object storage | MinIO locally; S3 / GCS in cloud | Raw payloads, SBOMs, contexts, sandbox logs, eval artifacts | v1 |
++| Object storage | MinIO locally; S3 / GCS in cloud | Raw payloads, SBOMs, code copies of public repos, contexts, sandbox logs, eval artifacts | v1 |
+```
+4. `docs/THREAT_MODEL.md`, a new row in the STRIDE table after "Information disclosure". Why: stored code is
+   something new to protect.
+```diff
++| **I**nformation disclosure | A stored code copy holds a secret or private code | Secret scan before the write, nothing stored if it fails; public repos only, until copies have a bucket and credentials of their own; old copies deleted |
+```
